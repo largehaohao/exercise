@@ -69,6 +69,15 @@ export function AddFromLibraryModal(props: {
     return map
   }, [exercises])
 
+  const selectableIds = useMemo(
+    () => exercises.filter((ex) => !existing.has(ex.id!)).map((ex) => ex.id!),
+    [exercises, existing],
+  )
+
+  const allSelected =
+    selectableIds.length > 0 && selectableIds.every((id) => selected.has(id))
+  const someSelected = selectableIds.some((id) => selected.has(id))
+
   if (!props.open) return null
 
   async function handleConfirm() {
@@ -88,6 +97,11 @@ export function AddFromLibraryModal(props: {
       else next.add(id)
       return next
     })
+  }
+
+  function toggleSelectAll() {
+    if (props.mutatingDisabled || selectableIds.length === 0) return
+    setSelected(allSelected ? new Set() : new Set(selectableIds))
   }
 
   return (
@@ -117,6 +131,21 @@ export function AddFromLibraryModal(props: {
             >
               ← 返回分类
             </button>
+            <label className="select-all">
+              <input
+                type="checkbox"
+                checked={allSelected}
+                disabled={
+                  props.mutatingDisabled || selectableIds.length === 0
+                }
+                ref={(el) => {
+                  if (el) el.indeterminate = someSelected && !allSelected
+                }}
+                onChange={toggleSelectAll}
+                aria-label="全选"
+              />
+              <span>全选</span>
+            </label>
             {[...groups.entries()].map(([groupLabel, groupExercises]) => (
               <section key={groupLabel} className="pick-group">
                 <h3>{groupLabel}</h3>
