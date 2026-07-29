@@ -113,7 +113,7 @@ No network calls. Seed the exercise library on first launch from the built-in ca
 - For selected category: exercises grouped by `groupLabel`
 - Exercise CRUD: name, group label, note, delete
 - Creating a new `groupLabel` is free text (no separate Group table)
-- Deleting a category that still has exercises requires confirmation (and either block or cascade — **cascade delete exercises** after confirm)
+- Deleting a category that still has exercises: confirm, then cascade-delete its exercises
 
 ### 历史统计
 
