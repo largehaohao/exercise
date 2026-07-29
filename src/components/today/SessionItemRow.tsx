@@ -1,3 +1,4 @@
+import type { HTMLAttributes } from 'react'
 import type { SessionItem } from '../../db/types'
 
 export function SessionItemRow(props: {
@@ -6,7 +7,7 @@ export function SessionItemRow(props: {
   onToggle: (completed: boolean) => void
   onNoteChange: (note: string) => void
   onDelete: () => void
-  dragHandleProps?: React.HTMLAttributes<HTMLButtonElement>
+  dragHandleProps?: HTMLAttributes<HTMLButtonElement>
 }) {
   const { item } = props
   return (

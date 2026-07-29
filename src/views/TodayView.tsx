@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react'
 import { ConfirmDialog } from '../components/ConfirmDialog'
 import { AddFromLibraryModal } from '../components/today/AddFromLibraryModal'
 import { CopyTemplateModal } from '../components/today/CopyTemplateModal'
-import { SessionItemRow } from '../components/today/SessionItemRow'
+import { SortableSessionList } from '../components/today/SortableSessionList'
 import { getDb, type TrainingDB } from '../db/database'
 import type { Session, SessionItem } from '../db/types'
 import * as sessionsRepo from '../db/sessionsRepo'
@@ -54,17 +54,6 @@ export function TodayView(props: {
     [items],
   )
 
-  const groups = useMemo(() => {
-    const map = new Map<string, SessionItem[]>()
-    for (const item of items) {
-      const key = item.categoryName
-      const list = map.get(key)
-      if (list) list.push(item)
-      else map.set(key, [item])
-    }
-    return map
-  }, [items])
-
   async function handleToggle(item: SessionItem, completed: boolean) {
     if (item.id == null || props.mutatingDisabled) return
     await sessionsRepo.setItemCompleted(db, item.id, completed)
@@ -74,6 +63,12 @@ export function TodayView(props: {
   async function handleNoteChange(item: SessionItem, note: string) {
     if (item.id == null || props.mutatingDisabled) return
     await sessionsRepo.setItemNote(db, item.id, note)
+    refresh()
+  }
+
+  async function handleReorder(orderedIds: number[]) {
+    if (!session?.id || props.mutatingDisabled) return
+    await sessionsRepo.reorderItems(db, session.id, orderedIds)
     refresh()
   }
 
@@ -136,25 +131,14 @@ export function TodayView(props: {
           </div>
         </div>
       ) : (
-        <div className="session-list">
-          {[...groups.entries()].map(([categoryName, groupItems]) => (
-            <section key={categoryName} className="category-group">
-              <h2 className="category-heading">{categoryName}</h2>
-              <ul>
-                {groupItems.map((item) => (
-                  <SessionItemRow
-                    key={item.id}
-                    item={item}
-                    mutatingDisabled={props.mutatingDisabled}
-                    onToggle={(completed) => handleToggle(item, completed)}
-                    onNoteChange={(note) => handleNoteChange(item, note)}
-                    onDelete={() => setPendingDeleteId(item.id!)}
-                  />
-                ))}
-              </ul>
-            </section>
-          ))}
-        </div>
+        <SortableSessionList
+          items={items}
+          mutatingDisabled={props.mutatingDisabled}
+          onReorder={handleReorder}
+          onToggle={handleToggle}
+          onNoteChange={handleNoteChange}
+          onDelete={(item) => setPendingDeleteId(item.id!)}
+        />
       )}
 
       <ConfirmDialog

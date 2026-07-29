@@ -57,4 +57,24 @@ describe('sessionsRepo', () => {
     await sessionsRepo.deleteItem(db, items[0].id!)
     expect(await sessionsRepo.listSessionItems(db, session.id!)).toHaveLength(0)
   })
+
+  it('reorders items', async () => {
+    const session = await sessionsRepo.getOrCreateSession(db, '2026-07-29')
+    const cat = await categoriesRepo.createCategory(db, { name: 'T' })
+    const a = await exercisesRepo.createExercise(db, {
+      categoryId: cat,
+      name: 'A',
+      groupLabel: 'g',
+    })
+    const b = await exercisesRepo.createExercise(db, {
+      categoryId: cat,
+      name: 'B',
+      groupLabel: 'g',
+    })
+    await sessionsRepo.addExercisesToSession(db, session.id!, [a, b])
+    const items = await sessionsRepo.listSessionItems(db, session.id!)
+    await sessionsRepo.reorderItems(db, session.id!, [items[1].id!, items[0].id!])
+    const next = await sessionsRepo.listSessionItems(db, session.id!)
+    expect(next.map((i) => i.name)).toEqual(['B', 'A'])
+  })
 })
