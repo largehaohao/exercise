@@ -1,0 +1,130 @@
+import type { TrainingDB } from './database'
+import type { Session, SessionItem } from './types'
+
+export async function getOrCreateSession(
+  db: TrainingDB,
+  date: string,
+): Promise<Session> {
+  const existing = await db.sessions.where('date').equals(date).first()
+  if (existing) return existing
+  const now = Date.now()
+  const id = await db.sessions.add({
+    date,
+    createdAt: now,
+    updatedAt: now,
+  })
+  return (await db.sessions.get(id))!
+}
+
+export async function listSessionItems(
+  db: TrainingDB,
+  sessionId: number,
+): Promise<SessionItem[]> {
+  return db.sessionItems.where('sessionId').equals(sessionId).sortBy('sortOrder')
+}
+
+export async function addExercisesToSession(
+  db: TrainingDB,
+  sessionId: number,
+  exerciseIds: number[],
+): Promise<{ added: number; skipped: number }> {
+  let added = 0
+  let skipped = 0
+  await db.transaction(
+    'rw',
+    db.sessionItems,
+    db.sessions,
+    db.exercises,
+    db.categories,
+    async () => {
+      const existing = await db.sessionItems.where('sessionId').equals(sessionId).toArray()
+      const existingIds = new Set(
+        existing.map((i) => i.exerciseId).filter((id): id is number => id != null),
+      )
+      let sortOrder =
+        existing.reduce((m, i) => Math.max(m, i.sortOrder), -1) + 1
+
+      for (const exerciseId of exerciseIds) {
+        if (existingIds.has(exerciseId)) {
+          skipped++
+          continue
+        }
+        const exercise = await db.exercises.get(exerciseId)
+        if (!exercise) {
+          skipped++
+          continue
+        }
+        const category = await db.categories.get(exercise.categoryId)
+        await db.sessionItems.add({
+          sessionId,
+          exerciseId,
+          name: exercise.name,
+          categoryName: category?.name ?? '未分类',
+          groupLabel: exercise.groupLabel,
+          completed: false,
+          sortOrder: sortOrder++,
+        })
+        existingIds.add(exerciseId)
+        added++
+      }
+      await db.sessions.update(sessionId, { updatedAt: Date.now() })
+    },
+  )
+  return { added, skipped }
+}
+
+export async function setItemCompleted(
+  db: TrainingDB,
+  itemId: number,
+  completed: boolean,
+): Promise<void> {
+  const item = await db.sessionItems.get(itemId)
+  if (!item) return
+  await db.sessionItems.update(itemId, { completed })
+  await db.sessions.update(item.sessionId, { updatedAt: Date.now() })
+}
+
+export async function setItemNote(
+  db: TrainingDB,
+  itemId: number,
+  note: string | undefined,
+): Promise<void> {
+  const item = await db.sessionItems.get(itemId)
+  if (!item) return
+  await db.sessionItems.update(itemId, {
+    note: note?.trim() ? note.trim() : undefined,
+  })
+  await db.sessions.update(item.sessionId, { updatedAt: Date.now() })
+}
+
+export async function deleteItem(db: TrainingDB, itemId: number): Promise<void> {
+  const item = await db.sessionItems.get(itemId)
+  if (!item) return
+  await db.sessionItems.delete(itemId)
+  await db.sessions.update(item.sessionId, { updatedAt: Date.now() })
+}
+
+export async function reorderItems(
+  db: TrainingDB,
+  sessionId: number,
+  orderedItemIds: number[],
+): Promise<void> {
+  await db.transaction('rw', db.sessionItems, db.sessions, async () => {
+    await Promise.all(
+      orderedItemIds.map((id, index) =>
+        db.sessionItems.update(id, { sortOrder: index }),
+      ),
+    )
+    await db.sessions.update(sessionId, { updatedAt: Date.now() })
+  })
+}
+
+export function getSessionProgress(items: SessionItem[]): {
+  completed: number
+  total: number
+} {
+  return {
+    completed: items.filter((i) => i.completed).length,
+    total: items.length,
+  }
+}
