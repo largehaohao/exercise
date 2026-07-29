@@ -91,3 +91,131 @@ body {
   font-size: 1.5rem;
   font-weight: 600;
 }
+
+.today-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem;
+  margin-bottom: 1.5rem;
+}
+
+.progress-text {
+  font-weight: 500;
+}
+
+.today-empty {
+  padding: 2rem 0;
+  color: #52525b;
+}
+
+.empty-ctas {
+  display: flex;
+  gap: 0.75rem;
+  margin-top: 1rem;
+}
+
+.category-group {
+  margin-bottom: 1.5rem;
+}
+
+.category-heading {
+  margin: 0 0 0.5rem;
+  font-size: 1rem;
+  font-weight: 600;
+  color: #3f3f46;
+}
+
+.session-list ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.session-item {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.5rem 0;
+  border-bottom: 1px solid #e4e4e7;
+}
+
+.session-item.completed .item-name {
+  text-decoration: line-through;
+  color: #71717a;
+}
+
+.item-name {
+  flex: 0 1 12rem;
+}
+
+.item-note {
+  flex: 1;
+  min-width: 8rem;
+  padding: 0.35rem 0.5rem;
+  border: 1px solid #d4d4d8;
+  border-radius: 4px;
+}
+
+.item-delete,
+button {
+  appearance: none;
+  border: 1px solid #d4d4d8;
+  background: #fff;
+  border-radius: 4px;
+  padding: 0.4rem 0.75rem;
+  cursor: pointer;
+  font-size: 0.9rem;
+}
+
+button:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+button.danger {
+  background: #7f1d1d;
+  color: #fef2f2;
+  border-color: #7f1d1d;
+}
+
+.modal-backdrop {
+  position: fixed;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.4);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 20;
+}
+
+.modal {
+  background: #fff;
+  border-radius: 8px;
+  padding: 1.5rem;
+  min-width: 320px;
+  max-width: 560px;
+  max-height: 80vh;
+  overflow: auto;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.15);
+}
+
+.modal h2 {
+  margin: 0 0 0.75rem;
+  font-size: 1.15rem;
+}
+
+.modal-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 0.5rem;
+  margin-top: 1.25rem;
+}
+
+.drag-handle {
+  cursor: grab;
+  border: none;
+  background: transparent;
+  color: #a1a1aa;
+  padding: 0.25rem;
+}

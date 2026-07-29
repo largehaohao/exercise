@@ -3,6 +3,7 @@ import { AppShell, type ViewId } from './components/AppShell'
 import { ensureDbReady, getDb } from './db/database'
 import { dbUnavailableMessage } from './lib/dbStatus'
 import { todayYmd } from './lib/dates'
+import { TodayView } from './views/TodayView'
 
 export default function App() {
   const [view, setView] = useState<ViewId>('today')
@@ -34,16 +35,14 @@ export default function App() {
   return (
     <AppShell view={view} onNavigate={setView} banner={dbError}>
       {view === 'today' && (
-        <div>
-          <h1>今日训练</h1>
-          <p data-testid="selected-date">{selectedDate}</p>
-          {/* TodayView wired in Task 9 */}
-        </div>
+        <TodayView
+          date={selectedDate}
+          onDateChange={setSelectedDate}
+          mutatingDisabled={mutatingDisabled}
+        />
       )}
       {view === 'library' && <h1>动作库</h1>}
       {view === 'history' && <h1>历史统计</h1>}
-      {/* keep selectedDate / setSelectedDate / mutatingDisabled for later tasks */}
-      <span hidden>{String(mutatingDisabled)}{setSelectedDate.name}</span>
     </AppShell>
   )
 }
