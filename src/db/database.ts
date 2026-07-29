@@ -6,6 +6,7 @@ import type {
   SessionItem,
   Template,
 } from './types'
+import { seedIfEmpty } from './seed'
 
 export class TrainingDB extends Dexie {
   categories!: EntityTable<Category, 'id'>
@@ -39,4 +40,5 @@ export function getDb(): TrainingDB {
 
 export async function ensureDbReady(db: TrainingDB = getDb()): Promise<void> {
   await db.open()
+  await seedIfEmpty(db)
 }
