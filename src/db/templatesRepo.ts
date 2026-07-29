@@ -1,0 +1,104 @@
+import type { TrainingDB } from './database'
+import type { Template } from './types'
+import {
+  addExercisesToSession,
+  getOrCreateSession,
+  listSessionItems,
+} from './sessionsRepo'
+
+export async function listTemplates(db: TrainingDB): Promise<Template[]> {
+  return db.templates.orderBy('createdAt').reverse().toArray()
+}
+
+export async function saveSessionAsTemplate(
+  db: TrainingDB,
+  sessionId: number,
+  name: string,
+): Promise<number> {
+  const items = await listSessionItems(db, sessionId)
+  return db.templates.add({
+    name: name.trim(),
+    createdAt: Date.now(),
+    items: items
+      .filter((i) => i.exerciseId != null)
+      .map((i) => ({
+        exerciseId: i.exerciseId!,
+        nameSnapshot: i.name,
+      })),
+  })
+}
+
+export async function deleteTemplate(db: TrainingDB, id: number): Promise<void> {
+  await db.templates.delete(id)
+}
+
+async function clearSessionItems(db: TrainingDB, sessionId: number): Promise<void> {
+  await db.sessionItems.where('sessionId').equals(sessionId).delete()
+  await db.sessions.update(sessionId, { updatedAt: Date.now() })
+}
+
+export async function applyTemplate(
+  db: TrainingDB,
+  templateId: number,
+  targetDate: string,
+  mode: 'overwrite' | 'append',
+): Promise<{ added: number; skippedMissing: number; notice?: string }> {
+  const template = await db.templates.get(templateId)
+  if (!template) throw new Error('模板不存在')
+  const session = await getOrCreateSession(db, targetDate)
+  if (mode === 'overwrite') await clearSessionItems(db, session.id!)
+
+  const liveIds: number[] = []
+  let skippedMissing = 0
+  for (const item of template.items) {
+    const ex = await db.exercises.get(item.exerciseId)
+    if (!ex) skippedMissing++
+    else liveIds.push(item.exerciseId)
+  }
+  const { added } = await addExercisesToSession(db, session.id!, liveIds)
+  const notice =
+    skippedMissing > 0 ? `已跳过 ${skippedMissing} 个已删除动作` : undefined
+  return { added, skippedMissing, notice }
+}
+
+export async function copySessionToDate(
+  db: TrainingDB,
+  sourceDate: string,
+  targetDate: string,
+  mode: 'overwrite' | 'append',
+): Promise<{ added: number }> {
+  const source = await db.sessions.where('date').equals(sourceDate).first()
+  if (!source) return { added: 0 }
+  const sourceItems = await listSessionItems(db, source.id!)
+  const target = await getOrCreateSession(db, targetDate)
+  if (mode === 'overwrite') await clearSessionItems(db, target.id!)
+
+  const exerciseIds = sourceItems
+    .map((i) => i.exerciseId)
+    .filter((id): id is number => id != null)
+
+  // Prefer live resolve via exerciseIds; for items whose exercise was deleted,
+  // re-insert snapshot-only rows when overwrite/append would otherwise lose them.
+  const { added } = await addExercisesToSession(db, target.id!, exerciseIds)
+
+  const existing = await listSessionItems(db, target.id!)
+  const existingKeys = new Set(existing.map((i) => i.exerciseId ?? `name:${i.name}`))
+  let sortOrder = existing.reduce((m, i) => Math.max(m, i.sortOrder), -1) + 1
+  let snapshotAdded = 0
+  for (const item of sourceItems) {
+    if (item.exerciseId != null) continue
+    const key = `name:${item.name}`
+    if (existingKeys.has(key)) continue
+    await db.sessionItems.add({
+      sessionId: target.id!,
+      exerciseId: null,
+      name: item.name,
+      categoryName: item.categoryName,
+      groupLabel: item.groupLabel,
+      completed: false,
+      sortOrder: sortOrder++,
+    })
+    snapshotAdded++
+  }
+  return { added: added + snapshotAdded }
+}

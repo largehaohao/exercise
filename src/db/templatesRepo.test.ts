@@ -1,0 +1,62 @@
+import { describe, it, expect, beforeEach } from 'vitest'
+import { createDb, type TrainingDB } from './database'
+import * as categoriesRepo from './categoriesRepo'
+import * as exercisesRepo from './exercisesRepo'
+import * as sessionsRepo from './sessionsRepo'
+import * as templatesRepo from './templatesRepo'
+
+describe('templatesRepo', () => {
+  let db: TrainingDB
+  let ex1: number
+  let ex2: number
+
+  beforeEach(async () => {
+    db = createDb('test-templates-repo')
+    await db.delete()
+    await db.open()
+    const cat = await categoriesRepo.createCategory(db, { name: '有氧' })
+    ex1 = await exercisesRepo.createExercise(db, {
+      categoryId: cat, name: '投篮', groupLabel: '体育中心',
+    })
+    ex2 = await exercisesRepo.createExercise(db, {
+      categoryId: cat, name: '战绳', groupLabel: '体育中心',
+    })
+    const s = await sessionsRepo.getOrCreateSession(db, '2026-07-28')
+    await sessionsRepo.addExercisesToSession(db, s.id!, [ex1, ex2])
+  })
+
+  it('saves template and applies with overwrite/append', async () => {
+    const source = await sessionsRepo.getOrCreateSession(db, '2026-07-28')
+    const tplId = await templatesRepo.saveSessionAsTemplate(db, source.id!, '上肢日')
+    const overwrite = await templatesRepo.applyTemplate(
+      db, tplId, '2026-07-29', 'overwrite',
+    )
+    expect(overwrite.added).toBe(2)
+    let items = await sessionsRepo.listSessionItems(
+      db, (await sessionsRepo.getOrCreateSession(db, '2026-07-29')).id!,
+    )
+    expect(items.map((i) => i.name).sort()).toEqual(['投篮', '战绳'].sort())
+
+    // append duplicate-skipped
+    const append = await templatesRepo.applyTemplate(
+      db, tplId, '2026-07-29', 'append',
+    )
+    expect(append.added).toBe(0)
+  })
+
+  it('copies a past day and skips missing exercises on template apply', async () => {
+    await templatesRepo.copySessionToDate(db, '2026-07-28', '2026-07-30', 'overwrite')
+    const target = await sessionsRepo.getOrCreateSession(db, '2026-07-30')
+    expect(await sessionsRepo.listSessionItems(db, target.id!)).toHaveLength(2)
+
+    const source = await sessionsRepo.getOrCreateSession(db, '2026-07-28')
+    const tplId = await templatesRepo.saveSessionAsTemplate(db, source.id!, '残缺')
+    await exercisesRepo.deleteExercise(db, ex1)
+    const result = await templatesRepo.applyTemplate(
+      db, tplId, '2026-07-31', 'overwrite',
+    )
+    expect(result.skippedMissing).toBe(1)
+    expect(result.added).toBe(1)
+    expect(result.notice).toContain('1')
+  })
+})
