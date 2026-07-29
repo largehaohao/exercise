@@ -3,6 +3,7 @@ import { AppShell, type ViewId } from './components/AppShell'
 import { ensureDbReady, getDb } from './db/database'
 import { dbUnavailableMessage } from './lib/dbStatus'
 import { todayYmd } from './lib/dates'
+import { LibraryView } from './views/LibraryView'
 import { TodayView } from './views/TodayView'
 
 export default function App() {
@@ -41,7 +42,9 @@ export default function App() {
           mutatingDisabled={mutatingDisabled}
         />
       )}
-      {view === 'library' && <h1>动作库</h1>}
+      {view === 'library' && (
+        <LibraryView mutatingDisabled={mutatingDisabled} />
+      )}
       {view === 'history' && <h1>历史统计</h1>}
     </AppShell>
   )

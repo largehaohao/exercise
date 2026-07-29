@@ -7,6 +7,14 @@ vi.mock('./db/database', () => ({
   ensureDbReady: vi.fn().mockResolvedValue(undefined),
 }))
 
+vi.mock('./views/TodayView', () => ({
+  TodayView: () => <h1>今日训练</h1>,
+}))
+
+vi.mock('./views/LibraryView', () => ({
+  LibraryView: () => <h1>动作库</h1>,
+}))
+
 import App from './App'
 
 describe('App shell', () => {

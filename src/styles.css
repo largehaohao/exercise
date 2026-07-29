@@ -404,3 +404,108 @@ button.linkish {
   color: #a16207;
   font-size: 0.9rem;
 }
+
+.library-layout {
+  display: grid;
+  grid-template-columns: minmax(220px, 280px) 1fr;
+  gap: 1.5rem;
+  align-items: start;
+}
+
+.library-panel-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  margin-bottom: 0.75rem;
+}
+
+.library-panel-header h2 {
+  margin: 0;
+  font-size: 1.1rem;
+}
+
+.library-category-list,
+.library-exercise-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.library-category-list > li {
+  padding: 0.5rem 0;
+  border-bottom: 1px solid #e4e4e7;
+}
+
+.library-category-list > li.selected .library-category-select {
+  font-weight: 600;
+  background: #18181b;
+  color: #fafafa;
+  border-color: #18181b;
+}
+
+.library-category-select {
+  width: 100%;
+  text-align: left;
+  margin-bottom: 0.35rem;
+}
+
+.library-category-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+}
+
+.library-inline-form {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  padding: 0.75rem;
+  margin-bottom: 0.75rem;
+  border: 1px solid #e4e4e7;
+  border-radius: 6px;
+  background: #fafafa;
+}
+
+.library-inline-form label {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+  font-size: 0.9rem;
+}
+
+.library-inline-form input {
+  padding: 0.4rem 0.5rem;
+  border: 1px solid #d4d4d8;
+  border-radius: 4px;
+}
+
+.library-inline-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 0.5rem;
+}
+
+.library-exercise-row {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.35rem 0;
+  border-bottom: 1px solid #f4f4f5;
+}
+
+.library-exercise-note {
+  color: #71717a;
+  font-size: 0.85rem;
+  flex: 1;
+}
+
+.library-empty,
+.library-hint {
+  color: #52525b;
+  padding: 1rem 0;
+}
+
+.library-empty button {
+  margin-top: 0.75rem;
+}

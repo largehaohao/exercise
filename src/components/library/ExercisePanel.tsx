@@ -1,0 +1,260 @@
+import { useMemo, useState } from 'react'
+import type { TrainingDB } from '../../db/database'
+import type { Exercise } from '../../db/types'
+import * as exercisesRepo from '../../db/exercisesRepo'
+import { ConfirmDialog } from '../ConfirmDialog'
+
+export function ExercisePanel(props: {
+  db: TrainingDB
+  categoryId: number | null
+  categoryName: string | null
+  exercises: Exercise[]
+  mutatingDisabled: boolean
+  onChanged: () => void
+}) {
+  const [adding, setAdding] = useState(false)
+  const [name, setName] = useState('')
+  const [groupLabel, setGroupLabel] = useState('')
+  const [note, setNote] = useState('')
+  const [editingId, setEditingId] = useState<number | null>(null)
+  const [editName, setEditName] = useState('')
+  const [editGroup, setEditGroup] = useState('')
+  const [editNote, setEditNote] = useState('')
+  const [pendingDeleteId, setPendingDeleteId] = useState<number | null>(null)
+
+  const groups = useMemo(() => {
+    const map = new Map<string, Exercise[]>()
+    for (const ex of props.exercises) {
+      const list = map.get(ex.groupLabel)
+      if (list) list.push(ex)
+      else map.set(ex.groupLabel, [ex])
+    }
+    return map
+  }, [props.exercises])
+
+  function resetAddForm() {
+    setName('')
+    setGroupLabel('')
+    setNote('')
+    setAdding(false)
+  }
+
+  async function handleSaveNew() {
+    if (
+      props.categoryId == null ||
+      props.mutatingDisabled ||
+      !name.trim() ||
+      !groupLabel.trim()
+    ) {
+      return
+    }
+    await exercisesRepo.createExercise(props.db, {
+      categoryId: props.categoryId,
+      name: name.trim(),
+      groupLabel: groupLabel.trim(),
+      note: note.trim() || undefined,
+    })
+    resetAddForm()
+    props.onChanged()
+  }
+
+  async function handleSaveEdit() {
+    if (editingId == null || props.mutatingDisabled || !editName.trim() || !editGroup.trim()) {
+      return
+    }
+    await exercisesRepo.updateExercise(props.db, editingId, {
+      name: editName.trim(),
+      groupLabel: editGroup.trim(),
+      note: editNote.trim() || undefined,
+    })
+    setEditingId(null)
+    props.onChanged()
+  }
+
+  async function confirmDelete() {
+    if (pendingDeleteId == null || props.mutatingDisabled) return
+    await exercisesRepo.deleteExercise(props.db, pendingDeleteId)
+    setPendingDeleteId(null)
+    props.onChanged()
+  }
+
+  if (props.categoryId == null) {
+    return (
+      <section className="library-exercises">
+        <p className="library-hint">选择左侧分类以查看动作</p>
+      </section>
+    )
+  }
+
+  return (
+    <section className="library-exercises">
+      <div className="library-panel-header">
+        <h2>{props.categoryName}</h2>
+        <button
+          type="button"
+          disabled={props.mutatingDisabled}
+          onClick={() => setAdding(true)}
+        >
+          添加动作
+        </button>
+      </div>
+
+      {adding ? (
+        <div className="library-inline-form">
+          <label>
+            动作名称
+            <input
+              type="text"
+              value={name}
+              disabled={props.mutatingDisabled}
+              onChange={(e) => setName(e.target.value)}
+            />
+          </label>
+          <label>
+            分组
+            <input
+              type="text"
+              value={groupLabel}
+              disabled={props.mutatingDisabled}
+              onChange={(e) => setGroupLabel(e.target.value)}
+            />
+          </label>
+          <label>
+            备注
+            <input
+              type="text"
+              value={note}
+              disabled={props.mutatingDisabled}
+              onChange={(e) => setNote(e.target.value)}
+            />
+          </label>
+          <div className="library-inline-actions">
+            <button type="button" onClick={resetAddForm}>
+              取消
+            </button>
+            <button
+              type="button"
+              disabled={
+                props.mutatingDisabled || !name.trim() || !groupLabel.trim()
+              }
+              onClick={handleSaveNew}
+            >
+              保存
+            </button>
+          </div>
+        </div>
+      ) : null}
+
+      {props.exercises.length === 0 && !adding ? (
+        <div className="library-empty">
+          <p>该分类还没有动作</p>
+          <button
+            type="button"
+            disabled={props.mutatingDisabled}
+            onClick={() => setAdding(true)}
+          >
+            添加动作
+          </button>
+        </div>
+      ) : (
+        [...groups.entries()].map(([label, list]) => (
+          <section key={label} className="pick-group">
+            <h3>{label}</h3>
+            <ul className="library-exercise-list">
+              {list.map((ex) => (
+                <li key={ex.id}>
+                  {editingId === ex.id ? (
+                    <div className="library-inline-form">
+                      <label>
+                        动作名称
+                        <input
+                          type="text"
+                          value={editName}
+                          disabled={props.mutatingDisabled}
+                          onChange={(e) => setEditName(e.target.value)}
+                        />
+                      </label>
+                      <label>
+                        分组
+                        <input
+                          type="text"
+                          value={editGroup}
+                          disabled={props.mutatingDisabled}
+                          onChange={(e) => setEditGroup(e.target.value)}
+                        />
+                      </label>
+                      <label>
+                        备注
+                        <input
+                          type="text"
+                          value={editNote}
+                          disabled={props.mutatingDisabled}
+                          onChange={(e) => setEditNote(e.target.value)}
+                        />
+                      </label>
+                      <div className="library-inline-actions">
+                        <button
+                          type="button"
+                          onClick={() => setEditingId(null)}
+                        >
+                          取消
+                        </button>
+                        <button
+                          type="button"
+                          disabled={
+                            props.mutatingDisabled ||
+                            !editName.trim() ||
+                            !editGroup.trim()
+                          }
+                          onClick={handleSaveEdit}
+                        >
+                          保存
+                        </button>
+                      </div>
+                    </div>
+                  ) : (
+                    <div className="library-exercise-row">
+                      <span className="item-name">{ex.name}</span>
+                      {ex.note ? (
+                        <span className="library-exercise-note">{ex.note}</span>
+                      ) : null}
+                      <button
+                        type="button"
+                        disabled={props.mutatingDisabled}
+                        onClick={() => {
+                          setEditingId(ex.id!)
+                          setEditName(ex.name)
+                          setEditGroup(ex.groupLabel)
+                          setEditNote(ex.note ?? '')
+                        }}
+                      >
+                        编辑
+                      </button>
+                      <button
+                        type="button"
+                        className="danger"
+                        disabled={props.mutatingDisabled}
+                        onClick={() => setPendingDeleteId(ex.id!)}
+                      >
+                        删除
+                      </button>
+                    </div>
+                  )}
+                </li>
+              ))}
+            </ul>
+          </section>
+        ))
+      )}
+
+      <ConfirmDialog
+        open={pendingDeleteId != null}
+        title="删除动作"
+        message="删除该动作？"
+        confirmLabel="删除"
+        onConfirm={confirmDelete}
+        onCancel={() => setPendingDeleteId(null)}
+      />
+    </section>
+  )
+}
