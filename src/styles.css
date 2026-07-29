@@ -269,3 +269,138 @@ button.linkish {
   padding: 0;
   margin-bottom: 0.75rem;
 }
+
+.tabs {
+  display: flex;
+  gap: 0.25rem;
+  margin-bottom: 1rem;
+}
+
+.tabs button {
+  flex: 1;
+}
+
+.tabs button[aria-selected='true'] {
+  background: #18181b;
+  color: #fafafa;
+  border-color: #18181b;
+}
+
+.mode-fieldset {
+  border: 1px solid #e4e4e7;
+  border-radius: 6px;
+  padding: 0.75rem;
+  margin: 0 0 1rem;
+  display: flex;
+  gap: 1rem;
+}
+
+.mode-fieldset legend {
+  padding: 0 0.25rem;
+  font-size: 0.85rem;
+  color: #71717a;
+}
+
+.tab-panel label {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+  font-size: 0.9rem;
+}
+
+.tab-panel input[type='text'],
+.tab-panel input[type='date'] {
+  padding: 0.4rem 0.5rem;
+  border: 1px solid #d4d4d8;
+  border-radius: 4px;
+}
+
+.template-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.template-list label {
+  flex-direction: row;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.35rem 0;
+}
+
+.notice {
+  color: #92400e;
+  background: #fffbeb;
+  padding: 0.5rem 0.75rem;
+  border-radius: 4px;
+  font-size: 0.9rem;
+}
+
+.tabs {
+  display: flex;
+  gap: 0.25rem;
+  margin-bottom: 1rem;
+  border-bottom: 1px solid #e4e4e7;
+}
+
+.tabs button {
+  border: none;
+  border-bottom: 2px solid transparent;
+  border-radius: 0;
+  background: transparent;
+  padding: 0.5rem 0.75rem;
+  color: #71717a;
+}
+
+.tabs button.active {
+  border-bottom-color: #18181b;
+  color: #18181b;
+  font-weight: 500;
+}
+
+.mode-fieldset {
+  border: none;
+  padding: 0;
+  margin: 0 0 1rem;
+  display: flex;
+  gap: 1rem;
+  align-items: center;
+}
+
+.mode-fieldset legend {
+  padding: 0;
+  margin-right: 0.5rem;
+  font-size: 0.9rem;
+}
+
+.tab-panel label {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+  font-size: 0.9rem;
+}
+
+.tab-panel input[type='text'],
+.tab-panel input[type='date'] {
+  padding: 0.4rem 0.5rem;
+  border: 1px solid #d4d4d8;
+  border-radius: 4px;
+}
+
+.template-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.template-list label {
+  flex-direction: row;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.25rem 0;
+}
+
+.notice {
+  color: #a16207;
+  font-size: 0.9rem;
+}

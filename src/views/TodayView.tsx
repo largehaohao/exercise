@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { ConfirmDialog } from '../components/ConfirmDialog'
 import { AddFromLibraryModal } from '../components/today/AddFromLibraryModal'
+import { CopyTemplateModal } from '../components/today/CopyTemplateModal'
 import { SessionItemRow } from '../components/today/SessionItemRow'
 import { getDb, type TrainingDB } from '../db/database'
 import type { Session, SessionItem } from '../db/types'
@@ -173,6 +174,19 @@ export function TodayView(props: {
           db={db}
           sessionId={session.id!}
           existingExerciseIds={existingExerciseIds}
+          mutatingDisabled={props.mutatingDisabled}
+        />
+      ) : null}
+
+      {session ? (
+        <CopyTemplateModal
+          open={copyOpen}
+          onClose={() => setCopyOpen(false)}
+          onApplied={refresh}
+          db={db}
+          date={props.date}
+          sessionId={session.id!}
+          hasItems={items.length > 0}
           mutatingDisabled={props.mutatingDisabled}
         />
       ) : null}
