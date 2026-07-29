@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { ConfirmDialog } from '../components/ConfirmDialog'
+import { AddFromLibraryModal } from '../components/today/AddFromLibraryModal'
 import { SessionItemRow } from '../components/today/SessionItemRow'
 import { getDb, type TrainingDB } from '../db/database'
 import type { Session, SessionItem } from '../db/types'
@@ -44,6 +45,13 @@ export function TodayView(props: {
   }, [db, props.date, tick])
 
   const progress = sessionsRepo.getSessionProgress(items)
+  const existingExerciseIds = useMemo(
+    () =>
+      items
+        .map((i) => i.exerciseId)
+        .filter((id): id is number => id != null),
+    [items],
+  )
 
   const groups = useMemo(() => {
     const map = new Map<string, SessionItem[]>()
@@ -156,6 +164,18 @@ export function TodayView(props: {
         onConfirm={confirmDelete}
         onCancel={() => setPendingDeleteId(null)}
       />
+
+      {session ? (
+        <AddFromLibraryModal
+          open={addOpen}
+          onClose={() => setAddOpen(false)}
+          onAdded={refresh}
+          db={db}
+          sessionId={session.id!}
+          existingExerciseIds={existingExerciseIds}
+          mutatingDisabled={props.mutatingDisabled}
+        />
+      ) : null}
     </div>
   )
 }
