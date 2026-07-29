@@ -16,7 +16,7 @@ export async function saveSessionAsTemplate(
   name: string,
 ): Promise<number> {
   const items = await listSessionItems(db, sessionId)
-  return db.templates.add({
+  const id = await db.templates.add({
     name: name.trim(),
     createdAt: Date.now(),
     items: items
@@ -26,6 +26,7 @@ export async function saveSessionAsTemplate(
         nameSnapshot: i.name,
       })),
   })
+  return id as number
 }
 
 export async function deleteTemplate(db: TrainingDB, id: number): Promise<void> {

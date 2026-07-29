@@ -10,11 +10,11 @@ export async function seedIfEmpty(
   await db.transaction('rw', db.categories, db.exercises, async () => {
     for (let ci = 0; ci < SEED_CATALOG.length; ci++) {
       const cat = SEED_CATALOG[ci]
-      const categoryId = await db.categories.add({
+      const categoryId = (await db.categories.add({
         name: cat.name,
         emoji: cat.emoji,
         sortOrder: ci,
-      })
+      })) as number
       let sortOrder = 0
       for (const [groupLabel, names] of Object.entries(cat.groups)) {
         for (const name of names) {

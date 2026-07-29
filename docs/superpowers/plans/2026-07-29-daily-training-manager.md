@@ -2180,7 +2180,7 @@ EOF
 - App: `onOpenDate` sets `selectedDate` and `view` to `'today'`
 - Only list sessions that exist (created when visited/written)
 
-- [ ] **Step 1: Write failing test**
+- [x] **Step 1: Write failing test**
 
 ```tsx
 // src/views/HistoryView.test.tsx
@@ -2218,7 +2218,7 @@ describe('HistoryView', () => {
 })
 ```
 
-- [ ] **Step 2: Run test to verify it fails**
+- [x] **Step 2: Run test to verify it fails**
 
 ```bash
 npm test -- src/views/HistoryView.test.tsx
@@ -2226,7 +2226,7 @@ npm test -- src/views/HistoryView.test.tsx
 
 Expected: FAIL — view missing.
 
-- [ ] **Step 3: Implement HistoryView + wire App**
+- [x] **Step 3: Implement HistoryView + wire App**
 
 ```tsx
 // In App.tsx history branch:
@@ -2242,7 +2242,7 @@ Expected: FAIL — view missing.
 
 Prefer passing `db` consistently from App after ready (store db in state once opened) to avoid singleton issues in tests — production may still use `getDb()`.
 
-- [ ] **Step 4: Run test**
+- [x] **Step 4: Run test**
 
 ```bash
 npm test -- src/views/HistoryView.test.tsx
@@ -2250,7 +2250,7 @@ npm test -- src/views/HistoryView.test.tsx
 
 Expected: PASS
 
-- [ ] **Step 5: Commit**
+- [x] **Step 5: Commit**
 
 ```bash
 git add src/views/HistoryView.tsx src/views/HistoryView.test.tsx src/components/history/StatsCards.tsx src/components/history/SessionHistoryList.tsx src/App.tsx
@@ -2273,7 +2273,7 @@ EOF
 - Consumes: full app
 - Produces: verified acceptance checklist against spec
 
-- [ ] **Step 1: Run full automated suite**
+- [x] **Step 1: Run full automated suite**
 
 ```bash
 npm test
@@ -2282,7 +2282,7 @@ npm run build
 
 Expected: all PASS; production build succeeds.
 
-- [ ] **Step 2: Manual acceptance in `npm run dev`**
+- [x] **Step 2: Manual acceptance in `npm run dev`**
 
 Verify against spec acceptance criteria:
 
@@ -2295,9 +2295,9 @@ Verify against spec acceptance criteria:
 
 Also verify empty today CTAs and IndexedDB error banner path only if easily injectable (optional).
 
-- [ ] **Step 3: Fix any bugs found with TDD** (failing test first, then fix, then commit per bug)
+- [x] **Step 3: Fix any bugs found with TDD** (failing test first, then fix, then commit per bug)
 
-- [ ] **Step 4: Final commit only if fixes landed**
+- [x] **Step 4: Final commit only if fixes landed**
 
 ```bash
 git add -A
@@ -2310,7 +2310,7 @@ EOF
 )"
 ```
 
-- [ ] **Step 5: Stop — do not add out-of-scope features**
+- [x] **Step 5: Stop — do not add out-of-scope features**
 
 ---
 

@@ -20,13 +20,14 @@ export async function createExercise(
   const siblings = await db.exercises.where('categoryId').equals(input.categoryId).toArray()
   const sortOrder =
     siblings.reduce((m, e) => Math.max(m, e.sortOrder), -1) + 1
-  return db.exercises.add({
+  const id = await db.exercises.add({
     categoryId: input.categoryId,
     name: input.name.trim(),
     groupLabel: input.groupLabel.trim(),
     note: input.note?.trim() || undefined,
     sortOrder,
   })
+  return id as number
 }
 
 export async function updateExercise(

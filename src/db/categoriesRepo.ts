@@ -11,11 +11,12 @@ export async function createCategory(
 ): Promise<number> {
   const max = await db.categories.orderBy('sortOrder').last()
   const sortOrder = (max?.sortOrder ?? -1) + 1
-  return db.categories.add({
+  const id = await db.categories.add({
     name: input.name.trim(),
     emoji: input.emoji,
     sortOrder,
   })
+  return id as number
 }
 
 export async function renameCategory(
