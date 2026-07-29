@@ -509,3 +509,88 @@ button.linkish {
 .library-empty button {
   margin-top: 0.75rem;
 }
+
+.stats-cards {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 0.75rem;
+  margin-bottom: 1.75rem;
+}
+
+.stats-card {
+  padding: 1rem;
+  border: 1px solid #e4e4e7;
+  border-radius: 6px;
+  background: #fafafa;
+}
+
+.stats-card-label {
+  font-size: 0.85rem;
+  color: #52525b;
+  margin-bottom: 0.35rem;
+}
+
+.stats-card-value {
+  font-size: 1.5rem;
+  font-weight: 600;
+}
+
+.history-list-heading {
+  margin: 0 0 0.75rem;
+  font-size: 1.1rem;
+}
+
+.history-empty {
+  color: #52525b;
+}
+
+.session-history-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.session-history-row {
+  display: grid;
+  grid-template-columns: 7.5rem 4rem 3.5rem 1fr;
+  align-items: center;
+  gap: 0.75rem;
+  width: 100%;
+  text-align: left;
+  padding: 0.75rem 0.5rem;
+  border: none;
+  border-bottom: 1px solid #e4e4e7;
+  background: transparent;
+  cursor: pointer;
+  font: inherit;
+  color: inherit;
+}
+
+.session-history-row:hover {
+  background: #f4f4f5;
+}
+
+.session-history-date {
+  font-weight: 500;
+}
+
+.session-history-progress,
+.session-history-rate {
+  color: #52525b;
+  font-size: 0.9rem;
+}
+
+.session-history-bar {
+  display: block;
+  height: 6px;
+  border-radius: 3px;
+  background: #e4e4e7;
+  overflow: hidden;
+}
+
+.session-history-bar-fill {
+  display: block;
+  height: 100%;
+  background: #18181b;
+  border-radius: 3px;
+}

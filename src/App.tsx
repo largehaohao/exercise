@@ -3,6 +3,7 @@ import { AppShell, type ViewId } from './components/AppShell'
 import { ensureDbReady, getDb } from './db/database'
 import { dbUnavailableMessage } from './lib/dbStatus'
 import { todayYmd } from './lib/dates'
+import { HistoryView } from './views/HistoryView'
 import { LibraryView } from './views/LibraryView'
 import { TodayView } from './views/TodayView'
 
@@ -45,7 +46,15 @@ export default function App() {
       {view === 'library' && (
         <LibraryView mutatingDisabled={mutatingDisabled} />
       )}
-      {view === 'history' && <h1>历史统计</h1>}
+      {view === 'history' && (
+        <HistoryView
+          asOfDate={todayYmd()}
+          onOpenDate={(date) => {
+            setSelectedDate(date)
+            setView('today')
+          }}
+        />
+      )}
     </AppShell>
   )
 }
