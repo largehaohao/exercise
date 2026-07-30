@@ -71,9 +71,13 @@ export function CategoryPanel(props: {
   return (
     <aside className="library-categories">
       <div className="library-panel-header">
-        <h2>分类</h2>
+        <div>
+          <p className="panel-kicker">CATEGORIES</p>
+          <h2>分类</h2>
+        </div>
         <button
           type="button"
+          className="button-primary"
           disabled={props.mutatingDisabled}
           onClick={() => setAdding(true)}
         >
@@ -147,7 +151,8 @@ export function CategoryPanel(props: {
                   aria-pressed={cat.id === props.selectedId}
                   onClick={() => props.onSelect(cat.id!)}
                 >
-                  {[cat.emoji, cat.name].filter(Boolean).join(' ')}
+                  <span>{[cat.emoji, cat.name].filter(Boolean).join(' ')}</span>
+                  <span className="category-select-hint">管理分类</span>
                 </button>
                 <div className="library-category-actions">
                   <button

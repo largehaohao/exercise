@@ -44,6 +44,33 @@ describe('templatesRepo', () => {
     expect(append.added).toBe(0)
   })
 
+  it('finds template by trimmed exact name', async () => {
+    const source = await sessionsRepo.getOrCreateSession(db, '2026-07-28')
+    await templatesRepo.saveSessionAsTemplate(db, source.id!, '上肢日')
+    expect((await templatesRepo.findTemplateByName(db, '  上肢日  '))?.name).toBe(
+      '上肢日',
+    )
+    expect(await templatesRepo.findTemplateByName(db, '上肢')).toBeUndefined()
+  })
+
+  it('overwrites existing template content by name', async () => {
+    const source = await sessionsRepo.getOrCreateSession(db, '2026-07-28')
+    const id = await templatesRepo.saveSessionAsTemplate(db, source.id!, '上肢日')
+    const day2 = await sessionsRepo.getOrCreateSession(db, '2026-07-29')
+    await sessionsRepo.addExercisesToSession(db, day2.id!, [ex1])
+
+    const replacedId = await templatesRepo.saveSessionAsTemplate(
+      db,
+      day2.id!,
+      '上肢日',
+      { overwrite: true },
+    )
+    expect(replacedId).toBe(id)
+    const list = await templatesRepo.listTemplates(db)
+    expect(list).toHaveLength(1)
+    expect(list[0].items.map((i) => i.exerciseId)).toEqual([ex1])
+  })
+
   it('copies a past day and skips missing exercises on template apply', async () => {
     await templatesRepo.copySessionToDate(db, '2026-07-28', '2026-07-30', 'overwrite')
     const target = await sessionsRepo.getOrCreateSession(db, '2026-07-30')

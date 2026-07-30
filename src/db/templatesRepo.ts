@@ -10,21 +10,44 @@ export async function listTemplates(db: TrainingDB): Promise<Template[]> {
   return db.templates.orderBy('createdAt').reverse().toArray()
 }
 
+export async function findTemplateByName(
+  db: TrainingDB,
+  name: string,
+): Promise<Template | undefined> {
+  const trimmed = name.trim()
+  return (await db.templates.toArray()).find((t) => t.name === trimmed)
+}
+
 export async function saveSessionAsTemplate(
   db: TrainingDB,
   sessionId: number,
   name: string,
+  options?: { overwrite?: boolean },
 ): Promise<number> {
+  const trimmed = name.trim()
   const items = await listSessionItems(db, sessionId)
+  const templateItems = items
+    .filter((i) => i.exerciseId != null)
+    .map((i) => ({
+      exerciseId: i.exerciseId!,
+      nameSnapshot: i.name,
+    }))
+
+  if (options?.overwrite) {
+    const existing = await findTemplateByName(db, trimmed)
+    if (existing?.id != null) {
+      await db.templates.update(existing.id, {
+        items: templateItems,
+        createdAt: Date.now(),
+      })
+      return existing.id
+    }
+  }
+
   const id = await db.templates.add({
-    name: name.trim(),
+    name: trimmed,
     createdAt: Date.now(),
-    items: items
-      .filter((i) => i.exerciseId != null)
-      .map((i) => ({
-        exerciseId: i.exerciseId!,
-        nameSnapshot: i.name,
-      })),
+    items: templateItems,
   })
   return id as number
 }

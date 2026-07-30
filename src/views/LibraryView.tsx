@@ -64,7 +64,19 @@ export function LibraryView(props: {
 
   return (
     <div className="library-view">
-      <h1>动作库</h1>
+      <header className="page-header">
+        <div>
+          <p className="eyebrow">EXERCISE LIBRARY</p>
+          <h1>动作库</h1>
+          <p className="page-description">
+            按分类沉淀动作，让每日训练的安排更快、更一致。
+          </p>
+        </div>
+        <div className="page-summary">
+          <strong>{categories.length}</strong>
+          <span>个动作分类</span>
+        </div>
+      </header>
       <div className="library-layout">
         <CategoryPanel
           db={db}

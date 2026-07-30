@@ -20,6 +20,9 @@ import { SessionItemRow } from './SessionItemRow'
 function SortableRow(props: {
   item: SessionItem
   mutatingDisabled: boolean
+  selecting: boolean
+  selected: boolean
+  onSelectChange: (selected: boolean) => void
   onToggle: (completed: boolean) => void
   onNoteChange: (note: string) => void
   onDelete: () => void
@@ -38,6 +41,9 @@ function SortableRow(props: {
       <SessionItemRow
         item={props.item}
         mutatingDisabled={props.mutatingDisabled}
+        selecting={props.selecting}
+        selected={props.selected}
+        onSelectChange={props.onSelectChange}
         onToggle={props.onToggle}
         onNoteChange={props.onNoteChange}
         onDelete={props.onDelete}
@@ -50,6 +56,10 @@ function SortableRow(props: {
 export function SortableSessionList(props: {
   items: SessionItem[]
   mutatingDisabled: boolean
+  selecting: boolean
+  selectedIds: Set<number>
+  onToggleSelect: (itemId: number, selected: boolean) => void
+  onToggleSelectCategory: (categoryName: string, selected: boolean) => void
   onReorder: (orderedIds: number[]) => void
   onToggle: (item: SessionItem, completed: boolean) => void
   onNoteChange: (item: SessionItem, note: string) => void
@@ -59,7 +69,16 @@ export function SortableSessionList(props: {
     useSensor(PointerSensor, { activationConstraint: { distance: 6 } }),
   )
 
-  const ids = props.items.map((i) => i.id!)
+  // Group by categoryName (first-appearance order); within category keep sortOrder.
+  // Avoids duplicate headers when same-category items are non-contiguous in sortOrder.
+  const byCategory = new Map<string, SessionItem[]>()
+  for (const item of props.items) {
+    const list = byCategory.get(item.categoryName)
+    if (list) list.push(item)
+    else byCategory.set(item.categoryName, [item])
+  }
+  const displayItems = Array.from(byCategory.values()).flat()
+  const ids = displayItems.map((i) => i.id!)
 
   function handleDragEnd(event: DragEndEvent) {
     if (props.mutatingDisabled) return
@@ -72,16 +91,43 @@ export function SortableSessionList(props: {
     props.onReorder(next)
   }
 
-  // Render flat sortOrder with category headers when categoryName changes
   const rows: ReactNode[] = []
   let lastCategory: string | null = null
-  for (const item of props.items) {
+  for (const item of displayItems) {
     if (item.categoryName !== lastCategory) {
       lastCategory = item.categoryName
+      const catItems = byCategory.get(item.categoryName) ?? []
+      const catIds = catItems.map((i) => i.id!)
+      const allSelected =
+        catIds.length > 0 && catIds.every((id) => props.selectedIds.has(id))
+      const someSelected = catIds.some((id) => props.selectedIds.has(id))
       rows.push(
-        <h2 key={`cat-${item.categoryName}-${item.id}`} className="category-heading">
-          {item.categoryName}
-        </h2>,
+        <div
+          key={`cat-${item.categoryName}`}
+          className="category-heading"
+        >
+          {props.selecting ? (
+            <label className="category-select-all">
+              <input
+                type="checkbox"
+                checked={allSelected}
+                disabled={props.mutatingDisabled || catIds.length === 0}
+                ref={(el) => {
+                  if (el) el.indeterminate = someSelected && !allSelected
+                }}
+                onChange={(e) =>
+                  props.onToggleSelectCategory(
+                    item.categoryName,
+                    e.target.checked,
+                  )
+                }
+                aria-label={`全选 ${item.categoryName}`}
+              />
+              <span>全选</span>
+            </label>
+          ) : null}
+          <h2>{item.categoryName}</h2>
+        </div>,
       )
     }
     rows.push(
@@ -89,6 +135,11 @@ export function SortableSessionList(props: {
         key={item.id}
         item={item}
         mutatingDisabled={props.mutatingDisabled}
+        selecting={props.selecting}
+        selected={props.selectedIds.has(item.id!)}
+        onSelectChange={(selected) =>
+          props.onToggleSelect(item.id!, selected)
+        }
         onToggle={(completed) => props.onToggle(item, completed)}
         onNoteChange={(note) => props.onNoteChange(item, note)}
         onDelete={() => props.onDelete(item)}

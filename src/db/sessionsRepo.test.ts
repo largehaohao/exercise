@@ -77,4 +77,37 @@ describe('sessionsRepo', () => {
     const next = await sessionsRepo.listSessionItems(db, session.id!)
     expect(next.map((i) => i.name)).toEqual(['B', 'A'])
   })
+
+  it('deletes multiple items', async () => {
+    const session = await sessionsRepo.getOrCreateSession(db, '2026-07-29')
+    const cat = await categoriesRepo.createCategory(db, { name: 'T' })
+    const a = await exercisesRepo.createExercise(db, {
+      categoryId: cat,
+      name: 'A',
+      groupLabel: 'g',
+    })
+    const b = await exercisesRepo.createExercise(db, {
+      categoryId: cat,
+      name: 'B',
+      groupLabel: 'g',
+    })
+    const c = await exercisesRepo.createExercise(db, {
+      categoryId: cat,
+      name: 'C',
+      groupLabel: 'g',
+    })
+    await sessionsRepo.addExercisesToSession(db, session.id!, [a, b, c])
+    const items = await sessionsRepo.listSessionItems(db, session.id!)
+    await sessionsRepo.deleteItems(db, [items[0].id!, items[2].id!])
+    const next = await sessionsRepo.listSessionItems(db, session.id!)
+    expect(next.map((i) => i.name)).toEqual(['B'])
+  })
+
+  it('deletes a session and its items', async () => {
+    const session = await sessionsRepo.getOrCreateSession(db, '2026-07-29')
+    await sessionsRepo.addExercisesToSession(db, session.id!, [exerciseId])
+    await sessionsRepo.deleteSession(db, session.id!)
+    expect(await db.sessions.get(session.id!)).toBeUndefined()
+    expect(await sessionsRepo.listSessionItems(db, session.id!)).toHaveLength(0)
+  })
 })

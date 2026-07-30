@@ -104,6 +104,35 @@ export async function deleteItem(db: TrainingDB, itemId: number): Promise<void> 
   await db.sessions.update(item.sessionId, { updatedAt: Date.now() })
 }
 
+export async function deleteItems(
+  db: TrainingDB,
+  itemIds: number[],
+): Promise<void> {
+  if (itemIds.length === 0) return
+  await db.transaction('rw', db.sessionItems, db.sessions, async () => {
+    let sessionId: number | null = null
+    for (const id of itemIds) {
+      const item = await db.sessionItems.get(id)
+      if (!item) continue
+      sessionId = item.sessionId
+      await db.sessionItems.delete(id)
+    }
+    if (sessionId != null) {
+      await db.sessions.update(sessionId, { updatedAt: Date.now() })
+    }
+  })
+}
+
+export async function deleteSession(
+  db: TrainingDB,
+  sessionId: number,
+): Promise<void> {
+  await db.transaction('rw', db.sessionItems, db.sessions, async () => {
+    await db.sessionItems.where('sessionId').equals(sessionId).delete()
+    await db.sessions.delete(sessionId)
+  })
+}
+
 export async function reorderItems(
   db: TrainingDB,
   sessionId: number,

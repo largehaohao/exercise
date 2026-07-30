@@ -89,9 +89,13 @@ export function ExercisePanel(props: {
   return (
     <section className="library-exercises">
       <div className="library-panel-header">
-        <h2>{props.categoryName}</h2>
+        <div>
+          <p className="panel-kicker">EXERCISES</p>
+          <h2>{props.categoryName}</h2>
+        </div>
         <button
           type="button"
+          className="button-primary"
           disabled={props.mutatingDisabled}
           onClick={() => setAdding(true)}
         >
@@ -157,11 +161,16 @@ export function ExercisePanel(props: {
           </button>
         </div>
       ) : (
-        [...groups.entries()].map(([label, list]) => (
-          <section key={label} className="pick-group">
-            <h3>{label}</h3>
-            <ul className="library-exercise-list">
-              {list.map((ex) => (
+        [...groups.entries()].map(([label, list]) => {
+          const sortedList = [...list].sort((a, b) =>
+            a.name.localeCompare(b.name, 'zh-CN'),
+          )
+          return (
+            <section key={label} className="pick-group">
+              <h3>{label}</h3>
+              <span className="exercise-group-count">{list.length} 项</span>
+              <ul className="library-exercise-list">
+                {sortedList.map((ex) => (
                 <li key={ex.id}>
                   {editingId === ex.id ? (
                     <div className="library-inline-form">
@@ -241,10 +250,11 @@ export function ExercisePanel(props: {
                     </div>
                   )}
                 </li>
-              ))}
-            </ul>
-          </section>
-        ))
+                ))}
+              </ul>
+            </section>
+          )
+        })
       )}
 
       <ConfirmDialog

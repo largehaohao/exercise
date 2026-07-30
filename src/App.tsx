@@ -35,7 +35,14 @@ export default function App() {
   if (!ready) return <div className="boot">加载中…</div>
 
   return (
-    <AppShell view={view} onNavigate={setView} banner={dbError}>
+    <AppShell
+      view={view}
+      onNavigate={(next) => {
+        if (next === 'today') setSelectedDate(todayYmd())
+        setView(next)
+      }}
+      banner={dbError}
+    >
       {view === 'today' && (
         <TodayView
           date={selectedDate}

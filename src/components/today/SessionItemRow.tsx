@@ -4,6 +4,9 @@ import type { SessionItem } from '../../db/types'
 export function SessionItemRow(props: {
   item: SessionItem
   mutatingDisabled: boolean
+  selecting: boolean
+  selected: boolean
+  onSelectChange: (selected: boolean) => void
   onToggle: (completed: boolean) => void
   onNoteChange: (note: string) => void
   onDelete: () => void
@@ -22,13 +25,23 @@ export function SessionItemRow(props: {
           ⋮⋮
         </button>
       ) : null}
-      <input
-        type="checkbox"
-        checked={item.completed}
-        disabled={props.mutatingDisabled}
-        onChange={(e) => props.onToggle(e.target.checked)}
-        aria-label={`完成 ${item.name}`}
-      />
+      {props.selecting ? (
+        <input
+          type="checkbox"
+          checked={props.selected}
+          disabled={props.mutatingDisabled}
+          onChange={(e) => props.onSelectChange(e.target.checked)}
+          aria-label={`选择 ${item.name}`}
+        />
+      ) : (
+        <input
+          type="checkbox"
+          checked={item.completed}
+          disabled={props.mutatingDisabled}
+          onChange={(e) => props.onToggle(e.target.checked)}
+          aria-label={`完成 ${item.name}`}
+        />
+      )}
       <span className="item-name">{item.name}</span>
       <input
         type="text"
@@ -39,15 +52,17 @@ export function SessionItemRow(props: {
         onChange={(e) => props.onNoteChange(e.target.value)}
         aria-label={`${item.name} 备注`}
       />
-      <button
-        type="button"
-        className="item-delete"
-        disabled={props.mutatingDisabled}
-        onClick={props.onDelete}
-        aria-label={`删除 ${item.name}`}
-      >
-        删除
-      </button>
+      {!props.selecting ? (
+        <button
+          type="button"
+          className="item-delete"
+          disabled={props.mutatingDisabled}
+          onClick={props.onDelete}
+          aria-label={`删除 ${item.name}`}
+        >
+          删除
+        </button>
+      ) : null}
     </li>
   )
 }

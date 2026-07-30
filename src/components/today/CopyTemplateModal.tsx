@@ -25,9 +25,11 @@ export function CopyTemplateModal(props: {
   const [templateName, setTemplateName] = useState('')
   const [notice, setNotice] = useState<string | undefined>()
   const [confirmOverwrite, setConfirmOverwrite] = useState(false)
+  const [confirmNameOverwrite, setConfirmNameOverwrite] = useState(false)
   const [pendingAction, setPendingAction] = useState<'copy' | 'apply' | null>(
     null,
   )
+  const [pendingDeleteId, setPendingDeleteId] = useState<number | null>(null)
 
   useEffect(() => {
     if (!props.open) return
@@ -43,7 +45,9 @@ export function CopyTemplateModal(props: {
         setTemplateName('')
         setNotice(undefined)
         setConfirmOverwrite(false)
+        setConfirmNameOverwrite(false)
         setPendingAction(null)
+        setPendingDeleteId(null)
       }
     })()
     return () => {
@@ -90,15 +94,37 @@ export function CopyTemplateModal(props: {
     void handleCopyOrApply(action)
   }
 
-  async function handleSave() {
-    if (props.mutatingDisabled || !templateName.trim()) return
+  async function doSave(overwrite = false) {
     await templatesRepo.saveSessionAsTemplate(
       props.db,
       props.sessionId,
       templateName,
+      overwrite ? { overwrite: true } : undefined,
     )
+    setConfirmNameOverwrite(false)
     props.onApplied()
     props.onClose()
+  }
+
+  async function handleSave() {
+    if (props.mutatingDisabled || !templateName.trim()) return
+    const existing = await templatesRepo.findTemplateByName(
+      props.db,
+      templateName,
+    )
+    if (existing) {
+      setConfirmNameOverwrite(true)
+      return
+    }
+    await doSave()
+  }
+
+  async function confirmDeleteTemplate() {
+    if (pendingDeleteId == null || props.mutatingDisabled) return
+    await templatesRepo.deleteTemplate(props.db, pendingDeleteId)
+    setTemplates((prev) => prev.filter((t) => t.id !== pendingDeleteId))
+    if (templateId === pendingDeleteId) setTemplateId(null)
+    setPendingDeleteId(null)
   }
 
   return (
@@ -169,7 +195,7 @@ export function CopyTemplateModal(props: {
           <div className="tab-panel">
             <ul className="template-list">
               {templates.map((t) => (
-                <li key={t.id}>
+                <li key={t.id} className="template-list-row">
                   <label>
                     <input
                       type="radio"
@@ -180,6 +206,15 @@ export function CopyTemplateModal(props: {
                     />
                     {t.name}
                   </label>
+                  <button
+                    type="button"
+                    className="danger"
+                    disabled={props.mutatingDisabled}
+                    onClick={() => setPendingDeleteId(t.id!)}
+                    aria-label={`删除 ${t.name}`}
+                  >
+                    删除
+                  </button>
                 </li>
               ))}
             </ul>
@@ -243,6 +278,26 @@ export function CopyTemplateModal(props: {
           setConfirmOverwrite(false)
           setPendingAction(null)
         }}
+      />
+
+      <ConfirmDialog
+        open={confirmNameOverwrite}
+        title="覆盖确认"
+        message="已存在同名模板，是否覆盖？"
+        confirmLabel="覆盖"
+        onConfirm={() => {
+          void doSave(true)
+        }}
+        onCancel={() => setConfirmNameOverwrite(false)}
+      />
+
+      <ConfirmDialog
+        open={pendingDeleteId != null}
+        title="删除模板"
+        message="删除该模板？此操作不可恢复。"
+        confirmLabel="删除"
+        onConfirm={confirmDeleteTemplate}
+        onCancel={() => setPendingDeleteId(null)}
       />
     </div>
   )
