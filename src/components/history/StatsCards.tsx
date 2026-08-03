@@ -5,34 +5,33 @@ export type AggregateStats = {
   totalCompleted: number
 }
 
-function formatPercent(rate: number): string {
-  return `${Math.round(rate * 100)}%`
-}
+import { formatPercent } from '../../lib/format'
+import { Icon, type IconName } from '../Icon'
 
 export function StatsCards(props: { stats: AggregateStats }) {
   const { stats } = props
+  const cards: { label: string; value: string; icon: IconName; highlight?: boolean }[] = [
+    { label: '近7日平均完成率', value: formatPercent(stats.avg7), icon: 'trend', highlight: true },
+    { label: '近30日平均完成率', value: formatPercent(stats.avg30), icon: 'clock' },
+    { label: '训练天数', value: String(stats.trainingDays), icon: 'calendar' },
+    { label: '完成项总数', value: String(stats.totalCompleted), icon: 'check' },
+  ]
   return (
     <div className="stats-cards">
-      <div className="stats-card stats-card-highlight">
-        <span className="stats-card-icon" aria-hidden>↗</span>
-        <div className="stats-card-label">近7日平均完成率</div>
-        <div className="stats-card-value">{formatPercent(stats.avg7)}</div>
-      </div>
-      <div className="stats-card">
-        <span className="stats-card-icon" aria-hidden>◴</span>
-        <div className="stats-card-label">近30日平均完成率</div>
-        <div className="stats-card-value">{formatPercent(stats.avg30)}</div>
-      </div>
-      <div className="stats-card">
-        <span className="stats-card-icon" aria-hidden>✓</span>
-        <div className="stats-card-label">训练天数</div>
-        <div className="stats-card-value">{stats.trainingDays}</div>
-      </div>
-      <div className="stats-card">
-        <span className="stats-card-icon" aria-hidden>✦</span>
-        <div className="stats-card-label">完成项总数</div>
-        <div className="stats-card-value">{stats.totalCompleted}</div>
-      </div>
+      {cards.map((card) => (
+        <div
+          key={card.label}
+          className={card.highlight ? 'stats-card stats-card-highlight' : 'stats-card'}
+        >
+          <div className="stats-card-top">
+            <span className="stats-card-icon" aria-hidden="true">
+              <Icon name={card.icon} size={14} />
+            </span>
+            <div className="stats-card-label">{card.label}</div>
+          </div>
+          <div className="stats-card-value">{card.value}</div>
+        </div>
+      ))}
     </div>
   )
 }

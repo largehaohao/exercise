@@ -1,13 +1,21 @@
 import type { TrainingDB } from './database'
 import { SEED_CATALOG } from './seed-catalog'
 
+const SEED_FLAG = 'catalog-seeded'
+
 export async function seedIfEmpty(
   db: TrainingDB,
 ): Promise<{ seeded: boolean }> {
-  const count = await db.categories.count()
-  if (count > 0) return { seeded: false }
+  return db.transaction('rw', db.categories, db.exercises, db.meta, async () => {
+    const flagged = await db.meta.get(SEED_FLAG)
+    if (flagged) return { seeded: false }
 
-  await db.transaction('rw', db.categories, db.exercises, async () => {
+    const count = await db.categories.count()
+    if (count > 0) {
+      await db.meta.put({ key: SEED_FLAG, value: '1' })
+      return { seeded: false }
+    }
+
     for (let ci = 0; ci < SEED_CATALOG.length; ci++) {
       const cat = SEED_CATALOG[ci]
       const categoryId = (await db.categories.add({
@@ -27,6 +35,7 @@ export async function seedIfEmpty(
         }
       }
     }
+    await db.meta.put({ key: SEED_FLAG, value: '1' })
+    return { seeded: true }
   })
-  return { seeded: true }
 }

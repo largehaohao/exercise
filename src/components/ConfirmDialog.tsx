@@ -1,3 +1,5 @@
+import { useModal } from '../lib/useModal'
+
 export function ConfirmDialog(props: {
   open: boolean
   title: string
@@ -6,12 +8,30 @@ export function ConfirmDialog(props: {
   onConfirm: () => void
   onCancel: () => void
 }) {
+  const modalRef = useModal(props.open, props.onCancel)
   if (!props.open) return null
   return (
-    <div className="modal-backdrop" role="presentation">
-      <div className="modal" role="dialog" aria-labelledby="confirm-title">
-        <h2 id="confirm-title">{props.title}</h2>
-        <p>{props.message}</p>
+    <div
+      className="modal-backdrop"
+      role="presentation"
+      onClick={(e) => {
+        if (e.target === e.currentTarget) props.onCancel()
+      }}
+    >
+      <div
+        ref={modalRef}
+        className="modal"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="confirm-title"
+        tabIndex={-1}
+      >
+        <div className="modal-header">
+          <h2 id="confirm-title">{props.title}</h2>
+        </div>
+        <div className="modal-body">
+          <p>{props.message}</p>
+        </div>
         <div className="modal-actions">
           <button type="button" onClick={props.onCancel}>
             取消

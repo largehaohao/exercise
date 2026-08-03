@@ -1,10 +1,18 @@
 import { useCallback, useEffect, useState } from 'react'
 import { CategoryPanel } from '../components/library/CategoryPanel'
 import { ExercisePanel } from '../components/library/ExercisePanel'
+import { TemplatePanel } from '../components/library/TemplatePanel'
 import { getDb, type TrainingDB } from '../db/database'
 import type { Category, Exercise } from '../db/types'
 import * as categoriesRepo from '../db/categoriesRepo'
 import * as exercisesRepo from '../db/exercisesRepo'
+
+type SectionId = 'exercises' | 'templates'
+
+const SECTIONS: { id: SectionId; label: string }[] = [
+  { id: 'exercises', label: '动作管理' },
+  { id: 'templates', label: '模板管理' },
+]
 
 export function LibraryView(props: {
   db?: TrainingDB
@@ -15,6 +23,7 @@ export function LibraryView(props: {
   const [selectedId, setSelectedId] = useState<number | null>(null)
   const [exercises, setExercises] = useState<Exercise[]>([])
   const [tick, setTick] = useState(0)
+  const [section, setSection] = useState<SectionId>('exercises')
 
   const refresh = useCallback(() => setTick((t) => t + 1), [])
 
@@ -77,24 +86,70 @@ export function LibraryView(props: {
           <span>个动作分类</span>
         </div>
       </header>
-      <div className="library-layout">
-        <CategoryPanel
-          db={db}
-          categories={categories}
-          selectedId={selectedId}
-          mutatingDisabled={props.mutatingDisabled}
-          onSelect={setSelectedId}
-          onChanged={refresh}
-        />
-        <ExercisePanel
-          db={db}
-          categoryId={selectedId}
-          categoryName={selected?.name ?? null}
-          exercises={exercises}
-          mutatingDisabled={props.mutatingDisabled}
-          onChanged={refresh}
-        />
+      <div
+        className="library-sections"
+        role="tablist"
+        aria-label="动作库内容"
+        onKeyDown={(e) => {
+          if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return
+          e.preventDefault()
+          const next: SectionId =
+            section === 'exercises' ? 'templates' : 'exercises'
+          setSection(next)
+          // Roving tabindex: focus must follow selection.
+          e.currentTarget
+            .querySelector<HTMLButtonElement>(`#library-tab-${next}`)
+            ?.focus()
+        }}
+      >
+        {SECTIONS.map((item) => (
+          <button
+            key={item.id}
+            type="button"
+            role="tab"
+            id={`library-tab-${item.id}`}
+            aria-controls={`library-panel-${item.id}`}
+            aria-selected={section === item.id}
+            tabIndex={section === item.id ? 0 : -1}
+            onClick={() => setSection(item.id)}
+          >
+            {item.label}
+          </button>
+        ))}
       </div>
+      {section === 'exercises' ? (
+        <div
+          className="library-layout"
+          role="tabpanel"
+          id="library-panel-exercises"
+          aria-labelledby="library-tab-exercises"
+        >
+          <CategoryPanel
+            db={db}
+            categories={categories}
+            selectedId={selectedId}
+            mutatingDisabled={props.mutatingDisabled}
+            onSelect={setSelectedId}
+            onChanged={refresh}
+          />
+          <ExercisePanel
+            db={db}
+            categoryId={selectedId}
+            categoryName={selected?.name ?? null}
+            exercises={exercises}
+            mutatingDisabled={props.mutatingDisabled}
+            onChanged={refresh}
+          />
+        </div>
+      ) : (
+        <div
+          role="tabpanel"
+          id="library-panel-templates"
+          aria-labelledby="library-tab-templates"
+        >
+          <TemplatePanel db={db} mutatingDisabled={props.mutatingDisabled} />
+        </div>
+      )}
     </div>
   )
 }

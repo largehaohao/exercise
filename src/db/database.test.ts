@@ -14,7 +14,7 @@ describe('TrainingDB', () => {
     const db = createDb('test-training-db')
     await db.open()
     expect(db.tables.map((t) => t.name).sort()).toEqual(
-      ['categories', 'exercises', 'sessionItems', 'sessions', 'templates'].sort(),
+      ['categories', 'exercises', 'meta', 'sessionItems', 'sessions', 'templates'].sort(),
     )
     db.close()
   })

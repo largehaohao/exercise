@@ -28,7 +28,7 @@ describe('HistoryView', () => {
     expect(await screen.findByText(/近7日/)).toBeInTheDocument()
     await user.click(
       await screen.findByRole('button', {
-        name: '2026-07-28 0/1 0%',
+        name: '2026年7月28日 周二 0/1 0%',
       }),
     )
     expect(onOpenDate).toHaveBeenCalledWith('2026-07-28')
@@ -46,8 +46,10 @@ describe('HistoryView', () => {
       <HistoryView db={db} asOfDate="2026-07-29" onOpenDate={() => {}} />,
     )
 
-    expect(await screen.findByText('2026-07-28')).toBeInTheDocument()
-    await user.click(screen.getByRole('button', { name: '删除 2026-07-28' }))
+    expect(await screen.findByText('2026年7月28日 周二')).toBeInTheDocument()
+    await user.click(
+      screen.getByRole('button', { name: '删除 2026年7月28日 周二' }),
+    )
     await user.click(screen.getByRole('button', { name: /^删除$/ }))
 
     expect(await screen.findByText('暂无训练记录')).toBeInTheDocument()

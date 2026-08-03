@@ -1,6 +1,17 @@
 import type { TrainingDB } from './database'
 import type { Session } from './types'
-import { listSessionItems, getSessionProgress } from './sessionsRepo'
+
+export type SessionProgressRow = {
+  session: Session
+  completed: number
+  total: number
+  rate: number
+}
+
+export type RecentProgressPoint = {
+  date: string
+  rate: number | null
+}
 
 function shiftDate(ymd: string, deltaDays: number): string {
   const [y, m, d] = ymd.split('-').map(Number)
@@ -12,29 +23,43 @@ function shiftDate(ymd: string, deltaDays: number): string {
   return `${yy}-${mm}-${dd}`
 }
 
-export async function listSessionsWithProgress(db: TrainingDB) {
+export async function listSessionsWithProgress(
+  db: TrainingDB,
+): Promise<SessionProgressRow[]> {
   const sessions = await db.sessions.orderBy('date').reverse().toArray()
-  const result: Array<{
-    session: Session
-    completed: number
-    total: number
-    rate: number
-  }> = []
+  if (sessions.length === 0) return []
+
+  const items = await db.sessionItems
+    .where('sessionId')
+    .anyOf(sessions.map((s) => s.id!))
+    .toArray()
+  const bySession = new Map<number, typeof items>()
+  for (const item of items) {
+    const list = bySession.get(item.sessionId)
+    if (list) list.push(item)
+    else bySession.set(item.sessionId, [item])
+  }
+
+  const result: SessionProgressRow[] = []
   for (const session of sessions) {
-    const items = await listSessionItems(db, session.id!)
-    const { completed, total } = getSessionProgress(items)
+    const sessionItems = bySession.get(session.id!) ?? []
+    const completed = sessionItems.filter((i) => i.completed).length
+    const total = sessionItems.length
+    if (total === 0) continue
     result.push({
       session,
       completed,
       total,
-      rate: total === 0 ? 0 : completed / total,
+      rate: completed / total,
     })
   }
   return result
 }
 
-export async function aggregateStats(db: TrainingDB, asOfDate: string) {
-  const rows = await listSessionsWithProgress(db)
+export function aggregateStatsFromRows(
+  rows: SessionProgressRow[],
+  asOfDate: string,
+) {
   const withItems = rows.filter((r) => r.total > 0)
   const inWindow = (days: number) => {
     const start = shiftDate(asOfDate, -(days - 1))
@@ -54,4 +79,21 @@ export async function aggregateStats(db: TrainingDB, asOfDate: string) {
     trainingDays: withItems.length,
     totalCompleted: allCompleted,
   }
+}
+
+export function recentProgress(
+  rows: SessionProgressRow[],
+  asOfDate: string,
+  days = 7,
+): RecentProgressPoint[] {
+  const byDate = new Map(rows.map((row) => [row.session.date, row.rate]))
+  return Array.from({ length: days }, (_, index) => {
+    const date = shiftDate(asOfDate, index - days + 1)
+    return { date, rate: byDate.get(date) ?? null }
+  })
+}
+
+export async function aggregateStats(db: TrainingDB, asOfDate: string) {
+  const rows = await listSessionsWithProgress(db)
+  return aggregateStatsFromRows(rows, asOfDate)
 }

@@ -15,7 +15,11 @@ export async function findTemplateByName(
   name: string,
 ): Promise<Template | undefined> {
   const trimmed = name.trim()
-  return (await db.templates.toArray()).find((t) => t.name === trimmed)
+  const matches = await db.templates.where('name').equals(trimmed).toArray()
+  if (matches.length === 0) return undefined
+  return matches.sort(
+    (a, b) => b.createdAt - a.createdAt || (b.id ?? 0) - (a.id ?? 0),
+  )[0]
 }
 
 export async function saveSessionAsTemplate(
@@ -56,6 +60,38 @@ export async function deleteTemplate(db: TrainingDB, id: number): Promise<void> 
   await db.templates.delete(id)
 }
 
+export async function createTemplate(
+  db: TrainingDB,
+  input: { name: string; exerciseIds: number[] },
+): Promise<number> {
+  const exercises = await db.exercises.bulkGet(input.exerciseIds)
+  const items = exercises.flatMap((exercise) =>
+    exercise
+      ? [{ exerciseId: exercise.id!, nameSnapshot: exercise.name }]
+      : [],
+  )
+  const id = await db.templates.add({
+    name: input.name.trim(),
+    createdAt: Date.now(),
+    items,
+  })
+  return id as number
+}
+
+export async function updateTemplate(
+  db: TrainingDB,
+  id: number,
+  input: { name: string; exerciseIds: number[] },
+): Promise<void> {
+  const exercises = await db.exercises.bulkGet(input.exerciseIds)
+  const items = exercises.flatMap((exercise) =>
+    exercise
+      ? [{ exerciseId: exercise.id!, nameSnapshot: exercise.name }]
+      : [],
+  )
+  await db.templates.update(id, { name: input.name.trim(), items })
+}
+
 async function clearSessionItems(db: TrainingDB, sessionId: number): Promise<void> {
   await db.sessionItems.where('sessionId').equals(sessionId).delete()
   await db.sessions.update(sessionId, { updatedAt: Date.now() })
@@ -91,6 +127,7 @@ export async function copySessionToDate(
   targetDate: string,
   mode: 'overwrite' | 'append',
 ): Promise<{ added: number }> {
+  if (sourceDate === targetDate) return { added: 0 }
   const source = await db.sessions.where('date').equals(sourceDate).first()
   if (!source) return { added: 0 }
   const sourceItems = await listSessionItems(db, source.id!)

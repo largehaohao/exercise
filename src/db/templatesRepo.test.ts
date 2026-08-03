@@ -53,6 +53,34 @@ describe('templatesRepo', () => {
     expect(await templatesRepo.findTemplateByName(db, '上肢')).toBeUndefined()
   })
 
+  it('finds the newest template when duplicate names exist', async () => {
+    const source = await sessionsRepo.getOrCreateSession(db, '2026-07-28')
+    const day2 = await sessionsRepo.getOrCreateSession(db, '2026-07-29')
+    await sessionsRepo.addExercisesToSession(db, day2.id!, [ex1])
+    await templatesRepo.saveSessionAsTemplate(db, day2.id!, '重名模板')
+    await templatesRepo.saveSessionAsTemplate(db, source.id!, '重名模板')
+
+    const found = await templatesRepo.findTemplateByName(db, '重名模板')
+    expect(found?.items.map((i) => i.exerciseId)).toEqual([ex1, ex2])
+  })
+
+  it('copying a date onto itself is a no-op and preserves completion', async () => {
+    const source = await sessionsRepo.getOrCreateSession(db, '2026-07-28')
+    const items = await sessionsRepo.listSessionItems(db, source.id!)
+    await sessionsRepo.setItemCompleted(db, items[0].id!, true)
+
+    const result = await templatesRepo.copySessionToDate(
+      db,
+      '2026-07-28',
+      '2026-07-28',
+      'overwrite',
+    )
+    expect(result.added).toBe(0)
+    const after = await sessionsRepo.listSessionItems(db, source.id!)
+    expect(after).toHaveLength(2)
+    expect(after.map((i) => i.completed)).toEqual([true, false])
+  })
+
   it('overwrites existing template content by name', async () => {
     const source = await sessionsRepo.getOrCreateSession(db, '2026-07-28')
     const id = await templatesRepo.saveSessionAsTemplate(db, source.id!, '上肢日')

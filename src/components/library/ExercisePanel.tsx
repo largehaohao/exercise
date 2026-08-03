@@ -3,6 +3,8 @@ import type { TrainingDB } from '../../db/database'
 import type { Exercise } from '../../db/types'
 import * as exercisesRepo from '../../db/exercisesRepo'
 import { ConfirmDialog } from '../ConfirmDialog'
+import { Icon } from '../Icon'
+import { useMutation } from '../../lib/errors'
 
 export function ExercisePanel(props: {
   db: TrainingDB
@@ -21,6 +23,7 @@ export function ExercisePanel(props: {
   const [editGroup, setEditGroup] = useState('')
   const [editNote, setEditNote] = useState('')
   const [pendingDeleteId, setPendingDeleteId] = useState<number | null>(null)
+  const run = useMutation()
 
   const groups = useMemo(() => {
     const map = new Map<string, Exercise[]>()
@@ -40,20 +43,26 @@ export function ExercisePanel(props: {
   }
 
   async function handleSaveNew() {
+    const categoryId = props.categoryId
     if (
-      props.categoryId == null ||
+      categoryId == null ||
       props.mutatingDisabled ||
       !name.trim() ||
       !groupLabel.trim()
     ) {
       return
     }
-    await exercisesRepo.createExercise(props.db, {
-      categoryId: props.categoryId,
-      name: name.trim(),
-      groupLabel: groupLabel.trim(),
-      note: note.trim() || undefined,
-    })
+    const res = await run(
+      () =>
+        exercisesRepo.createExercise(props.db, {
+          categoryId,
+          name: name.trim(),
+          groupLabel: groupLabel.trim(),
+          note: note.trim() || undefined,
+        }),
+      '创建动作',
+    )
+    if (!res.ok) return
     resetAddForm()
     props.onChanged()
   }
@@ -62,18 +71,27 @@ export function ExercisePanel(props: {
     if (editingId == null || props.mutatingDisabled || !editName.trim() || !editGroup.trim()) {
       return
     }
-    await exercisesRepo.updateExercise(props.db, editingId, {
-      name: editName.trim(),
-      groupLabel: editGroup.trim(),
-      note: editNote.trim() || undefined,
-    })
+    const res = await run(
+      () =>
+        exercisesRepo.updateExercise(props.db, editingId, {
+          name: editName.trim(),
+          groupLabel: editGroup.trim(),
+          note: editNote.trim() || undefined,
+        }),
+      '保存动作',
+    )
+    if (!res.ok) return
     setEditingId(null)
     props.onChanged()
   }
 
   async function confirmDelete() {
     if (pendingDeleteId == null || props.mutatingDisabled) return
-    await exercisesRepo.deleteExercise(props.db, pendingDeleteId)
+    const res = await run(
+      () => exercisesRepo.deleteExercise(props.db, pendingDeleteId),
+      '删除动作',
+    )
+    if (!res.ok) return
     setPendingDeleteId(null)
     props.onChanged()
   }
@@ -229,6 +247,7 @@ export function ExercisePanel(props: {
                       ) : null}
                       <button
                         type="button"
+                        className="icon-button"
                         disabled={props.mutatingDisabled}
                         onClick={() => {
                           setEditingId(ex.id!)
@@ -236,16 +255,20 @@ export function ExercisePanel(props: {
                           setEditGroup(ex.groupLabel)
                           setEditNote(ex.note ?? '')
                         }}
+                        aria-label={`编辑 ${ex.name}`}
+                        title="编辑"
                       >
-                        编辑
+                        <Icon name="pencil" size={15} />
                       </button>
                       <button
                         type="button"
-                        className="danger"
+                        className="icon-button icon-button-danger"
                         disabled={props.mutatingDisabled}
                         onClick={() => setPendingDeleteId(ex.id!)}
+                        aria-label={`删除 ${ex.name}`}
+                        title="删除"
                       >
-                        删除
+                        <Icon name="trash" size={15} />
                       </button>
                     </div>
                   )}

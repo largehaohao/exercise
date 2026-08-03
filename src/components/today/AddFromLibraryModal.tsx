@@ -4,6 +4,8 @@ import type { Category, Exercise } from '../../db/types'
 import * as categoriesRepo from '../../db/categoriesRepo'
 import * as exercisesRepo from '../../db/exercisesRepo'
 import * as sessionsRepo from '../../db/sessionsRepo'
+import { useMutation } from '../../lib/errors'
+import { useModal } from '../../lib/useModal'
 
 export function AddFromLibraryModal(props: {
   open: boolean
@@ -15,20 +17,35 @@ export function AddFromLibraryModal(props: {
   mutatingDisabled: boolean
 }) {
   const [categories, setCategories] = useState<Category[]>([])
+  const [counts, setCounts] = useState<Map<number, number>>(new Map())
   const [selectedCategoryId, setSelectedCategoryId] = useState<number | null>(null)
   const [exercises, setExercises] = useState<Exercise[]>([])
   const [selected, setSelected] = useState<Set<number>>(new Set())
+  const [search, setSearch] = useState('')
+  const run = useMutation()
+  const modalRef = useModal(props.open, props.onClose)
 
   useEffect(() => {
     if (!props.open) return
     let cancelled = false
     ;(async () => {
       const cats = await categoriesRepo.listCategories(props.db)
+      const entries = await Promise.all(
+        cats.map(
+          async (c) =>
+            [
+              c.id!,
+              await props.db.exercises.where('categoryId').equals(c.id!).count(),
+            ] as const,
+        ),
+      )
       if (!cancelled) {
         setCategories(cats)
+        setCounts(new Map(entries))
         setSelectedCategoryId(null)
         setExercises([])
         setSelected(new Set())
+        setSearch('')
       }
     })()
     return () => {
@@ -47,6 +64,7 @@ export function AddFromLibraryModal(props: {
       if (!cancelled) {
         setExercises(list)
         setSelected(new Set())
+        setSearch('')
       }
     })()
     return () => {
@@ -59,19 +77,32 @@ export function AddFromLibraryModal(props: {
     [props.existingExerciseIds],
   )
 
+  const query = search.trim().toLocaleLowerCase('zh-CN')
+  const visible = useMemo(
+    () =>
+      query
+        ? exercises.filter((ex) =>
+            ex.name.toLocaleLowerCase('zh-CN').includes(query),
+          )
+        : exercises,
+    [exercises, query],
+  )
+
   const groups = useMemo(() => {
     const map = new Map<string, Exercise[]>()
-    for (const ex of exercises) {
+    for (const ex of visible) {
       const list = map.get(ex.groupLabel)
       if (list) list.push(ex)
       else map.set(ex.groupLabel, [ex])
     }
     return map
-  }, [exercises])
+  }, [visible])
 
+  // Select-all applies to what is currently visible, so it stays truthful
+  // while a search filter is narrowing the list.
   const selectableIds = useMemo(
-    () => exercises.filter((ex) => !existing.has(ex.id!)).map((ex) => ex.id!),
-    [exercises, existing],
+    () => visible.filter((ex) => !existing.has(ex.id!)).map((ex) => ex.id!),
+    [visible, existing],
   )
 
   const allSelected =
@@ -80,11 +111,21 @@ export function AddFromLibraryModal(props: {
 
   if (!props.open) return null
 
+  const activeCategory =
+    categories.find((c) => c.id === selectedCategoryId) ?? null
+
   async function handleConfirm() {
     if (props.mutatingDisabled || selected.size === 0) return
-    await sessionsRepo.addExercisesToSession(props.db, props.sessionId, [
-      ...selected,
-    ])
+    const count = selected.size
+    const res = await run(
+      () =>
+        sessionsRepo.addExercisesToSession(props.db, props.sessionId, [
+          ...selected,
+        ]),
+      '添加动作',
+      `已添加 ${count} 个动作`,
+    )
+    if (!res.ok) return
     props.onAdded()
     props.onClose()
   }
@@ -101,96 +142,152 @@ export function AddFromLibraryModal(props: {
 
   function toggleSelectAll() {
     if (props.mutatingDisabled || selectableIds.length === 0) return
-    setSelected(allSelected ? new Set() : new Set(selectableIds))
+    setSelected((prev) => {
+      if (allSelected) {
+        const next = new Set(prev)
+        for (const id of selectableIds) next.delete(id)
+        return next
+      }
+      return new Set([...prev, ...selectableIds])
+    })
   }
 
   return (
-    <div className="modal-backdrop" role="presentation">
-      <div className="modal modal-wide" role="dialog" aria-labelledby="add-modal-title">
-        <h2 id="add-modal-title">从库添加</h2>
+    <div
+      className="modal-backdrop"
+      role="presentation"
+      onClick={(e) => {
+        if (e.target === e.currentTarget) props.onClose()
+      }}
+    >
+      <div
+        ref={modalRef}
+        className="modal modal-wide"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="add-modal-title"
+        tabIndex={-1}
+      >
+        <div className="modal-header">
+          <h2 id="add-modal-title">从库添加</h2>
+          {activeCategory ? (
+            <p className="modal-subtitle">
+              {[activeCategory.emoji, activeCategory.name]
+                .filter(Boolean)
+                .join(' ')}
+            </p>
+          ) : (
+            <p className="modal-subtitle">选择一个分类</p>
+          )}
+        </div>
 
-        {selectedCategoryId == null ? (
-          <ul className="category-pick-list">
-            {categories.map((c) => (
-              <li key={c.id}>
+        <div className="modal-body">
+          {selectedCategoryId == null ? (
+            <ul className="category-pick-list">
+              {categories.map((c) => (
+                <li key={c.id}>
+                  <button
+                    type="button"
+                    onClick={() => setSelectedCategoryId(c.id!)}
+                  >
+                    <span>{[c.emoji, c.name].filter(Boolean).join(' ')}</span>
+                    <span className="category-pick-count">
+                      {counts.get(c.id!) ?? 0} 项
+                    </span>
+                  </button>
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <div className="exercise-pick">
+              <div className="exercise-pick-toolbar">
                 <button
                   type="button"
-                  onClick={() => setSelectedCategoryId(c.id!)}
+                  className="linkish"
+                  onClick={() => setSelectedCategoryId(null)}
                 >
-                  {[c.emoji, c.name].filter(Boolean).join(' ')}
+                  ← 返回分类
                 </button>
-              </li>
-            ))}
-          </ul>
-        ) : (
-          <div className="exercise-pick">
-            <button
-              type="button"
-              className="linkish"
-              onClick={() => setSelectedCategoryId(null)}
-            >
-              ← 返回分类
-            </button>
-            <label className="select-all">
-              <input
-                type="checkbox"
-                checked={allSelected}
-                disabled={
-                  props.mutatingDisabled || selectableIds.length === 0
-                }
-                ref={(el) => {
-                  if (el) el.indeterminate = someSelected && !allSelected
-                }}
-                onChange={toggleSelectAll}
-                aria-label="全选"
-              />
-              <span>全选</span>
-            </label>
-            {[...groups.entries()].map(([groupLabel, groupExercises]) => (
-              <section key={groupLabel} className="pick-group">
-                <h3>{groupLabel}</h3>
-                <ul>
-                  {groupExercises.map((ex) => {
-                    const already = existing.has(ex.id!)
-                    return (
-                      <li key={ex.id}>
-                        <label>
-                          <input
-                            type="checkbox"
-                            checked={already || selected.has(ex.id!)}
-                            disabled={already || props.mutatingDisabled}
-                            onChange={() => toggle(ex.id!)}
-                            aria-label={already ? `${ex.name} 已添加` : ex.name}
-                          />
-                          <span>{ex.name}</span>
-                          {already ? (
-                            <span className="already-added">已添加</span>
-                          ) : null}
-                        </label>
-                      </li>
-                    )
-                  })}
-                </ul>
-              </section>
-            ))}
-          </div>
-        )}
+                <input
+                  type="search"
+                  className="exercise-pick-search"
+                  value={search}
+                  placeholder="搜索动作"
+                  aria-label="搜索动作"
+                  onChange={(e) => setSearch(e.target.value)}
+                />
+              </div>
+              <label className="select-all">
+                <input
+                  type="checkbox"
+                  checked={allSelected}
+                  disabled={
+                    props.mutatingDisabled || selectableIds.length === 0
+                  }
+                  ref={(el) => {
+                    if (el) el.indeterminate = someSelected && !allSelected
+                  }}
+                  onChange={toggleSelectAll}
+                  aria-label="全选"
+                />
+                <span>全选</span>
+              </label>
+              {visible.length === 0 ? (
+                <p className="pick-empty">没有匹配的动作</p>
+              ) : (
+                [...groups.entries()].map(([groupLabel, groupExercises]) => (
+                  <section key={groupLabel} className="pick-group">
+                    <h3>{groupLabel}</h3>
+                    <ul>
+                      {groupExercises.map((ex) => {
+                        const already = existing.has(ex.id!)
+                        return (
+                          <li key={ex.id}>
+                            <label>
+                              <input
+                                type="checkbox"
+                                checked={already || selected.has(ex.id!)}
+                                disabled={already || props.mutatingDisabled}
+                                onChange={() => toggle(ex.id!)}
+                                aria-label={
+                                  already ? `${ex.name} 已添加` : ex.name
+                                }
+                              />
+                              <span>{ex.name}</span>
+                              {already ? (
+                                <span className="already-added">已添加</span>
+                              ) : null}
+                            </label>
+                          </li>
+                        )
+                      })}
+                    </ul>
+                  </section>
+                ))
+              )}
+            </div>
+          )}
+        </div>
 
         <div className="modal-actions">
+          {selected.size > 0 ? (
+            <span className="modal-actions-status">
+              已选 {selected.size} 项
+            </span>
+          ) : null}
           <button type="button" onClick={props.onClose}>
             取消
           </button>
-          <button
-            type="button"
-            disabled={
-              props.mutatingDisabled ||
-              selected.size === 0 ||
-              selectedCategoryId == null
-            }
-            onClick={handleConfirm}
-          >
-            确认添加
-          </button>
+          {selectedCategoryId != null ? (
+            <button
+              type="button"
+              className="button-primary"
+              disabled={props.mutatingDisabled || selected.size === 0}
+              onClick={handleConfirm}
+            >
+              确认添加
+            </button>
+          ) : null}
         </div>
       </div>
     </div>

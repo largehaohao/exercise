@@ -1,12 +1,13 @@
 import type { ReactNode } from 'react'
 import { ErrorBanner } from './ErrorBanner'
+import { Icon, type IconName } from './Icon'
 
 export type ViewId = 'today' | 'library' | 'history'
 
-const NAV: { id: ViewId; label: string; icon: string }[] = [
-  { id: 'today', label: '今日', icon: '✓' },
-  { id: 'library', label: '动作库', icon: '⌘' },
-  { id: 'history', label: '历史', icon: '◷' },
+const NAV: { id: ViewId; label: string; icon: IconName }[] = [
+  { id: 'today', label: '今日', icon: 'calendar' },
+  { id: 'library', label: '动作库', icon: 'library' },
+  { id: 'history', label: '历史', icon: 'history' },
 ]
 
 export function AppShell(props: {
@@ -16,11 +17,13 @@ export function AppShell(props: {
   children: ReactNode
 }) {
   return (
-    <div className="app-shell">
+    <div className={props.banner ? 'app-shell has-banner' : 'app-shell'}>
       {props.banner ? <ErrorBanner message={props.banner} /> : null}
       <aside className="sidebar">
         <div className="app-brand">
-          <span className="app-mark" aria-hidden>✦</span>
+          <span className="app-mark" aria-hidden="true">
+            <Icon name="spark" size={14} />
+          </span>
           <div>
             <div className="app-title">每日训练</div>
             <div className="app-subtitle">TRAINING LOG</div>
@@ -32,10 +35,13 @@ export function AppShell(props: {
               key={item.id}
               type="button"
               className={props.view === item.id ? 'nav-item active' : 'nav-item'}
+              aria-current={props.view === item.id ? 'page' : undefined}
               onClick={() => props.onNavigate(item.id)}
             >
-              <span className="nav-icon" aria-hidden>{item.icon}</span>
-              <span>{item.label}</span>
+              <span className="nav-icon" aria-hidden="true">
+                <Icon name={item.icon} size={16} />
+              </span>
+              <span className="nav-label">{item.label}</span>
             </button>
           ))}
         </nav>

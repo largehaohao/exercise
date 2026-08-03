@@ -42,6 +42,41 @@ describe('AddFromLibraryModal', () => {
     expect(items.some((i) => i.name === '提踵')).toBe(true)
   })
 
+  it('filters the exercise list by search, and 全选 respects the filter', async () => {
+    const user = userEvent.setup()
+    const db = createDb('test-add-modal')
+    await db.open()
+    const session = await sessionsRepo.getOrCreateSession(db, '2026-07-29')
+    const onAdded = vi.fn()
+
+    render(
+      <AddFromLibraryModal
+        open
+        onClose={() => {}}
+        onAdded={onAdded}
+        db={db}
+        sessionId={session.id!}
+        existingExerciseIds={[]}
+        mutatingDisabled={false}
+      />,
+    )
+
+    await user.click(await screen.findByRole('button', { name: /脚踝/ }))
+    expect(await screen.findByRole('checkbox', { name: '提踵' })).toBeVisible()
+
+    await user.type(screen.getByLabelText('搜索动作'), '提踵')
+    expect(screen.getByRole('checkbox', { name: '提踵' })).toBeVisible()
+    expect(screen.queryByRole('checkbox', { name: '足跟拉伸' })).toBeNull()
+
+    // 全选 applies only to what the filter leaves visible.
+    await user.click(screen.getByRole('checkbox', { name: '全选' }))
+    await user.click(screen.getByRole('button', { name: '确认添加' }))
+
+    await waitFor(() => expect(onAdded).toHaveBeenCalled())
+    const items = await sessionsRepo.listSessionItems(db, session.id!)
+    expect(items.map((i) => i.name)).toEqual(['提踵'])
+  })
+
   it('selects all available exercises via 全选', async () => {
     const user = userEvent.setup()
     const db = createDb('test-add-modal')

@@ -3,7 +3,7 @@ import { createDb, type TrainingDB } from './database'
 import * as categoriesRepo from './categoriesRepo'
 import * as exercisesRepo from './exercisesRepo'
 import * as sessionsRepo from './sessionsRepo'
-import { aggregateStats, listSessionsWithProgress } from './stats'
+import { aggregateStats, listSessionsWithProgress, recentProgress } from './stats'
 
 describe('stats', () => {
   let db: TrainingDB
@@ -38,5 +38,20 @@ describe('stats', () => {
     expect(stats.totalCompleted).toBe(1)
     expect(stats.avg7).toBe(0.5)
     expect(stats.avg30).toBe(0.5)
+  })
+
+  it('excludes empty sessions from history rows', async () => {
+    await sessionsRepo.getOrCreateSession(db, '2026-07-30')
+    const rows = await listSessionsWithProgress(db)
+    expect(rows).toHaveLength(2)
+    expect(rows.every((r) => r.total > 0)).toBe(true)
+  })
+
+  it('builds a seven-day progress series with rest days', async () => {
+    const points = recentProgress(await listSessionsWithProgress(db), '2026-07-29')
+    expect(points).toHaveLength(7)
+    expect(points.at(-1)).toMatchObject({ date: '2026-07-29', rate: 0 })
+    expect(points.at(-2)).toMatchObject({ date: '2026-07-28', rate: 1 })
+    expect(points[0]).toMatchObject({ date: '2026-07-23', rate: null })
   })
 })

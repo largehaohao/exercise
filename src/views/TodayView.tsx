@@ -1,11 +1,14 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { ConfirmDialog } from '../components/ConfirmDialog'
+import { Icon } from '../components/Icon'
 import { AddFromLibraryModal } from '../components/today/AddFromLibraryModal'
 import { CopyTemplateModal } from '../components/today/CopyTemplateModal'
 import { SortableSessionList } from '../components/today/SortableSessionList'
 import { getDb, type TrainingDB } from '../db/database'
 import type { Session, SessionItem } from '../db/types'
 import * as sessionsRepo from '../db/sessionsRepo'
+import { useMutation } from '../lib/errors'
+import { formatYmdShort, shiftYmd, todayYmd } from '../lib/dates'
 
 export function TodayView(props: {
   date: string
@@ -25,6 +28,7 @@ export function TodayView(props: {
   const [tick, setTick] = useState(0)
 
   const refresh = useCallback(() => setTick((t) => t + 1), [])
+  const run = useMutation()
 
   useEffect(() => {
     let cancelled = false
@@ -76,20 +80,35 @@ export function TodayView(props: {
   )
 
   async function handleToggle(item: SessionItem, completed: boolean) {
-    if (item.id == null || props.mutatingDisabled) return
-    await sessionsRepo.setItemCompleted(db, item.id, completed)
+    const id = item.id
+    if (id == null || props.mutatingDisabled) return
+    const res = await run(
+      () => sessionsRepo.setItemCompleted(db, id, completed),
+      '更新完成状态',
+    )
+    if (!res.ok) return
     refresh()
   }
 
   async function handleNoteChange(item: SessionItem, note: string) {
-    if (item.id == null || props.mutatingDisabled) return
-    await sessionsRepo.setItemNote(db, item.id, note)
+    const id = item.id
+    if (id == null || props.mutatingDisabled) return
+    const res = await run(
+      () => sessionsRepo.setItemNote(db, id, note),
+      '保存备注',
+    )
+    if (!res.ok) return
     refresh()
   }
 
   async function handleReorder(orderedIds: number[]) {
-    if (!session?.id || props.mutatingDisabled) return
-    await sessionsRepo.reorderItems(db, session.id, orderedIds)
+    const id = session?.id
+    if (!id || props.mutatingDisabled) return
+    const res = await run(
+      () => sessionsRepo.reorderItems(db, id, orderedIds),
+      '调整顺序',
+    )
+    if (!res.ok) return
     refresh()
   }
 
@@ -118,7 +137,11 @@ export function TodayView(props: {
 
   async function confirmDelete() {
     if (pendingDeleteId == null || props.mutatingDisabled) return
-    await sessionsRepo.deleteItem(db, pendingDeleteId)
+    const res = await run(
+      () => sessionsRepo.deleteItem(db, pendingDeleteId),
+      '删除动作',
+    )
+    if (!res.ok) return
     setPendingDeleteId(null)
     refresh()
   }
@@ -126,7 +149,11 @@ export function TodayView(props: {
   async function confirmBatchDelete() {
     if (!pendingBatchDelete || props.mutatingDisabled || selectedIds.size === 0)
       return
-    await sessionsRepo.deleteItems(db, [...selectedIds])
+    const res = await run(
+      () => sessionsRepo.deleteItems(db, [...selectedIds]),
+      '批量删除',
+    )
+    if (!res.ok) return
     setPendingBatchDelete(false)
     setSelectedIds(new Set())
     setSelecting(false)
@@ -143,12 +170,39 @@ export function TodayView(props: {
       <header className="today-header">
         <div>
           <p className="eyebrow">DAILY SESSION</p>
-          <h1>今日训练</h1>
+          <div className="page-title-row">
+            <h1>今日训练</h1>
+            {props.date !== todayYmd() ? (
+              <span className="date-badge">{formatYmdShort(props.date)}</span>
+            ) : null}
+          </div>
           <p className="page-description">安排动作、记录过程，让每一次训练都有迹可循。</p>
         </div>
         <div className="today-progress-card">
           <span className="today-progress-label">完成进度</span>
           <strong>已完成 {progress.completed} / {progress.total}</strong>
+          <div
+            className="today-progress-track"
+            role="progressbar"
+            aria-valuemin={0}
+            aria-valuemax={progress.total}
+            aria-valuenow={progress.completed}
+            aria-label="今日完成进度"
+          >
+            <span
+              className={
+                progress.total > 0 && progress.completed === progress.total
+                  ? 'today-progress-fill complete'
+                  : 'today-progress-fill'
+              }
+              style={{
+                width:
+                  progress.total === 0
+                    ? '0%'
+                    : `${Math.round((progress.completed / progress.total) * 100)}%`,
+              }}
+            />
+          </div>
           <span className="today-progress-hint">
             {progress.total === 0
               ? '从动作库开始创建训练'
@@ -162,40 +216,57 @@ export function TodayView(props: {
       <div className="today-toolbar">
         <div className="today-date-control">
           <span>训练日期</span>
-          <input
-            type="date"
-            value={props.date}
-            onChange={(e) => props.onDateChange(e.target.value)}
-            aria-label="训练日期"
-          />
+          <div className="date-navigator">
+            <button
+              type="button"
+              className="date-step"
+              onClick={() => props.onDateChange(shiftYmd(props.date, -1))}
+            >
+              前一天
+            </button>
+            <input
+              type="date"
+              value={props.date}
+              onChange={(e) => props.onDateChange(e.target.value)}
+              aria-label="训练日期"
+            />
+            <button
+              type="button"
+              className="date-step"
+              onClick={() => props.onDateChange(shiftYmd(props.date, 1))}
+            >
+              后一天
+            </button>
+          </div>
         </div>
-        <div className="today-actions">
-          <button
-            type="button"
-            className="button-primary"
-            disabled={props.mutatingDisabled}
-            onClick={() => setAddOpen(true)}
-          >
-            从库添加
-          </button>
-          <button
-            type="button"
-            disabled={props.mutatingDisabled}
-            onClick={() => setCopyOpen(true)}
-          >
-            复制/模板
-          </button>
-          <a
-            className="toolbar-link"
-            href="http://localhost:3000/"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            Gdong
-          </a>
-          {items.length > 0 ? (
-            selecting ? (
+        {items.length > 0 ? (
+          <div className="today-actions">
+            <button
+              type="button"
+              className="button-primary"
+              disabled={props.mutatingDisabled}
+              onClick={() => setAddOpen(true)}
+            >
+              从库添加
+            </button>
+            <button
+              type="button"
+              disabled={props.mutatingDisabled}
+              onClick={() => setCopyOpen(true)}
+            >
+              复制/模板
+            </button>
+            <a
+              className="toolbar-link"
+              href="http://localhost:3000/"
+              target="_blank"
+              rel="noopener noreferrer"
+            >
+              Gdong
+            </a>
+            {selecting ? (
               <>
+                <span className="selection-status">已选 {selectedIds.size} 项</span>
                 <button type="button" onClick={exitSelecting}>
                   取消选择
                 </button>
@@ -218,14 +289,16 @@ export function TodayView(props: {
               >
                 选择
               </button>
-            )
-          ) : null}
-        </div>
+            )}
+          </div>
+        ) : null}
       </div>
 
       {items.length === 0 ? (
         <div className="today-empty">
-          <span className="empty-icon" aria-hidden>✦</span>
+          <span className="empty-icon" aria-hidden>
+            <Icon name="spark" size={18} />
+          </span>
           <h2>开始今天的训练</h2>
           <p>从动作库添加项目，或复用一份模板来快速开始。</p>
           <div className="empty-ctas">
@@ -244,6 +317,14 @@ export function TodayView(props: {
             >
               复制/模板
             </button>
+            <a
+              className="toolbar-link"
+              href="http://localhost:3000/"
+              target="_blank"
+              rel="noopener noreferrer"
+            >
+              Gdong
+            </a>
           </div>
         </div>
       ) : (

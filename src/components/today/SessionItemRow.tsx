@@ -1,5 +1,14 @@
-import type { HTMLAttributes } from 'react'
+import {
+  useEffect,
+  useRef,
+  useState,
+  type HTMLAttributes,
+  type MouseEvent,
+} from 'react'
 import type { SessionItem } from '../../db/types'
+import { Icon } from '../Icon'
+
+const NOTE_DEBOUNCE_MS = 400
 
 export function SessionItemRow(props: {
   item: SessionItem
@@ -8,21 +17,59 @@ export function SessionItemRow(props: {
   selected: boolean
   onSelectChange: (selected: boolean) => void
   onToggle: (completed: boolean) => void
-  onNoteChange: (note: string) => void
+  onNoteChange: (note: string) => void | Promise<void>
   onDelete: () => void
   dragHandleProps?: HTMLAttributes<HTMLButtonElement>
 }) {
   const { item } = props
+  const [noteDraft, setNoteDraft] = useState(item.note ?? '')
+  const committed = useRef(item.note ?? '')
+
+  useEffect(() => {
+    const next = item.note ?? ''
+    if (next !== committed.current) {
+      committed.current = next
+      setNoteDraft(next)
+    }
+  }, [item.note])
+
+  async function commitNote(value: string) {
+    if (value === committed.current) return
+    committed.current = value
+    await props.onNoteChange(value)
+  }
+
+  useEffect(() => {
+    if (noteDraft === committed.current) return
+    const t = window.setTimeout(() => {
+      void commitNote(noteDraft)
+    }, NOTE_DEBOUNCE_MS)
+    return () => window.clearTimeout(t)
+  }, [noteDraft])
+
+  function handleRowClick(e: MouseEvent<HTMLLIElement>) {
+    if (props.mutatingDisabled) return
+    if ((e.target as HTMLElement).closest('input, button, a, textarea, label')) {
+      return
+    }
+    if (props.selecting) props.onSelectChange(!props.selected)
+    else props.onToggle(!item.completed)
+  }
+
   return (
-    <li className={`session-item ${item.completed ? 'completed' : ''}`}>
+    <li
+      className={`session-item ${item.completed ? 'completed' : ''}`}
+      onClick={handleRowClick}
+    >
       {props.dragHandleProps ? (
         <button
           type="button"
           className="drag-handle"
           aria-label="拖拽排序"
+          title="拖拽排序"
           {...props.dragHandleProps}
         >
-          ⋮⋮
+          <Icon name="grip" size={16} />
         </button>
       ) : null}
       {props.selecting ? (
@@ -43,13 +90,16 @@ export function SessionItemRow(props: {
         />
       )}
       <span className="item-name">{item.name}</span>
+      {/* Stays in the DOM and the a11y tree; CSS keeps it narrow until it has
+          content or focus, so an empty note never outweighs the exercise name. */}
       <input
         type="text"
-        className="item-note"
+        className={noteDraft ? 'item-note filled' : 'item-note'}
         placeholder="备注"
-        value={item.note ?? ''}
+        value={noteDraft}
         disabled={props.mutatingDisabled}
-        onChange={(e) => props.onNoteChange(e.target.value)}
+        onChange={(e) => setNoteDraft(e.target.value)}
+        onBlur={() => void commitNote(noteDraft)}
         aria-label={`${item.name} 备注`}
       />
       {!props.selecting ? (
@@ -57,10 +107,14 @@ export function SessionItemRow(props: {
           type="button"
           className="item-delete"
           disabled={props.mutatingDisabled}
-          onClick={props.onDelete}
+          onClick={(e) => {
+            e.stopPropagation()
+            props.onDelete()
+          }}
           aria-label={`删除 ${item.name}`}
+          title="删除"
         >
-          删除
+          <Icon name="trash" size={15} />
         </button>
       ) : null}
     </li>

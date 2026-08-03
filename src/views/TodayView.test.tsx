@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach } from 'vitest'
-import { render, screen } from '@testing-library/react'
+import { render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { createDb, ensureDbReady } from '../db/database'
 import * as sessionsRepo from '../db/sessionsRepo'
@@ -12,23 +12,25 @@ describe('TodayView', () => {
     await ensureDbReady(db)
   })
 
-  it('links Gdong to localhost:3000', async () => {
+  it('moves to the previous or next calendar day from the date controls', async () => {
+    const user = userEvent.setup()
     const db = createDb('test-today-view')
     await db.open()
+    const selectedDates: string[] = []
 
     render(
       <TodayView
         db={db}
-        date="2026-07-29"
-        onDateChange={() => {}}
+        date="2026-01-01"
+        onDateChange={(date) => selectedDates.push(date)}
         mutatingDisabled={false}
       />,
     )
 
-    const link = await screen.findByRole('link', { name: 'Gdong' })
-    expect(link).toHaveAttribute('href', 'http://localhost:3000/')
-    expect(link).toHaveAttribute('target', '_blank')
-    expect(link).toHaveAttribute('rel', 'noopener noreferrer')
+    await user.click(screen.getByRole('button', { name: '前一天' }))
+    await user.click(screen.getByRole('button', { name: '后一天' }))
+
+    expect(selectedDates).toEqual(['2025-12-31', '2026-01-02'])
   })
 
   it('shows empty CTAs then completes an item', async () => {
@@ -54,6 +56,72 @@ describe('TodayView', () => {
     ).not.toBeInTheDocument()
     await user.click(screen.getByRole('checkbox', { name: `完成 ${anyEx!.name}` }))
     expect(await screen.findByText(/已完成 1 \/ 1/)).toBeInTheDocument()
+  })
+
+  it('persists a typed note after the debounce', async () => {
+    const user = userEvent.setup()
+    const db = createDb('test-today-view')
+    await db.open()
+    const session = await sessionsRepo.getOrCreateSession(db, '2026-07-29')
+    const anyEx = await db.exercises.toCollection().first()
+    await sessionsRepo.addExercisesToSession(db, session.id!, [anyEx!.id!])
+
+    render(
+      <TodayView
+        db={db}
+        date="2026-07-29"
+        onDateChange={() => {}}
+        mutatingDisabled={false}
+      />,
+    )
+
+    const noteInput = await screen.findByLabelText(`${anyEx!.name} 备注`)
+    await user.type(noteInput, '3x10')
+    await waitFor(async () => {
+      const items = await sessionsRepo.listSessionItems(db, session.id!)
+      expect(items[0].note).toBe('3x10')
+    })
+  })
+
+  it('toggles completion when clicking the row body', async () => {
+    const user = userEvent.setup()
+    const db = createDb('test-today-view')
+    await db.open()
+    const session = await sessionsRepo.getOrCreateSession(db, '2026-07-29')
+    const anyEx = await db.exercises.toCollection().first()
+    await sessionsRepo.addExercisesToSession(db, session.id!, [anyEx!.id!])
+
+    render(
+      <TodayView
+        db={db}
+        date="2026-07-29"
+        onDateChange={() => {}}
+        mutatingDisabled={false}
+      />,
+    )
+
+    const name = await screen.findByText(anyEx!.name)
+    await user.click(name)
+    expect(await screen.findByText(/已完成 1 \/ 1/)).toBeInTheDocument()
+
+    await user.click(name)
+    expect(await screen.findByText(/已完成 0 \/ 1/)).toBeInTheDocument()
+  })
+
+  it('shows a date badge when viewing a non-today date', async () => {
+    const db = createDb('test-today-view')
+    await db.open()
+
+    render(
+      <TodayView
+        db={db}
+        date="2026-07-01"
+        onDateChange={() => {}}
+        mutatingDisabled={false}
+      />,
+    )
+
+    expect(await screen.findByText('7月1日')).toBeInTheDocument()
   })
 
   it('enters select mode, selects a category via 全选, and batch-deletes', async () => {

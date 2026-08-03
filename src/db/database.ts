@@ -7,6 +7,9 @@ import type {
   Template,
 } from './types'
 import { seedIfEmpty } from './seed'
+import { normalizeCategories } from './categoriesRepo'
+
+export type Meta = { key: string; value: string }
 
 export class TrainingDB extends Dexie {
   categories!: EntityTable<Category, 'id'>
@@ -14,6 +17,7 @@ export class TrainingDB extends Dexie {
   sessions!: EntityTable<Session, 'id'>
   sessionItems!: EntityTable<SessionItem, 'id'>
   templates!: EntityTable<Template, 'id'>
+  meta!: EntityTable<Meta, 'key'>
 
   constructor(name = 'daily-training') {
     super(name)
@@ -23,6 +27,14 @@ export class TrainingDB extends Dexie {
       sessions: '++id, &date, updatedAt',
       sessionItems: '++id, sessionId, exerciseId, sortOrder',
       templates: '++id, name, createdAt',
+    })
+    this.version(2).stores({
+      categories: '++id, sortOrder, name',
+      exercises: '++id, categoryId, groupLabel, sortOrder, name',
+      sessions: '++id, &date, updatedAt',
+      sessionItems: '++id, sessionId, exerciseId, sortOrder',
+      templates: '++id, name, createdAt',
+      meta: '&key',
     })
   }
 }
@@ -41,4 +53,5 @@ export function getDb(): TrainingDB {
 export async function ensureDbReady(db: TrainingDB = getDb()): Promise<void> {
   await db.open()
   await seedIfEmpty(db)
+  await normalizeCategories(db)
 }

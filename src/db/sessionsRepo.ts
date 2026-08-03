@@ -8,10 +8,10 @@ export async function getOrCreateSession(
   const existing = await db.sessions.where('date').equals(date).first()
   if (existing) return existing
   const now = Date.now()
-  const id = await db.sessions.add({
-    date,
-    createdAt: now,
-    updatedAt: now,
+  const id = await db.transaction('rw', db.sessions, async () => {
+    const raced = await db.sessions.where('date').equals(date).first()
+    if (raced) return raced.id!
+    return db.sessions.add({ date, createdAt: now, updatedAt: now })
   })
   return (await db.sessions.get(id))!
 }

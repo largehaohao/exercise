@@ -2,17 +2,21 @@ import { useCallback, useEffect, useState } from 'react'
 import { ConfirmDialog } from '../components/ConfirmDialog'
 import { SessionHistoryList } from '../components/history/SessionHistoryList'
 import { StatsCards } from '../components/history/StatsCards'
+import { RecentProgressChart } from '../components/history/RecentProgressChart'
 import { getDb, type TrainingDB } from '../db/database'
 import {
-  aggregateStats,
+  aggregateStatsFromRows,
   listSessionsWithProgress,
+  recentProgress,
 } from '../db/stats'
 import * as sessionsRepo from '../db/sessionsRepo'
+import { useMutation } from '../lib/errors'
 
 export function HistoryView(props: {
   db?: TrainingDB
   asOfDate: string
   onOpenDate: (date: string) => void
+  onStartTraining?: () => void
 }) {
   const db = props.db ?? getDb()
   const [stats, setStats] = useState({
@@ -29,6 +33,7 @@ export function HistoryView(props: {
     date: string
   } | null>(null)
   const [tick, setTick] = useState(0)
+  const run = useMutation()
 
   const refresh = useCallback(() => setTick((t) => t + 1), [])
 
@@ -36,12 +41,9 @@ export function HistoryView(props: {
     let cancelled = false
     ;(async () => {
       try {
-        const [nextStats, nextRows] = await Promise.all([
-          aggregateStats(db, props.asOfDate),
-          listSessionsWithProgress(db),
-        ])
+        const nextRows = await listSessionsWithProgress(db)
         if (cancelled) return
-        setStats(nextStats)
+        setStats(aggregateStatsFromRows(nextRows, props.asOfDate))
         setRows(nextRows)
       } catch {
         if (!cancelled) {
@@ -62,7 +64,11 @@ export function HistoryView(props: {
 
   async function confirmDelete() {
     if (pendingDelete == null) return
-    await sessionsRepo.deleteSession(db, pendingDelete.id)
+    const res = await run(
+      () => sessionsRepo.deleteSession(db, pendingDelete.id),
+      '删除训练记录',
+    )
+    if (!res.ok) return
     setPendingDelete(null)
     refresh()
   }
@@ -83,15 +89,33 @@ export function HistoryView(props: {
         </div>
       </header>
       <StatsCards stats={stats} />
-      <div className="history-section-header">
-        <h2 className="history-list-heading">训练记录</h2>
-        <span>{rows.length} 条记录</span>
-      </div>
-      <SessionHistoryList
-        rows={rows}
-        onOpenDate={props.onOpenDate}
-        onDelete={(id, date) => setPendingDelete({ id, date })}
-      />
+      {rows.length === 0 ? (
+        <div className="history-empty-card">
+          <span className="empty-icon" aria-hidden>✦</span>
+          <h2>暂无训练记录</h2>
+          <p>完成今天的第一项训练后，这里会开始记录你的节奏。</p>
+          <button
+            type="button"
+            className="button-primary"
+            onClick={props.onStartTraining}
+          >
+            去今日训练
+          </button>
+        </div>
+      ) : (
+        <>
+          <RecentProgressChart points={recentProgress(rows, props.asOfDate)} />
+          <div className="history-section-header">
+            <h2 className="history-list-heading">训练记录</h2>
+            <span>{rows.length} 条记录</span>
+          </div>
+          <SessionHistoryList
+            rows={rows}
+            onOpenDate={props.onOpenDate}
+            onDelete={(id, date) => setPendingDelete({ id, date })}
+          />
+        </>
+      )}
 
       <ConfirmDialog
         open={pendingDelete != null}

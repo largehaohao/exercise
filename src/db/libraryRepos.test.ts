@@ -46,4 +46,55 @@ describe('library repos', () => {
     await exercisesRepo.deleteExercise(db, id)
     expect(await exercisesRepo.listExercisesByCategory(db, catId)).toHaveLength(0)
   })
+
+  it('rejects duplicate category names and merges legacy duplicates', async () => {
+    const id = await categoriesRepo.createCategory(db, { name: '脚踝' })
+    await expect(
+      categoriesRepo.createCategory(db, { name: ' 脚踝 ' }),
+    ).rejects.toThrow('已存在同名分类')
+
+    const duplicateId = (await db.categories.add({
+      name: '脚踝',
+      sortOrder: 1,
+    })) as number
+    await exercisesRepo.createExercise(db, {
+      categoryId: duplicateId,
+      name: '测试动作',
+      groupLabel: '测试',
+    })
+    await categoriesRepo.normalizeCategories(db)
+
+    expect(await db.categories.count()).toBe(1)
+    expect((await db.exercises.toArray())[0].categoryId).toBe(id)
+  })
+
+  it('merges duplicate exercises after category consolidation', async () => {
+    const id = await categoriesRepo.createCategory(db, { name: '核心' })
+    const duplicateCategoryId = (await db.categories.add({
+      name: '核心',
+      sortOrder: 1,
+    })) as number
+    const canonicalExerciseId = await exercisesRepo.createExercise(db, {
+      categoryId: id,
+      name: '死虫',
+      groupLabel: '稳定',
+    })
+    const duplicateExerciseId = await exercisesRepo.createExercise(db, {
+      categoryId: duplicateCategoryId,
+      name: '死虫',
+      groupLabel: '稳定',
+    })
+    const templateId = (await db.templates.add({
+      name: '核心模板',
+      createdAt: Date.now(),
+      items: [{ exerciseId: duplicateExerciseId, nameSnapshot: '死虫' }],
+    })) as number
+
+    await categoriesRepo.normalizeCategories(db)
+
+    expect(await db.exercises.count()).toBe(1)
+    expect((await db.templates.get(templateId))!.items[0].exerciseId).toBe(
+      canonicalExerciseId,
+    )
+  })
 })

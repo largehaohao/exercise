@@ -30,6 +30,15 @@ describe('sessionsRepo', () => {
     expect(a.id).toBe(b.id)
   })
 
+  it('is safe under concurrent creation (no duplicate or throw)', async () => {
+    const [a, b] = await Promise.all([
+      sessionsRepo.getOrCreateSession(db, '2026-07-30'),
+      sessionsRepo.getOrCreateSession(db, '2026-07-30'),
+    ])
+    expect(a.id).toBe(b.id)
+    expect(await db.sessions.count()).toBe(1)
+  })
+
   it('adds exercises with snapshots and blocks duplicates', async () => {
     const session = await sessionsRepo.getOrCreateSession(db, '2026-07-29')
     const first = await sessionsRepo.addExercisesToSession(db, session.id!, [exerciseId])

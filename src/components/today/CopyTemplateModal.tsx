@@ -3,6 +3,8 @@ import { ConfirmDialog } from '../ConfirmDialog'
 import type { TrainingDB } from '../../db/database'
 import type { Template } from '../../db/types'
 import * as templatesRepo from '../../db/templatesRepo'
+import { useMutation } from '../../lib/errors'
+import { useModal } from '../../lib/useModal'
 
 type Tab = 'copy' | 'apply' | 'save'
 type Mode = 'overwrite' | 'append'
@@ -30,6 +32,8 @@ export function CopyTemplateModal(props: {
     null,
   )
   const [pendingDeleteId, setPendingDeleteId] = useState<number | null>(null)
+  const run = useMutation()
+  const modalRef = useModal(props.open, props.onClose)
 
   useEffect(() => {
     if (!props.open) return
@@ -62,26 +66,33 @@ export function CopyTemplateModal(props: {
     setPendingAction(null)
     if (action === 'copy') {
       if (!sourceDate) return
-      await templatesRepo.copySessionToDate(
-        props.db,
-        sourceDate,
-        props.date,
-        mode,
+      const res = await run(
+        () =>
+          templatesRepo.copySessionToDate(
+            props.db,
+            sourceDate,
+            props.date,
+            mode,
+          ),
+        '复制训练日',
+        '已复制该训练日',
       )
+      if (!res.ok) return
       props.onApplied()
       props.onClose()
       return
     }
     if (templateId == null) return
-    const result = await templatesRepo.applyTemplate(
-      props.db,
-      templateId,
-      props.date,
-      mode,
+    const res = await run(
+      () => templatesRepo.applyTemplate(props.db, templateId, props.date, mode),
+      '套用模板',
+      // A notice means something was skipped; that message is shown inline instead.
+      (value) => (value.notice ? undefined : `已添加 ${value.added} 个动作`),
     )
-    setNotice(result.notice)
+    if (!res.ok) return
+    setNotice(res.value.notice)
     props.onApplied()
-    if (!result.notice) props.onClose()
+    if (!res.value.notice) props.onClose()
   }
 
   function requestApply(action: 'copy' | 'apply') {
@@ -95,12 +106,18 @@ export function CopyTemplateModal(props: {
   }
 
   async function doSave(overwrite = false) {
-    await templatesRepo.saveSessionAsTemplate(
-      props.db,
-      props.sessionId,
-      templateName,
-      overwrite ? { overwrite: true } : undefined,
+    const res = await run(
+      () =>
+        templatesRepo.saveSessionAsTemplate(
+          props.db,
+          props.sessionId,
+          templateName,
+          overwrite ? { overwrite: true } : undefined,
+        ),
+      '保存模板',
+      '已保存为模板',
     )
+    if (!res.ok) return
     setConfirmNameOverwrite(false)
     props.onApplied()
     props.onClose()
@@ -108,10 +125,12 @@ export function CopyTemplateModal(props: {
 
   async function handleSave() {
     if (props.mutatingDisabled || !templateName.trim()) return
-    const existing = await templatesRepo.findTemplateByName(
-      props.db,
-      templateName,
+    const res = await run(
+      () => templatesRepo.findTemplateByName(props.db, templateName),
+      '查找模板',
     )
+    if (!res.ok) return
+    const existing = res.value
     if (existing) {
       setConfirmNameOverwrite(true)
       return
@@ -121,37 +140,57 @@ export function CopyTemplateModal(props: {
 
   async function confirmDeleteTemplate() {
     if (pendingDeleteId == null || props.mutatingDisabled) return
-    await templatesRepo.deleteTemplate(props.db, pendingDeleteId)
+    const res = await run(
+      () => templatesRepo.deleteTemplate(props.db, pendingDeleteId),
+      '删除模板',
+    )
+    if (!res.ok) return
     setTemplates((prev) => prev.filter((t) => t.id !== pendingDeleteId))
     if (templateId === pendingDeleteId) setTemplateId(null)
     setPendingDeleteId(null)
   }
 
   return (
-    <div className="modal-backdrop" role="presentation">
-      <div className="modal modal-wide" role="dialog" aria-labelledby="copy-modal-title">
-        <h2 id="copy-modal-title">复制/模板</h2>
+    <div
+      className="modal-backdrop"
+      role="presentation"
+      onClick={(e) => {
+        if (e.target === e.currentTarget) props.onClose()
+      }}
+    >
+      <div
+        ref={modalRef}
+        className="modal modal-wide"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="copy-modal-title"
+        tabIndex={-1}
+      >
+        <div className="modal-header">
+          <h2 id="copy-modal-title">复制/模板</h2>
 
-        <div className="tabs" role="tablist">
-          {(
-            [
-              ['copy', '复制某天'],
-              ['apply', '套用模板'],
-              ['save', '保存为模板'],
-            ] as const
-          ).map(([id, label]) => (
-            <button
-              key={id}
-              type="button"
-              role="tab"
-              aria-selected={tab === id}
-              onClick={() => setTab(id)}
-            >
-              {label}
-            </button>
-          ))}
+          <div className="tabs" role="tablist">
+            {(
+              [
+                ['copy', '复制某天'],
+                ['apply', '套用模板'],
+                ['save', '保存为模板'],
+              ] as const
+            ).map(([id, label]) => (
+              <button
+                key={id}
+                type="button"
+                role="tab"
+                aria-selected={tab === id}
+                onClick={() => setTab(id)}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
         </div>
 
+        <div className="modal-body">
         {tab !== 'save' && (
           <fieldset className="mode-fieldset" disabled={props.mutatingDisabled}>
             <legend>写入方式</legend>
@@ -238,6 +277,7 @@ export function CopyTemplateModal(props: {
         )}
 
         {notice ? <p className="notice">{notice}</p> : null}
+        </div>
 
         <div className="modal-actions">
           <button type="button" onClick={props.onClose}>

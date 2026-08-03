@@ -43,4 +43,18 @@ describe('seedIfEmpty', () => {
     expect(await db.exercises.count()).toBe(expectedExerciseCount)
     db.close()
   })
+
+  it('does not re-seed after the user clears the library', async () => {
+    const db = createDb(dbName)
+    await db.open()
+    await seedIfEmpty(db)
+    await db.categories.clear()
+    await db.exercises.clear()
+
+    const again = await seedIfEmpty(db)
+    expect(again.seeded).toBe(false)
+    expect(await db.categories.count()).toBe(0)
+    expect(await db.exercises.count()).toBe(0)
+    db.close()
+  })
 })

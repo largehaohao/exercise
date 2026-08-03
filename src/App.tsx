@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { AppShell, type ViewId } from './components/AppShell'
 import { ensureDbReady, getDb } from './db/database'
+import { ErrorProvider } from './lib/errors'
 import { dbUnavailableMessage } from './lib/dbStatus'
 import { todayYmd } from './lib/dates'
 import { HistoryView } from './views/HistoryView'
@@ -35,33 +36,39 @@ export default function App() {
   if (!ready) return <div className="boot">加载中…</div>
 
   return (
-    <AppShell
-      view={view}
-      onNavigate={(next) => {
-        if (next === 'today') setSelectedDate(todayYmd())
-        setView(next)
-      }}
-      banner={dbError}
-    >
-      {view === 'today' && (
-        <TodayView
-          date={selectedDate}
-          onDateChange={setSelectedDate}
-          mutatingDisabled={mutatingDisabled}
-        />
-      )}
-      {view === 'library' && (
-        <LibraryView mutatingDisabled={mutatingDisabled} />
-      )}
-      {view === 'history' && (
-        <HistoryView
-          asOfDate={todayYmd()}
-          onOpenDate={(date) => {
-            setSelectedDate(date)
-            setView('today')
-          }}
-        />
-      )}
-    </AppShell>
+    <ErrorProvider>
+      <AppShell
+        view={view}
+        onNavigate={(next) => {
+          if (next === 'today') setSelectedDate(todayYmd())
+          setView(next)
+        }}
+        banner={dbError}
+      >
+        {view === 'today' && (
+          <TodayView
+            date={selectedDate}
+            onDateChange={setSelectedDate}
+            mutatingDisabled={mutatingDisabled}
+          />
+        )}
+        {view === 'library' && (
+          <LibraryView mutatingDisabled={mutatingDisabled} />
+        )}
+        {view === 'history' && (
+          <HistoryView
+            asOfDate={todayYmd()}
+            onStartTraining={() => {
+              setSelectedDate(todayYmd())
+              setView('today')
+            }}
+            onOpenDate={(date) => {
+              setSelectedDate(date)
+              setView('today')
+            }}
+          />
+        )}
+      </AppShell>
+    </ErrorProvider>
   )
 }

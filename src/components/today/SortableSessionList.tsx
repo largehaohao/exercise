@@ -2,6 +2,7 @@ import type { ReactNode } from 'react'
 import {
   DndContext,
   closestCenter,
+  KeyboardSensor,
   PointerSensor,
   useSensor,
   useSensors,
@@ -10,6 +11,7 @@ import {
 import {
   SortableContext,
   arrayMove,
+  sortableKeyboardCoordinates,
   useSortable,
   verticalListSortingStrategy,
 } from '@dnd-kit/sortable'
@@ -47,7 +49,9 @@ function SortableRow(props: {
         onToggle={props.onToggle}
         onNoteChange={props.onNoteChange}
         onDelete={props.onDelete}
-        dragHandleProps={{ ...attributes, ...listeners }}
+        dragHandleProps={
+          props.selecting ? undefined : { ...attributes, ...listeners }
+        }
       />
     </div>
   )
@@ -67,6 +71,10 @@ export function SortableSessionList(props: {
 }) {
   const sensors = useSensors(
     useSensor(PointerSensor, { activationConstraint: { distance: 6 } }),
+    // Lets the drag handle be operated with Space/Enter + arrow keys.
+    useSensor(KeyboardSensor, {
+      coordinateGetter: sortableKeyboardCoordinates,
+    }),
   )
 
   // Group by categoryName (first-appearance order); within category keep sortOrder.
@@ -77,7 +85,20 @@ export function SortableSessionList(props: {
     if (list) list.push(item)
     else byCategory.set(item.categoryName, [item])
   }
-  const displayItems = Array.from(byCategory.values()).flat()
+  // Cluster by groupLabel inside each category the same way, so each group
+  // heading is emitted once even when its items are non-contiguous.
+  function clusterByGroup(items: SessionItem[]): SessionItem[] {
+    const byGroup = new Map<string, SessionItem[]>()
+    for (const item of items) {
+      const list = byGroup.get(item.groupLabel)
+      if (list) list.push(item)
+      else byGroup.set(item.groupLabel, [item])
+    }
+    return Array.from(byGroup.values()).flat()
+  }
+  const displayItems = Array.from(byCategory.values())
+    .map(clusterByGroup)
+    .flat()
   const ids = displayItems.map((i) => i.id!)
 
   function handleDragEnd(event: DragEndEvent) {
@@ -93,9 +114,11 @@ export function SortableSessionList(props: {
 
   const rows: ReactNode[] = []
   let lastCategory: string | null = null
+  let lastGroup: string | null = null
   for (const item of displayItems) {
     if (item.categoryName !== lastCategory) {
       lastCategory = item.categoryName
+      lastGroup = null
       const catItems = byCategory.get(item.categoryName) ?? []
       const catIds = catItems.map((i) => i.id!)
       const allSelected =
@@ -128,6 +151,17 @@ export function SortableSessionList(props: {
           ) : null}
           <h2>{item.categoryName}</h2>
         </div>,
+      )
+    }
+    if (item.groupLabel && item.groupLabel !== lastGroup) {
+      lastGroup = item.groupLabel
+      rows.push(
+        <p
+          key={`grp-${item.categoryName}-${item.groupLabel}`}
+          className="group-heading"
+        >
+          {item.groupLabel}
+        </p>,
       )
     }
     rows.push(
