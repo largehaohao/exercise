@@ -1,5 +1,6 @@
 import type { TrainingDB } from './database'
 import type { Template } from './types'
+import { getActiveUserId } from './usersRepo'
 import {
   addExercisesToSession,
   getOrCreateSession,
@@ -7,15 +8,24 @@ import {
 } from './sessionsRepo'
 
 export async function listTemplates(db: TrainingDB): Promise<Template[]> {
-  return db.templates.orderBy('createdAt').reverse().toArray()
+  const userId = await getActiveUserId(db)
+  return db.templates
+    .where('userId')
+    .equals(userId)
+    .sortBy('createdAt')
+    .then((rows) => rows.reverse())
 }
 
 export async function findTemplateByName(
   db: TrainingDB,
   name: string,
 ): Promise<Template | undefined> {
+  const userId = await getActiveUserId(db)
   const trimmed = name.trim()
-  const matches = await db.templates.where('name').equals(trimmed).toArray()
+  const matches = await db.templates
+    .where('[userId+name]')
+    .equals([userId, trimmed])
+    .toArray()
   if (matches.length === 0) return undefined
   return matches.sort(
     (a, b) => b.createdAt - a.createdAt || (b.id ?? 0) - (a.id ?? 0),
@@ -28,6 +38,7 @@ export async function saveSessionAsTemplate(
   name: string,
   options?: { overwrite?: boolean },
 ): Promise<number> {
+  const userId = await getActiveUserId(db)
   const trimmed = name.trim()
   const items = await listSessionItems(db, sessionId)
   const templateItems = items
@@ -49,6 +60,7 @@ export async function saveSessionAsTemplate(
   }
 
   const id = await db.templates.add({
+    userId,
     name: trimmed,
     createdAt: Date.now(),
     items: templateItems,
@@ -64,6 +76,7 @@ export async function createTemplate(
   db: TrainingDB,
   input: { name: string; exerciseIds: number[] },
 ): Promise<number> {
+  const userId = await getActiveUserId(db)
   const exercises = await db.exercises.bulkGet(input.exerciseIds)
   const items = exercises.flatMap((exercise) =>
     exercise
@@ -71,6 +84,7 @@ export async function createTemplate(
       : [],
   )
   const id = await db.templates.add({
+    userId,
     name: input.name.trim(),
     createdAt: Date.now(),
     items,
@@ -128,7 +142,8 @@ export async function copySessionToDate(
   mode: 'overwrite' | 'append',
 ): Promise<{ added: number }> {
   if (sourceDate === targetDate) return { added: 0 }
-  const source = await db.sessions.where('date').equals(sourceDate).first()
+  const userId = await getActiveUserId(db)
+  const source = await db.sessions.where('[userId+date]').equals([userId, sourceDate]).first()
   if (!source) return { added: 0 }
   const sourceItems = await listSessionItems(db, source.id!)
   const target = await getOrCreateSession(db, targetDate)
@@ -138,8 +153,6 @@ export async function copySessionToDate(
     .map((i) => i.exerciseId)
     .filter((id): id is number => id != null)
 
-  // Prefer live resolve via exerciseIds; for items whose exercise was deleted,
-  // re-insert snapshot-only rows when overwrite/append would otherwise lose them.
   const { added } = await addExercisesToSession(db, target.id!, exerciseIds)
 
   const existing = await listSessionItems(db, target.id!)

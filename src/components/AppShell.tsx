@@ -1,6 +1,8 @@
 import type { ReactNode } from 'react'
 import { ErrorBanner } from './ErrorBanner'
 import { Icon, type IconName } from './Icon'
+import { UserSwitcher } from './UserSwitcher'
+import type { TrainingDB } from '../db/database'
 
 export type ViewId = 'today' | 'library' | 'history'
 
@@ -14,6 +16,10 @@ export function AppShell(props: {
   view: ViewId
   onNavigate: (view: ViewId) => void
   banner?: string
+  db: TrainingDB
+  activeUserId: number
+  onUserChange: (userId: number) => void
+  mutatingDisabled?: boolean
   children: ReactNode
 }) {
   return (
@@ -29,6 +35,12 @@ export function AppShell(props: {
             <div className="app-subtitle">TRAINING LOG</div>
           </div>
         </div>
+        <UserSwitcher
+          db={props.db}
+          activeUserId={props.activeUserId}
+          onUserChange={props.onUserChange}
+          disabled={props.mutatingDisabled}
+        />
         <nav aria-label="主导航">
           {NAV.map((item) => (
             <button

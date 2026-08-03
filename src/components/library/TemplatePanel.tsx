@@ -3,6 +3,7 @@ import type { TrainingDB } from '../../db/database'
 import type { Category, Exercise, Template } from '../../db/types'
 import * as categoriesRepo from '../../db/categoriesRepo'
 import * as templatesRepo from '../../db/templatesRepo'
+import { getActiveUserId } from '../../db/usersRepo'
 import { ConfirmDialog } from '../ConfirmDialog'
 import { Icon } from '../Icon'
 import { useMutation } from '../../lib/errors'
@@ -34,10 +35,11 @@ export function TemplatePanel(props: {
   useEffect(() => {
     let cancelled = false
     ;(async () => {
+      const userId = await getActiveUserId(props.db)
       const [nextTemplates, nextCategories, nextExercises] = await Promise.all([
         templatesRepo.listTemplates(props.db),
         categoriesRepo.listCategories(props.db),
-        props.db.exercises.toArray(),
+        props.db.exercises.where('userId').equals(userId).toArray(),
       ])
       if (cancelled) return
       setTemplates(nextTemplates)
@@ -104,7 +106,7 @@ export function TemplatePanel(props: {
   }, [selectedTemplate, exerciseById])
 
   function startCreate() {
-    setEditing({ name: '', createdAt: 0, items: [] })
+    setEditing({ userId: 0, name: '', createdAt: 0, items: [] })
     setSelectedId(null)
     setName('')
     setSelectedIds(new Set())
@@ -128,7 +130,7 @@ export function TemplatePanel(props: {
   }
 
   function startFromTemplate(template: Template) {
-    setEditing({ name: '', createdAt: 0, items: [] })
+    setEditing({ userId: 0, name: '', createdAt: 0, items: [] })
     setSelectedId(null)
     setName(`${template.name} 副本`)
     setSelectedIds(new Set(template.items.map((item) => item.exerciseId)))

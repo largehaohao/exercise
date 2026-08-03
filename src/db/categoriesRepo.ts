@@ -1,5 +1,7 @@
+import Dexie from 'dexie'
 import type { TrainingDB } from './database'
 import type { Category } from './types'
+import { getActiveUserId } from './usersRepo'
 
 function normalizeName(name: string): string {
   return name.trim().toLocaleLowerCase('zh-CN')
@@ -7,12 +9,13 @@ function normalizeName(name: string): string {
 
 async function assertNameAvailable(
   db: TrainingDB,
+  userId: number,
   name: string,
   exceptId?: number,
 ): Promise<void> {
   const normalized = normalizeName(name)
   if (!normalized) throw new Error('分类名称不能为空')
-  const existing = (await db.categories.toArray()).find(
+  const existing = (await db.categories.where('userId').equals(userId).toArray()).find(
     (category) =>
       category.id !== exceptId && normalizeName(category.name) === normalized,
   )
@@ -20,17 +23,23 @@ async function assertNameAvailable(
 }
 
 export async function listCategories(db: TrainingDB): Promise<Category[]> {
-  return db.categories.orderBy('sortOrder').toArray()
+  const userId = await getActiveUserId(db)
+  return db.categories.where('[userId+sortOrder]').between([userId, 0], [userId, Dexie.maxKey]).sortBy('sortOrder')
 }
 
 export async function createCategory(
   db: TrainingDB,
   input: { name: string; emoji?: string },
 ): Promise<number> {
-  await assertNameAvailable(db, input.name)
-  const max = await db.categories.orderBy('sortOrder').last()
+  const userId = await getActiveUserId(db)
+  await assertNameAvailable(db, userId, input.name)
+  const max = await db.categories
+    .where('[userId+sortOrder]')
+    .between([userId, 0], [userId, Dexie.maxKey])
+    .last()
   const sortOrder = (max?.sortOrder ?? -1) + 1
   const id = await db.categories.add({
+    userId,
     name: input.name.trim(),
     emoji: input.emoji,
     sortOrder,
@@ -43,11 +52,13 @@ export async function renameCategory(
   id: number,
   name: string,
 ): Promise<void> {
-  await assertNameAvailable(db, name, id)
+  const userId = await getActiveUserId(db)
+  await assertNameAvailable(db, userId, name, id)
   await db.categories.update(id, { name: name.trim() })
 }
 
 export async function normalizeCategories(db: TrainingDB): Promise<void> {
+  const userId = await getActiveUserId(db)
   await db.transaction(
     'rw',
     db.categories,
@@ -55,34 +66,40 @@ export async function normalizeCategories(db: TrainingDB): Promise<void> {
     db.sessionItems,
     db.templates,
     async () => {
-    const categories = await db.categories.orderBy('sortOrder').toArray()
-    const canonicalByName = new Map<string, Category>()
+      const categories = await db.categories
+        .where('[userId+sortOrder]')
+        .between([userId, 0], [userId, Dexie.maxKey])
+        .sortBy('sortOrder')
+      const canonicalByName = new Map<string, Category>()
 
-    for (const category of categories) {
-      const normalized = normalizeName(category.name)
-      const canonical = canonicalByName.get(normalized)
-      if (!canonical) {
-        canonicalByName.set(normalized, category)
-        if (category.name !== category.name.trim()) {
-          await db.categories.update(category.id!, { name: category.name.trim() })
+      for (const category of categories) {
+        const normalized = normalizeName(category.name)
+        const canonical = canonicalByName.get(normalized)
+        if (!canonical) {
+          canonicalByName.set(normalized, category)
+          if (category.name !== category.name.trim()) {
+            await db.categories.update(category.id!, { name: category.name.trim() })
+          }
+          continue
         }
-        continue
+        await db.exercises
+          .where('categoryId')
+          .equals(category.id!)
+          .modify({ categoryId: canonical.id! })
+        await db.categories.delete(category.id!)
       }
-      await db.exercises
-        .where('categoryId')
-        .equals(category.id!)
-        .modify({ categoryId: canonical.id! })
-      await db.categories.delete(category.id!)
-    }
 
-    const remaining = await db.categories.orderBy('sortOrder').toArray()
-    await Promise.all(
-      remaining.map((category, index) =>
-        db.categories.update(category.id!, { sortOrder: index }),
-      ),
-    )
+      const remaining = await db.categories
+        .where('[userId+sortOrder]')
+        .between([userId, 0], [userId, Dexie.maxKey])
+        .sortBy('sortOrder')
+      await Promise.all(
+        remaining.map((category, index) =>
+          db.categories.update(category.id!, { sortOrder: index }),
+        ),
+      )
 
-      const exercises = await db.exercises.toArray()
+      const exercises = await db.exercises.where('userId').equals(userId).toArray()
       const canonicalExerciseByKey = new Map<string, (typeof exercises)[number]>()
       const replacedExerciseIds = new Map<number, number>()
 
@@ -106,7 +123,7 @@ export async function normalizeCategories(db: TrainingDB): Promise<void> {
       }
 
       if (replacedExerciseIds.size === 0) return
-      const templates = await db.templates.toArray()
+      const templates = await db.templates.where('userId').equals(userId).toArray()
       await Promise.all(
         templates.map(async (template) => {
           const seen = new Set<number>()

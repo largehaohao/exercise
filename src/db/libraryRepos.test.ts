@@ -1,14 +1,14 @@
 import { describe, it, expect, beforeEach } from 'vitest'
-import { createDb, type TrainingDB } from './database'
+import { openTestDb } from './testHelpers'
+import type { TrainingDB } from './database'
 import * as categoriesRepo from './categoriesRepo'
 import * as exercisesRepo from './exercisesRepo'
+import { getActiveUserId } from './usersRepo'
 
 describe('library repos', () => {
   let db: TrainingDB
   beforeEach(async () => {
-    db = createDb('test-library-repos')
-    await db.delete()
-    await db.open()
+    db = await openTestDb('test-library-repos')
   })
 
   it('creates, renames, reorders categories and cascade-deletes exercises', async () => {
@@ -48,12 +48,14 @@ describe('library repos', () => {
   })
 
   it('rejects duplicate category names and merges legacy duplicates', async () => {
+    const userId = await getActiveUserId(db)
     const id = await categoriesRepo.createCategory(db, { name: '脚踝' })
     await expect(
       categoriesRepo.createCategory(db, { name: ' 脚踝 ' }),
     ).rejects.toThrow('已存在同名分类')
 
     const duplicateId = (await db.categories.add({
+      userId,
       name: '脚踝',
       sortOrder: 1,
     })) as number
@@ -64,13 +66,15 @@ describe('library repos', () => {
     })
     await categoriesRepo.normalizeCategories(db)
 
-    expect(await db.categories.count()).toBe(1)
+    expect(await db.categories.where('userId').equals(userId).count()).toBe(1)
     expect((await db.exercises.toArray())[0].categoryId).toBe(id)
   })
 
   it('merges duplicate exercises after category consolidation', async () => {
+    const userId = await getActiveUserId(db)
     const id = await categoriesRepo.createCategory(db, { name: '核心' })
     const duplicateCategoryId = (await db.categories.add({
+      userId,
       name: '核心',
       sortOrder: 1,
     })) as number
@@ -85,6 +89,7 @@ describe('library repos', () => {
       groupLabel: '稳定',
     })
     const templateId = (await db.templates.add({
+      userId,
       name: '核心模板',
       createdAt: Date.now(),
       items: [{ exerciseId: duplicateExerciseId, nameSnapshot: '死虫' }],

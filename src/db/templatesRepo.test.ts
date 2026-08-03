@@ -1,5 +1,6 @@
 import { describe, it, expect, beforeEach } from 'vitest'
-import { createDb, type TrainingDB } from './database'
+import { openTestDb } from './testHelpers'
+import type { TrainingDB } from './database'
 import * as categoriesRepo from './categoriesRepo'
 import * as exercisesRepo from './exercisesRepo'
 import * as sessionsRepo from './sessionsRepo'
@@ -11,9 +12,7 @@ describe('templatesRepo', () => {
   let ex2: number
 
   beforeEach(async () => {
-    db = createDb('test-templates-repo')
-    await db.delete()
-    await db.open()
+    db = await openTestDb('test-templates-repo')
     const cat = await categoriesRepo.createCategory(db, { name: '有氧' })
     ex1 = await exercisesRepo.createExercise(db, {
       categoryId: cat, name: '投篮', groupLabel: '体育中心',

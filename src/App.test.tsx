@@ -7,6 +7,21 @@ vi.mock('./db/database', () => ({
   ensureDbReady: vi.fn().mockResolvedValue(undefined),
 }))
 
+vi.mock('./db/usersRepo', () => ({
+  getActiveUserId: vi.fn().mockResolvedValue(1),
+  setActiveUserId: vi.fn().mockResolvedValue(undefined),
+  listUsers: vi.fn().mockResolvedValue([{ id: 1, name: '默认用户', createdAt: 0 }]),
+  createUser: vi.fn(),
+}))
+
+vi.mock('./db/seed', () => ({
+  seedIfEmpty: vi.fn().mockResolvedValue({ seeded: false }),
+}))
+
+vi.mock('./db/categoriesRepo', () => ({
+  normalizeCategories: vi.fn().mockResolvedValue(undefined),
+}))
+
 vi.mock('./views/TodayView', () => ({
   TodayView: (props: { date: string }) => (
     <>

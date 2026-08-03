@@ -1,5 +1,12 @@
+export type User = {
+  id?: number
+  name: string
+  createdAt: number
+}
+
 export type Category = {
   id?: number
+  userId: number
   name: string
   emoji?: string
   sortOrder: number
@@ -7,6 +14,7 @@ export type Category = {
 
 export type Exercise = {
   id?: number
+  userId: number
   categoryId: number
   name: string
   groupLabel: string
@@ -16,7 +24,8 @@ export type Exercise = {
 
 export type Session = {
   id?: number
-  date: string // YYYY-MM-DD, unique
+  userId: number
+  date: string // YYYY-MM-DD, unique per user
   createdAt: number
   updatedAt: number
 }
@@ -40,6 +49,7 @@ export type TemplateItem = {
 
 export type Template = {
   id?: number
+  userId: number
   name: string
   createdAt: number
   items: TemplateItem[]

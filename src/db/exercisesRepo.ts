@@ -1,11 +1,17 @@
 import type { TrainingDB } from './database'
 import type { Exercise } from './types'
+import { getActiveUserId } from './usersRepo'
 
 export async function listExercisesByCategory(
   db: TrainingDB,
   categoryId: number,
 ): Promise<Exercise[]> {
-  return db.exercises.where('categoryId').equals(categoryId).sortBy('sortOrder')
+  const userId = await getActiveUserId(db)
+  const rows = await db.exercises
+    .where('[userId+categoryId]')
+    .equals([userId, categoryId])
+    .sortBy('sortOrder')
+  return rows
 }
 
 export async function createExercise(
@@ -17,10 +23,15 @@ export async function createExercise(
     note?: string
   },
 ): Promise<number> {
-  const siblings = await db.exercises.where('categoryId').equals(input.categoryId).toArray()
+  const userId = await getActiveUserId(db)
+  const siblings = await db.exercises
+    .where('[userId+categoryId]')
+    .equals([userId, input.categoryId])
+    .toArray()
   const sortOrder =
     siblings.reduce((m, e) => Math.max(m, e.sortOrder), -1) + 1
   const id = await db.exercises.add({
+    userId,
     categoryId: input.categoryId,
     name: input.name.trim(),
     groupLabel: input.groupLabel.trim(),

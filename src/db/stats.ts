@@ -1,5 +1,6 @@
 import type { TrainingDB } from './database'
 import type { Session } from './types'
+import { getActiveUserId } from './usersRepo'
 
 export type SessionProgressRow = {
   session: Session
@@ -26,7 +27,12 @@ function shiftDate(ymd: string, deltaDays: number): string {
 export async function listSessionsWithProgress(
   db: TrainingDB,
 ): Promise<SessionProgressRow[]> {
-  const sessions = await db.sessions.orderBy('date').reverse().toArray()
+  const userId = await getActiveUserId(db)
+  const sessions = await db.sessions
+    .where('userId')
+    .equals(userId)
+    .sortBy('date')
+    .then((rows) => rows.reverse())
   if (sessions.length === 0) return []
 
   const items = await db.sessionItems

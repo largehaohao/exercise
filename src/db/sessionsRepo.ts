@@ -1,17 +1,19 @@
 import type { TrainingDB } from './database'
 import type { Session, SessionItem } from './types'
+import { getActiveUserId } from './usersRepo'
 
 export async function getOrCreateSession(
   db: TrainingDB,
   date: string,
 ): Promise<Session> {
-  const existing = await db.sessions.where('date').equals(date).first()
+  const userId = await getActiveUserId(db)
+  const existing = await db.sessions.where('[userId+date]').equals([userId, date]).first()
   if (existing) return existing
   const now = Date.now()
   const id = await db.transaction('rw', db.sessions, async () => {
-    const raced = await db.sessions.where('date').equals(date).first()
+    const raced = await db.sessions.where('[userId+date]').equals([userId, date]).first()
     if (raced) return raced.id!
-    return db.sessions.add({ date, createdAt: now, updatedAt: now })
+    return db.sessions.add({ userId, date, createdAt: now, updatedAt: now })
   })
   return (await db.sessions.get(id))!
 }

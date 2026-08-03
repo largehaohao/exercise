@@ -2,6 +2,7 @@ import { describe, it, expect, beforeEach, vi } from 'vitest'
 import { render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { createDb, ensureDbReady } from '../../db/database'
+import { openTestDb } from '../../db/testHelpers'
 import * as categoriesRepo from '../../db/categoriesRepo'
 import * as exercisesRepo from '../../db/exercisesRepo'
 import * as sessionsRepo from '../../db/sessionsRepo'
@@ -9,9 +10,9 @@ import { AddFromLibraryModal } from './AddFromLibraryModal'
 
 describe('AddFromLibraryModal', () => {
   beforeEach(async () => {
-    const db = createDb('test-add-modal')
-    await db.delete()
+    const db = await openTestDb('test-add-modal')
     await ensureDbReady(db)
+    await db.close()
   })
 
   it('adds selected exercises from a category', async () => {

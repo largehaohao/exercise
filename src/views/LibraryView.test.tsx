@@ -2,14 +2,15 @@ import { describe, it, expect, beforeEach } from 'vitest'
 import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { createDb, ensureDbReady } from '../db/database'
+import { openTestDb } from '../db/testHelpers'
 import * as exercisesRepo from '../db/exercisesRepo'
 import { LibraryView } from './LibraryView'
 
 describe('LibraryView', () => {
   beforeEach(async () => {
-    const db = createDb('test-library-view')
-    await db.delete()
+    const db = await openTestDb('test-library-view')
     await ensureDbReady(db)
+    await db.close()
   })
 
   it('shows seeded categories and allows adding an exercise', async () => {

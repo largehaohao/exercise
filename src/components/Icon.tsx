@@ -14,6 +14,8 @@ export type IconName =
   | 'more'
   | 'arrowUp'
   | 'arrowDown'
+  | 'user'
+  | 'chevronDown'
 
 const STROKE_ICONS: Record<string, ReactNode> = {
   calendar: (
@@ -69,6 +71,13 @@ const STROKE_ICONS: Record<string, ReactNode> = {
       <polyline points="19 12 12 19 5 12" />
     </>
   ),
+  user: (
+    <>
+      <circle cx="12" cy="8" r="4" />
+      <path d="M4 20c0-4 3.6-7 8-7s8 3 8 7" />
+    </>
+  ),
+  chevronDown: <polyline points="6 9 12 15 18 9" />,
   trash: (
     <>
       <path d="M3 6h18" />

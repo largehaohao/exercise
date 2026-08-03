@@ -2,14 +2,15 @@ import { describe, it, expect, beforeEach } from 'vitest'
 import { render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { createDb, ensureDbReady } from '../db/database'
+import { openTestDb } from '../db/testHelpers'
 import * as sessionsRepo from '../db/sessionsRepo'
 import { TodayView } from './TodayView'
 
 describe('TodayView', () => {
   beforeEach(async () => {
-    const db = createDb('test-today-view')
-    await db.delete()
+    const db = await openTestDb('test-today-view')
     await ensureDbReady(db)
+    await db.close()
   })
 
   it('moves to the previous or next calendar day from the date controls', async () => {
