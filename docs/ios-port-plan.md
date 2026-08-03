@@ -90,3 +90,6 @@ ios/DailyTrainingManagerTests/
 - [x] 离线可用，数据仅存本机
 - [x] 预生成 `DailyTrainingManager.xcodeproj`，无需 XcodeGen 即可打开
 - [x] 单元测试（DateFormatting、Repository/Stats）
+- [x] App Icon + 启动屏（Assets.xcassets）
+- [x] GitHub Actions iOS 构建（macOS 模拟器）
+- [x] TestFlight 发布文档（`ios/DEPLOYMENT.md`）

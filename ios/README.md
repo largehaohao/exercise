@@ -75,4 +75,10 @@ SwiftUI Views
 - iPhone：`NavigationStack` 导航；模板列表点击进入详情
 - iPad：`NavigationSplitView` 双栏；模板编辑以 Sheet 呈现
 
-详细移植清单见 [`docs/ios-port-plan.md`](../docs/ios-port-plan.md)。
+详细移植清单见 [`docs/ios-port-plan.md`](../docs/ios-port-plan.md)。  
+TestFlight / App Store 发布见 [`ios/DEPLOYMENT.md`](DEPLOYMENT.md)。
+
+## 图标与启动屏
+
+- 资源位于 `DailyTrainingManager/Resources/Assets.xcassets`
+- 重新生成：`python3 scripts/generate-ios-icons.py`（需 Pillow）

@@ -15,6 +15,9 @@ enum ModelContainerFactory {
         let container = try ModelContainer(for: schema, configurations: [config])
         let context = ModelContext(container)
         try SeedService.seedIfNeeded(context: context)
+        if !inMemory {
+            try CategoriesNormalizer.normalize(context: context)
+        }
         return container
     }
 }

@@ -16,6 +16,7 @@
 		57E3640EEA18894C164911D4 /* SessionItem.swift in Sources */ = {isa = PBXBuildFile; fileRef = EDC85FB0B4A27024F4ED65E4 /* SessionItem.swift */; };
 		B6104ED15B95B90EE22340FC /* TrainingSession.swift in Sources */ = {isa = PBXBuildFile; fileRef = 96E8CF68209579D5D7DC55BC /* TrainingSession.swift */; };
 		D6423C2444B46BBA0280476F /* WorkoutTemplate.swift in Sources */ = {isa = PBXBuildFile; fileRef = 820F20C64680160B646578C5 /* WorkoutTemplate.swift */; };
+		CD40582FF6DD50D2CF702DC3 /* CategoriesNormalizer.swift in Sources */ = {isa = PBXBuildFile; fileRef = DA28E2C36DC41EEA354559CD /* CategoriesNormalizer.swift */; };
 		56E5EE425CBE42CE7FB1334F /* ModelContainerFactory.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7328208B55011A68EC39C222 /* ModelContainerFactory.swift */; };
 		1E316F8D106D6C1FD9EFC70B /* SeedService.swift in Sources */ = {isa = PBXBuildFile; fileRef = A16EFB283512FB909EA23919 /* SeedService.swift */; };
 		3041B0C88C416F51ACDB9CED /* CategoriesRepository.swift in Sources */ = {isa = PBXBuildFile; fileRef = 27073B4B5976C367C321DE6D /* CategoriesRepository.swift */; };
@@ -37,6 +38,7 @@
 		65CD06890F246C045D488A60 /* DateFormattingTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 79E8220F4829E2C00960B1EA /* DateFormattingTests.swift */; };
 		D1A25BC10B852B3DECFFA686 /* RepositoryTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5AA346E3CEBF17822717EC4C /* RepositoryTests.swift */; };
 		8AD4B69B47C85CB9B06F80DE /* SeedCatalog.json in Resources */ = {isa = PBXBuildFile; fileRef = A27DBD9280A7A176A70A3250 /* SeedCatalog.json */; };
+		A48C7FE38E41D8CE456BAA92 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 34367F1B10942CC50105F94E /* Assets.xcassets */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
@@ -49,6 +51,7 @@
 		EDC85FB0B4A27024F4ED65E4 /* SessionItem.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "Models/SessionItem.swift"; sourceTree = "<group>"; };
 		96E8CF68209579D5D7DC55BC /* TrainingSession.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "Models/TrainingSession.swift"; sourceTree = "<group>"; };
 		820F20C64680160B646578C5 /* WorkoutTemplate.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "Models/WorkoutTemplate.swift"; sourceTree = "<group>"; };
+		DA28E2C36DC41EEA354559CD /* CategoriesNormalizer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "Persistence/CategoriesNormalizer.swift"; sourceTree = "<group>"; };
 		7328208B55011A68EC39C222 /* ModelContainerFactory.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "Persistence/ModelContainerFactory.swift"; sourceTree = "<group>"; };
 		A16EFB283512FB909EA23919 /* SeedService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "Persistence/SeedService.swift"; sourceTree = "<group>"; };
 		27073B4B5976C367C321DE6D /* CategoriesRepository.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "Repositories/CategoriesRepository.swift"; sourceTree = "<group>"; };
@@ -70,6 +73,7 @@
 		79E8220F4829E2C00960B1EA /* DateFormattingTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "DateFormattingTests.swift"; sourceTree = "<group>"; };
 		5AA346E3CEBF17822717EC4C /* RepositoryTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "RepositoryTests.swift"; sourceTree = "<group>"; };
 		A27DBD9280A7A176A70A3250 /* SeedCatalog.json */ = {isa = PBXFileReference; lastKnownFileType = text.json; path = "Resources/SeedCatalog.json"; sourceTree = "<group>"; };
+		34367F1B10942CC50105F94E /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = "Assets.xcassets"; sourceTree = "<group>"; };
 		FBEB5FE2CB15F5E9A3D617DE /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = "Info.plist"; sourceTree = "<group>"; };
 		04370B6B24C593B4FF4EE09B /* DailyTrainingManager.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = "DailyTrainingManager.app"; sourceTree = BUILT_PRODUCTS_DIR; };
 		6F8986C56B785506E892B8CF /* DailyTrainingManagerTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = "DailyTrainingManagerTests.xctest"; sourceTree = BUILT_PRODUCTS_DIR; };
@@ -115,6 +119,7 @@
 				EDC85FB0B4A27024F4ED65E4 /* SessionItem.swift */,
 				96E8CF68209579D5D7DC55BC /* TrainingSession.swift */,
 				820F20C64680160B646578C5 /* WorkoutTemplate.swift */,
+				DA28E2C36DC41EEA354559CD /* CategoriesNormalizer.swift */,
 				7328208B55011A68EC39C222 /* ModelContainerFactory.swift */,
 				A16EFB283512FB909EA23919 /* SeedService.swift */,
 				27073B4B5976C367C321DE6D /* CategoriesRepository.swift */,
@@ -135,6 +140,7 @@
 				4409B9CCEB3EC709B55BC52F /* TodayView.swift */,
 				FBEB5FE2CB15F5E9A3D617DE /* Info.plist */,
 				A27DBD9280A7A176A70A3250 /* SeedCatalog.json */,
+				34367F1B10942CC50105F94E /* Assets.xcassets */,
 			);
 			path = DailyTrainingManager;
 			sourceTree = "<group>";
@@ -240,6 +246,7 @@
 			buildActionMask = 2147483647;
 			files = (
 				8AD4B69B47C85CB9B06F80DE /* SeedCatalog.json in Resources */,
+				A48C7FE38E41D8CE456BAA92 /* Assets.xcassets in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -259,6 +266,7 @@
 				57E3640EEA18894C164911D4 /* SessionItem.swift in Sources */,
 				B6104ED15B95B90EE22340FC /* TrainingSession.swift in Sources */,
 				D6423C2444B46BBA0280476F /* WorkoutTemplate.swift in Sources */,
+				CD40582FF6DD50D2CF702DC3 /* CategoriesNormalizer.swift in Sources */,
 				56E5EE425CBE42CE7FB1334F /* ModelContainerFactory.swift in Sources */,
 				1E316F8D106D6C1FD9EFC70B /* SeedService.swift in Sources */,
 				3041B0C88C416F51ACDB9CED /* CategoriesRepository.swift in Sources */,
@@ -342,6 +350,8 @@
 		7EECDB777B30E81956515F56 /* Debug */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
 				CODE_SIGN_STYLE = Automatic;
 				CURRENT_PROJECT_VERSION = 1;
 				GENERATE_INFOPLIST_FILE = NO;
@@ -358,6 +368,8 @@
 		5D120AE15FA8DCDADAAAD5A1 /* Release */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
 				CODE_SIGN_STYLE = Automatic;
 				CURRENT_PROJECT_VERSION = 1;
 				GENERATE_INFOPLIST_FILE = NO;

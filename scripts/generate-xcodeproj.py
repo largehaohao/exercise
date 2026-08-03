@@ -15,6 +15,7 @@ PBXPROJ = PROJECT_DIR / "project.pbxproj"
 
 APP_SOURCES = sorted((IOS / PROJECT_NAME).rglob("*.swift"))
 APP_RESOURCES = [IOS / PROJECT_NAME / "Resources" / "SeedCatalog.json"]
+APP_ASSET_CATALOGS = sorted((IOS / PROJECT_NAME / "Resources").glob("*.xcassets"))
 TEST_SOURCES = sorted((IOS / f"{PROJECT_NAME}Tests").rglob("*.swift")) if (IOS / f"{PROJECT_NAME}Tests").exists() else []
 
 
@@ -45,6 +46,8 @@ def pbx_file_ref(path: Path, typ: str) -> str:
         return f"\t\t{rid} /* {name} */ = {{isa = PBXFileReference; lastKnownFileType = text.json; path = \"{rel}\"; sourceTree = \"<group>\"; }};"
     if typ == "plist":
         return f"\t\t{rid} /* {name} */ = {{isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = \"{rel}\"; sourceTree = \"<group>\"; }};"
+    if typ == "assetcatalog":
+        return f"\t\t{rid} /* {name} */ = {{isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = \"{rel}\"; sourceTree = \"<group>\"; }};"
     raise ValueError(typ)
 
 
@@ -80,6 +83,18 @@ def main() -> None:
         build_files_resources.append(f"\t\t{bid} /* {path.name} in Resources */ = {{isa = PBXBuildFile; fileRef = {rid} /* {path.name} */; }};")
         resource_phase.append(f"\t\t\t\t{bid} /* {path.name} in Resources */,")
 
+    for path in APP_ASSET_CATALOGS:
+        rel = path.relative_to(IOS / PROJECT_NAME / "Resources").as_posix()
+        rid = ref_id(path)
+        bid = build_id(path, "assetcatalog")
+        file_refs.append(
+            f"\t\t{rid} /* {path.name} */ = {{isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = \"{rel}\"; sourceTree = \"<group>\"; }};"
+        )
+        build_files_resources.append(
+            f"\t\t{bid} /* {path.name} in Resources */ = {{isa = PBXBuildFile; fileRef = {rid} /* {path.name} */; }};"
+        )
+        resource_phase.append(f"\t\t\t\t{bid} /* {path.name} in Resources */,")
+
     file_refs.append(pbx_file_ref(plist, "plist"))
     plist_rid = ref_id(plist)
 
@@ -108,7 +123,10 @@ def main() -> None:
     release_test = uid("config:release-test")
 
     app_children = "\n".join(f"\t\t\t\t{ref_id(p)} /* {p.name} */," for p in APP_SOURCES)
-    resource_children = "\n".join(f"\t\t\t\t{ref_id(p)} /* {p.name} */," for p in APP_RESOURCES)
+    resource_children = "\n".join(
+        [*(f"\t\t\t\t{ref_id(p)} /* {p.name} */," for p in APP_RESOURCES),
+         *(f"\t\t\t\t{ref_id(p)} /* {p.name} */," for p in APP_ASSET_CATALOGS)]
+    )
     test_children = "\n".join(f"\t\t\t\t{ref_id(p)} /* {p.name} */," for p in TEST_SOURCES)
 
     test_target_section = ""
@@ -417,6 +435,8 @@ def main() -> None:
 \t\t{debug_app} /* Debug */ = {{
 \t\t\tisa = XCBuildConfiguration;
 \t\t\tbuildSettings = {{
+\t\t\t\tASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+\t\t\t\tASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
 \t\t\t\tCODE_SIGN_STYLE = Automatic;
 \t\t\t\tCURRENT_PROJECT_VERSION = 1;
 \t\t\t\tGENERATE_INFOPLIST_FILE = NO;
@@ -433,6 +453,8 @@ def main() -> None:
 \t\t{release_app} /* Release */ = {{
 \t\t\tisa = XCBuildConfiguration;
 \t\t\tbuildSettings = {{
+\t\t\t\tASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+\t\t\t\tASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
 \t\t\t\tCODE_SIGN_STYLE = Automatic;
 \t\t\t\tCURRENT_PROJECT_VERSION = 1;
 \t\t\t\tGENERATE_INFOPLIST_FILE = NO;
