@@ -3,6 +3,7 @@ import SwiftData
 
 struct TemplatePanelView: View {
     @Environment(\.modelContext) private var context
+    @Environment(\.horizontalSizeClass) private var horizontalSizeClass
     @Environment(AppState.self) private var appState
     @Query(sort: \Category.sortOrder) private var categories: [Category]
     @Query(sort: \Exercise.sortOrder) private var allExercises: [Exercise]
@@ -15,79 +16,29 @@ struct TemplatePanelView: View {
     @State private var errorMessage: String?
 
     var body: some View {
-        NavigationSplitView {
-            List {
-                ForEach(templates, id: \.persistentModelID) { template in
-                    Button {
-                        guard editing == nil else { return }
-                        selectedTemplate = template
-                        notice = nil
-                    } label: {
-                        VStack(alignment: .leading, spacing: 4) {
-                            Text(template.name)
-                                .foregroundStyle(.primary)
-                            Text("\(template.items.count) 个动作")
-                                .font(.caption)
-                                .foregroundStyle(.secondary)
-                        }
-                    }
-                    .listRowBackground(
-                        selectedTemplate?.persistentModelID == template.persistentModelID
-                            ? Color.accentColor.opacity(0.12)
-                            : nil
-                    )
-                    .swipeActions {
-                        Button("删除", role: .destructive) {
-                            pendingDelete = template
-                        }
-                        .disabled(appState.mutatingDisabled)
-                    }
-                }
+        Group {
+            if horizontalSizeClass == .compact {
+                compactLayout
+            } else {
+                splitLayout
             }
-            .navigationTitle("模板")
-            .toolbar {
-                ToolbarItem(placement: .topBarTrailing) {
-                    Button {
-                        startCreate()
-                    } label: {
-                        Image(systemName: "plus")
-                    }
-                    .disabled(appState.mutatingDisabled || editing != nil)
-                }
-            }
-            .overlay {
-                if templates.isEmpty {
-                    ContentUnavailableView("暂无模板", systemImage: "doc.text", description: Text("将常用组合保存为模板"))
-                }
-            }
-        } detail: {
-            if let editing {
+        }
+        .onAppear(perform: reload)
+        .sheet(item: $editing) { mode in
+            NavigationStack {
                 TemplateEditorView(
-                    mode: editing,
+                    mode: mode,
                     categories: categories,
                     allExercises: allExercises,
-                    onCancel: { self.editing = nil },
+                    onCancel: { editing = nil },
                     onSaved: { template in
-                        self.editing = nil
+                        editing = nil
                         reload()
                         selectedTemplate = template
                     }
                 )
-            } else if let selectedTemplate {
-                TemplateDetailView(
-                    template: selectedTemplate,
-                    allExercises: allExercises,
-                    notice: notice,
-                    onApply: { applyToToday(selectedTemplate) },
-                    onDuplicate: { startFromTemplate(selectedTemplate) },
-                    onEdit: { startEdit(selectedTemplate) },
-                    onDelete: { pendingDelete = selectedTemplate }
-                )
-            } else {
-                ContentUnavailableView("选择模板", systemImage: "doc.text", description: Text("或点击 + 新建模板"))
             }
         }
-        .onAppear(perform: reload)
         .confirmDialog(
             title: "删除模板",
             message: "删除「\(pendingDelete?.name ?? "")」？此操作不可恢复。",
@@ -107,6 +58,107 @@ struct TemplatePanelView: View {
             Button("好") { errorMessage = nil }
         } message: {
             Text(errorMessage ?? "")
+        }
+    }
+
+    private var compactLayout: some View {
+        NavigationStack {
+            templateList(showSelection: false)
+                .navigationTitle("模板")
+                .navigationDestination(for: WorkoutTemplateNav.self) { nav in
+                    if let template = templates.first(where: { $0.persistentModelID == nav.id }) {
+                        TemplateDetailView(
+                            template: template,
+                            allExercises: allExercises,
+                            notice: notice,
+                            onApply: { applyToToday(template) },
+                            onDuplicate: { startFromTemplate(template) },
+                            onEdit: { startEdit(template) },
+                            onDelete: { pendingDelete = template }
+                        )
+                    }
+                }
+        }
+    }
+
+    private var splitLayout: some View {
+        NavigationSplitView {
+            templateList(showSelection: true)
+                .navigationTitle("模板")
+        } detail: {
+            if let selectedTemplate {
+                TemplateDetailView(
+                    template: selectedTemplate,
+                    allExercises: allExercises,
+                    notice: notice,
+                    onApply: { applyToToday(selectedTemplate) },
+                    onDuplicate: { startFromTemplate(selectedTemplate) },
+                    onEdit: { startEdit(selectedTemplate) },
+                    onDelete: { pendingDelete = selectedTemplate }
+                )
+            } else {
+                ContentUnavailableView("选择模板", systemImage: "doc.text", description: Text("或点击 + 新建模板"))
+            }
+        }
+    }
+
+    @ViewBuilder
+    private func templateList(showSelection: Bool) -> some View {
+        List {
+            ForEach(templates, id: \.persistentModelID) { template in
+                if showSelection {
+                    templateRow(template)
+                        .listRowBackground(
+                            selectedTemplate?.persistentModelID == template.persistentModelID
+                                ? Color.accentColor.opacity(0.12)
+                                : nil
+                        )
+                } else {
+                    NavigationLink(value: WorkoutTemplateNav(id: template.persistentModelID)) {
+                        templateRowLabel(template)
+                    }
+                }
+            }
+        }
+        .toolbar {
+            ToolbarItem(placement: .topBarTrailing) {
+                Button {
+                    startCreate()
+                } label: {
+                    Image(systemName: "plus")
+                }
+                .disabled(appState.mutatingDisabled || editing != nil)
+            }
+        }
+        .overlay {
+            if templates.isEmpty {
+                ContentUnavailableView("暂无模板", systemImage: "doc.text", description: Text("将常用组合保存为模板"))
+            }
+        }
+    }
+
+    private func templateRow(_ template: WorkoutTemplate) -> some View {
+        Button {
+            selectedTemplate = template
+            notice = nil
+        } label: {
+            templateRowLabel(template)
+        }
+        .swipeActions {
+            Button("删除", role: .destructive) {
+                pendingDelete = template
+            }
+            .disabled(appState.mutatingDisabled)
+        }
+    }
+
+    private func templateRowLabel(_ template: WorkoutTemplate) -> some View {
+        VStack(alignment: .leading, spacing: 4) {
+            Text(template.name)
+                .foregroundStyle(.primary)
+            Text("\(template.items.count) 个动作")
+                .font(.caption)
+                .foregroundStyle(.secondary)
         }
     }
 
@@ -171,6 +223,10 @@ struct TemplatePanelView: View {
             errorMessage = error.localizedDescription
         }
     }
+}
+
+struct WorkoutTemplateNav: Hashable {
+    let id: PersistentIdentifier
 }
 
 enum TemplateEditorMode: Identifiable {
@@ -259,6 +315,7 @@ struct TemplateDetailView: View {
 
 struct TemplateEditorView: View {
     @Environment(\.modelContext) private var context
+    @Environment(\.dismiss) private var dismiss
     @Environment(AppState.self) private var appState
 
     let mode: TemplateEditorMode
@@ -356,7 +413,10 @@ struct TemplateEditorView: View {
             .searchable(text: $search, prompt: "搜索动作")
 
             HStack {
-                Button("取消", action: onCancel)
+                Button("取消") {
+                    onCancel()
+                    dismiss()
+                }
                 Spacer()
                 Button("保存模板") { save() }
                     .buttonStyle(.borderedProminent)
@@ -411,10 +471,14 @@ struct TemplateEditorView: View {
             case .create, .duplicate:
                 _ = try TemplatesRepository.create(context: context, name: name, exercises: picked)
                 let saved = try TemplatesRepository.findByName(context: context, name: name)
-                if let saved { onSaved(saved) }
+                if let saved {
+                    onSaved(saved)
+                    dismiss()
+                }
             case .edit(let template):
                 try TemplatesRepository.update(context: context, template: template, name: name, exercises: picked)
                 onSaved(template)
+                dismiss()
             }
         } catch {
             errorMessage = error.localizedDescription

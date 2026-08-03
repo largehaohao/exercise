@@ -6,11 +6,20 @@
 
 - Xcode 15+（推荐 Xcode 16）
 - iOS 17.0+
-- 可选：[XcodeGen](https://github.com/yonaskolb/XcodeGen) 用于从 `project.yml` 生成工程
 
 ## 快速开始
 
-### 方式 A：XcodeGen（推荐）
+### 方式 A：直接打开（推荐）
+
+仓库已包含预生成的 Xcode 工程：
+
+```bash
+open ios/DailyTrainingManager.xcodeproj
+```
+
+在 Xcode 中选择 **DailyTrainingManager** scheme，运行到模拟器或真机。单元测试：`Cmd + U`。
+
+### 方式 B：XcodeGen 重新生成
 
 ```bash
 cd ios
@@ -18,13 +27,12 @@ xcodegen generate
 open DailyTrainingManager.xcodeproj
 ```
 
-在 Xcode 中选择 **DailyTrainingManager** scheme，运行到模拟器或真机。
+### 方式 C：脚本重新生成工程
 
-### 方式 B：手动创建 Xcode 工程
-
-1. 在 Xcode 中新建 **App** 项目，Interface 选 SwiftUI，Storage 选 SwiftData
-2. 将 `DailyTrainingManager/` 下所有 Swift 文件与 `Resources/SeedCatalog.json` 拖入工程
-3. 部署目标设为 iOS 17.0，Bundle ID 自定
+```bash
+python3 scripts/generate-xcodeproj.py
+open ios/DailyTrainingManager.xcodeproj
+```
 
 ## 功能对照
 
@@ -34,14 +42,21 @@ open DailyTrainingManager.xcodeproj
 | 从库添加 | `Views/Today/AddFromLibrarySheet.swift` |
 | 复制/模板 | `Views/Today/CopyTemplateSheet.swift` |
 | 动作库 CRUD | `Views/Library/LibraryView.swift` |
-| 模板管理 | `Views/Library/TemplateLibraryView` |
+| 模板管理 | `Views/Library/TemplatePanelView.swift` |
 | 历史统计 | `Views/History/HistoryView.swift` |
 | 种子数据 | `Resources/SeedCatalog.json` |
 | 数据层 | `Models/` + `Repositories/` |
 
+## 测试
+
+`DailyTrainingManagerTests` 包含：
+
+- `DateFormattingTests` — 日期工具
+- `RepositoryTests` — 种子、会话、模板、统计（内存 SwiftData）
+
 ## 同步种子数据
 
-Web 版 `src/db/seed-catalog.ts` 更新后，可手动同步 JSON，或运行：
+Web 版 `src/db/seed-catalog.ts` 更新后：
 
 ```bash
 node scripts/sync-seed-catalog.mjs
@@ -55,9 +70,9 @@ SwiftUI Views
     → SwiftData（本地持久化）
 ```
 
-## 已知限制 / 后续改进
+## 布局说明
 
-- 需在 macOS + Xcode 环境编译运行（本仓库 CI 未包含 iOS 构建）
-- iPad 上模板面板已用 `NavigationSplitView`；iPhone 上为紧凑布局
+- iPhone：`NavigationStack` 导航；模板列表点击进入详情
+- iPad：`NavigationSplitView` 双栏；模板编辑以 Sheet 呈现
 
 详细移植清单见 [`docs/ios-port-plan.md`](../docs/ios-port-plan.md)。

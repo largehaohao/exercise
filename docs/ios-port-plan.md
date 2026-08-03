@@ -73,15 +73,20 @@ ios/
     Repositories/
     Views/{Today,Library,History,Components}/
     Resources/SeedCatalog.json
-  project.yml          # XcodeGen 配置
+  project.yml          # XcodeGen 配置（可选）
+  DailyTrainingManager.xcodeproj  # 预生成工程
   README.md
+scripts/generate-xcodeproj.py
 scripts/sync-seed-catalog.mjs
+ios/DailyTrainingManagerTests/
 ```
 
 ## 验收标准
 
 与 Web 版 `docs/superpowers/specs/2026-07-29-daily-training-design.md` 中 Acceptance criteria 一致，另加：
 
-- 符合 iOS Human Interface Guidelines（Tab 或 Navigation 替代桌面侧栏）
-- 支持 iPhone（必要时 iPad 自适应）
-- 离线可用，数据仅存本机
+- [x] 符合 iOS Human Interface Guidelines（Tab 导航）
+- [x] 支持 iPhone（`NavigationStack`）与 iPad（`NavigationSplitView`）
+- [x] 离线可用，数据仅存本机
+- [x] 预生成 `DailyTrainingManager.xcodeproj`，无需 XcodeGen 即可打开
+- [x] 单元测试（DateFormatting、Repository/Stats）

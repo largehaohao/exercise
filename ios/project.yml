@@ -26,4 +26,14 @@ targets:
       CURRENT_PROJECT_VERSION: 1
       MARKETING_VERSION: 1.0.0
       GENERATE_INFOPLIST_FILE: NO
-      ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+  DailyTrainingManagerTests:
+    type: bundle.unit-test
+    platform: iOS
+    sources:
+      - DailyTrainingManagerTests
+    dependencies:
+      - target: DailyTrainingManager
+    settings:
+      PRODUCT_BUNDLE_IDENTIFIER: com.dailytraining.managerTests
+      GENERATE_INFOPLIST_FILE: YES
+      TEST_HOST: "$(BUILT_PRODUCTS_DIR)/DailyTrainingManager.app/$(BUNDLE_EXECUTABLE_FOLDER_PATH)/DailyTrainingManager"

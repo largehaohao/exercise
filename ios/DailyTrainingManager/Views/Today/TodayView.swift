@@ -14,6 +14,7 @@ struct TodayView: View {
     @State private var selecting = false
     @State private var selectedIDs = Set<PersistentIdentifier>()
     @State private var pendingBatchDelete = false
+    @State private var pendingSwipeDelete: [SessionItem] = []
     @State private var errorMessage: String?
 
     private var progress: SessionProgress {
@@ -28,15 +29,20 @@ struct TodayView: View {
                         icon: "✦",
                         title: "今天还没有训练安排",
                         message: "从动作库添加动作，或复制历史训练日 / 套用模板。",
-                        actionTitle: "从库添加"
-                    ) {
-                        if !appState.mutatingDisabled { showAddSheet = true }
-                    }
+                        actionTitle: "从库添加",
+                        action: {
+                            if !appState.mutatingDisabled { showAddSheet = true }
+                        },
+                        secondaryActionTitle: "复制/模板",
+                        secondaryAction: {
+                            if !appState.mutatingDisabled { showCopySheet = true }
+                        }
+                    )
                     .disabled(appState.mutatingDisabled)
                 } else {
                     List {
                         ForEach(groupedItems, id: \.category) { group in
-                            Section(group.category) {
+                            Section {
                                 ForEach(group.items, id: \.persistentModelID) { item in
                                     SessionItemRow(
                                         item: item,
@@ -50,12 +56,14 @@ struct TodayView: View {
                                 }
                                 .onDelete { offsets in
                                     guard !appState.mutatingDisabled else { return }
-                                    deleteItems(at: offsets, in: group.items)
+                                    confirmDeleteItems(at: offsets, in: group.items)
                                 }
                                 .onMove { from, to in
                                     guard !appState.mutatingDisabled else { return }
                                     moveItems(from: from, to: to, in: group)
                                 }
+                            } header: {
+                                sectionHeader(for: group)
                             }
                         }
                     }
@@ -116,11 +124,18 @@ struct TodayView: View {
             }
             .safeAreaInset(edge: .bottom) {
                 if !items.isEmpty {
-                    Text("已完成 \(progress.completed) / \(progress.total)")
-                        .font(.subheadline.weight(.medium))
-                        .frame(maxWidth: .infinity)
-                        .padding(.vertical, 10)
-                        .background(.bar)
+                    VStack(spacing: 8) {
+                        ProgressBar(rate: progress.rate)
+                            .padding(.horizontal)
+                        Text(progressHint)
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                        Text("已完成 \(progress.completed) / \(progress.total)")
+                            .font(.subheadline.weight(.medium))
+                    }
+                    .padding(.vertical, 10)
+                    .frame(maxWidth: .infinity)
+                    .background(.bar)
                 }
             }
         }
@@ -148,6 +163,19 @@ struct TodayView: View {
                     onApplied: reload
                 )
             }
+        }
+        .confirmDialog(
+            title: "删除动作",
+            message: swipeDeleteMessage,
+            confirmLabel: "删除",
+            isPresented: Binding(
+                get: { !pendingSwipeDelete.isEmpty },
+                set: { if !$0 { pendingSwipeDelete = [] } }
+            ),
+            role: .destructive
+        ) {
+            deleteItems(pendingSwipeDelete)
+            pendingSwipeDelete = []
         }
         .confirmDialog(
             title: "删除动作",
@@ -180,6 +208,61 @@ struct TodayView: View {
             Button("好") { errorMessage = nil }
         } message: {
             Text(errorMessage ?? "")
+        }
+    }
+
+    private var progressHint: String {
+        if progress.total == 0 { return "从动作库开始创建训练" }
+        if progress.completed == progress.total { return "今天的计划已完成" }
+        return "继续保持节奏"
+    }
+
+    private var swipeDeleteMessage: String {
+        if pendingSwipeDelete.count == 1 {
+            return "确定删除「\(pendingSwipeDelete[0].name)」？"
+        }
+        return "确定删除选中的 \(pendingSwipeDelete.count) 个动作？"
+    }
+
+    @ViewBuilder
+    private func sectionHeader(for group: (category: String, items: [SessionItem])) -> some View {
+        if selecting {
+            HStack {
+                Text(group.category)
+                Spacer()
+                Button(categoryAllSelected(group) ? "取消全选" : "全选") {
+                    toggleCategory(group, selected: !categoryAllSelected(group))
+                }
+                .font(.caption)
+                .disabled(appState.mutatingDisabled)
+            }
+        } else {
+            Text(group.category)
+        }
+    }
+
+    private func categoryAllSelected(_ group: (category: String, items: [SessionItem])) -> Bool {
+        !group.items.isEmpty && group.items.allSatisfy { selectedIDs.contains($0.persistentModelID) }
+    }
+
+    private func toggleCategory(_ group: (category: String, items: [SessionItem]), selected: Bool) {
+        for item in group.items {
+            if selected { selectedIDs.insert(item.persistentModelID) }
+            else { selectedIDs.remove(item.persistentModelID) }
+        }
+    }
+
+    private func confirmDeleteItems(at offsets: IndexSet, in groupItems: [SessionItem]) {
+        pendingSwipeDelete = offsets.map { groupItems[$0] }
+    }
+
+    private func deleteItems(_ targets: [SessionItem]) {
+        guard !appState.mutatingDisabled else { return }
+        do {
+            try SessionsRepository.deleteItems(context: context, items: targets)
+            reload()
+        } catch {
+            errorMessage = error.localizedDescription
         }
     }
 
@@ -241,14 +324,7 @@ struct TodayView: View {
     }
 
     private func deleteItems(at offsets: IndexSet, in groupItems: [SessionItem]) {
-        guard !appState.mutatingDisabled else { return }
-        let targets = offsets.map { groupItems[$0] }
-        do {
-            try SessionsRepository.deleteItems(context: context, items: targets)
-            reload()
-        } catch {
-            errorMessage = error.localizedDescription
-        }
+        confirmDeleteItems(at: offsets, in: groupItems)
     }
 
     private func batchDelete() {
