@@ -1,0 +1,128 @@
+import Foundation
+import SwiftData
+
+struct SessionProgress {
+    let completed: Int
+    let total: Int
+
+    var rate: Double {
+        total == 0 ? 0 : Double(completed) / Double(total)
+    }
+}
+
+enum SessionsRepository {
+    static func getOrCreate(context: ModelContext, date: String) throws -> TrainingSession {
+        let descriptor = FetchDescriptor<TrainingSession>(
+            predicate: #Predicate { $0.date == date }
+        )
+        if let existing = try context.fetch(descriptor).first {
+            return existing
+        }
+        let session = TrainingSession(date: date)
+        context.insert(session)
+        try context.save()
+        return session
+    }
+
+    static func listItems(session: TrainingSession) -> [SessionItem] {
+        session.items.sorted { $0.sortOrder < $1.sortOrder }
+    }
+
+    static func progress(for session: TrainingSession) -> SessionProgress {
+        let items = listItems(session: session)
+        return SessionProgress(
+            completed: items.filter(\.completed).count,
+            total: items.count
+        )
+    }
+
+    static func addExercises(
+        context: ModelContext,
+        session: TrainingSession,
+        exercises: [Exercise]
+    ) throws -> (added: Int, skipped: Int) {
+        var added = 0
+        var skipped = 0
+        let existingIDs = Set(
+            listItems(session: session)
+                .compactMap { $0.exercise?.persistentModelID }
+        )
+        var sortOrder = (listItems(session: session).map(\.sortOrder).max() ?? -1) + 1
+
+        for exercise in exercises {
+            if existingIDs.contains(exercise.persistentModelID) {
+                skipped += 1
+                continue
+            }
+            let item = SessionItem(
+                session: session,
+                exercise: exercise,
+                name: exercise.name,
+                categoryName: exercise.category?.name ?? "未分类",
+                groupLabel: exercise.groupLabel,
+                sortOrder: sortOrder
+            )
+            sortOrder += 1
+            session.items.append(item)
+            context.insert(item)
+            added += 1
+        }
+        session.updatedAt = .now
+        try context.save()
+        return (added, skipped)
+    }
+
+    static func setCompleted(context: ModelContext, item: SessionItem, completed: Bool) throws {
+        item.completed = completed
+        item.session?.updatedAt = .now
+        try context.save()
+    }
+
+    static func setNote(context: ModelContext, item: SessionItem, note: String?) throws {
+        item.note = note?.trimmingCharacters(in: .whitespacesAndNewlines).nilIfEmpty
+        item.session?.updatedAt = .now
+        try context.save()
+    }
+
+    static func deleteItem(context: ModelContext, item: SessionItem) throws {
+        item.session?.updatedAt = .now
+        context.delete(item)
+        try context.save()
+    }
+
+    static func deleteItems(context: ModelContext, items: [SessionItem]) throws {
+        guard let session = items.first?.session else { return }
+        session.updatedAt = .now
+        for item in items {
+            context.delete(item)
+        }
+        try context.save()
+    }
+
+    static func deleteSession(context: ModelContext, session: TrainingSession) throws {
+        context.delete(session)
+        try context.save()
+    }
+
+    static func reorder(context: ModelContext, session: TrainingSession, items: [SessionItem]) throws {
+        for (index, item) in items.enumerated() {
+            item.sortOrder = index
+        }
+        session.updatedAt = .now
+        try context.save()
+    }
+
+    static func clearItems(context: ModelContext, session: TrainingSession) throws {
+        for item in session.items {
+            context.delete(item)
+        }
+        session.updatedAt = .now
+        try context.save()
+    }
+}
+
+private extension String {
+    var nilIfEmpty: String? {
+        isEmpty ? nil : self
+    }
+}

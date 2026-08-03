@@ -1,0 +1,67 @@
+import Foundation
+import SwiftData
+
+enum CategoriesRepository {
+    static func list(context: ModelContext) throws -> [Category] {
+        var descriptor = FetchDescriptor<Category>(
+            sortBy: [SortDescriptor(\.sortOrder)]
+        )
+        return try context.fetch(descriptor)
+    }
+
+    static func create(context: ModelContext, name: String, emoji: String? = nil) throws {
+        let trimmed = name.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty else { throw RepositoryError.emptyName }
+
+        let existing = try list(context: context)
+        if existing.contains(where: { normalize($0.name) == normalize(trimmed) }) {
+            throw RepositoryError.duplicateName
+        }
+
+        let maxOrder = existing.map(\.sortOrder).max() ?? -1
+        context.insert(Category(name: trimmed, emoji: emoji, sortOrder: maxOrder + 1))
+        try context.save()
+    }
+
+    static func rename(context: ModelContext, category: Category, name: String) throws {
+        let trimmed = name.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty else { throw RepositoryError.emptyName }
+
+        let existing = try list(context: context)
+        if existing.contains(where: { $0.persistentModelID != category.persistentModelID && normalize($0.name) == normalize(trimmed) }) {
+            throw RepositoryError.duplicateName
+        }
+        category.name = trimmed
+        try context.save()
+    }
+
+    static func delete(context: ModelContext, category: Category) throws {
+        context.delete(category)
+        try context.save()
+    }
+
+    static func reorder(context: ModelContext, categories: [Category]) throws {
+        for (index, category) in categories.enumerated() {
+            category.sortOrder = index
+        }
+        try context.save()
+    }
+
+    private static func normalize(_ name: String) -> String {
+        name.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+    }
+}
+
+enum RepositoryError: LocalizedError {
+    case emptyName
+    case duplicateName
+    case notFound
+
+    var errorDescription: String? {
+        switch self {
+        case .emptyName: return "名称不能为空"
+        case .duplicateName: return "已存在同名分类"
+        case .notFound: return "未找到记录"
+        }
+    }
+}
