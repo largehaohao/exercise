@@ -3,19 +3,13 @@ import SwiftUI
 
 @main
 struct DailyTrainingManagerApp: App {
-    let container: ModelContainer
-
-    init() {
-        do {
-            container = try ModelContainerFactory.make()
-        } catch {
-            fatalError("无法初始化本地数据库: \(error)")
-        }
-    }
+    @State private var appState = AppState.shared
+    private let container = DatabaseBootstrap.makeContainer()
 
     var body: some Scene {
         WindowGroup {
             ContentView()
+                .environment(appState)
         }
         .modelContainer(container)
     }

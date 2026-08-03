@@ -3,6 +3,7 @@ import SwiftData
 
 struct TodayView: View {
     @Environment(\.modelContext) private var context
+    @Environment(AppState.self) private var appState
     @Binding var date: String
 
     @State private var session: TrainingSession?
@@ -29,8 +30,9 @@ struct TodayView: View {
                         message: "从动作库添加动作，或复制历史训练日 / 套用模板。",
                         actionTitle: "从库添加"
                     ) {
-                        showAddSheet = true
+                        if !appState.mutatingDisabled { showAddSheet = true }
                     }
+                    .disabled(appState.mutatingDisabled)
                 } else {
                     List {
                         ForEach(groupedItems, id: \.category) { group in
@@ -39,6 +41,7 @@ struct TodayView: View {
                                     SessionItemRow(
                                         item: item,
                                         selecting: selecting,
+                                        mutatingDisabled: appState.mutatingDisabled,
                                         isSelected: selectedIDs.contains(item.persistentModelID),
                                         onToggleSelect: { toggleSelect(item, selected: $0) },
                                         onToggleComplete: { toggleComplete(item, completed: $0) },
@@ -46,9 +49,11 @@ struct TodayView: View {
                                     )
                                 }
                                 .onDelete { offsets in
+                                    guard !appState.mutatingDisabled else { return }
                                     deleteItems(at: offsets, in: group.items)
                                 }
                                 .onMove { from, to in
+                                    guard !appState.mutatingDisabled else { return }
                                     moveItems(from: from, to: to, in: group)
                                 }
                             }
@@ -85,23 +90,28 @@ struct TodayView: View {
                 ToolbarItemGroup(placement: .topBarTrailing) {
                     if !items.isEmpty {
                         EditButton()
+                            .disabled(appState.mutatingDisabled)
                     }
                     if selecting {
                         Button("删除") { pendingBatchDelete = true }
-                            .disabled(selectedIDs.isEmpty)
+                            .disabled(selectedIDs.isEmpty || appState.mutatingDisabled)
                     }
                     Menu {
                         Button("从库添加") { showAddSheet = true }
+                            .disabled(appState.mutatingDisabled)
                         Button("复制/模板") { showCopySheet = true }
+                            .disabled(appState.mutatingDisabled)
                         if !items.isEmpty {
                             Button(selecting ? "完成选择" : "批量选择") {
                                 selecting.toggle()
                                 if !selecting { selectedIDs.removeAll() }
                             }
+                            .disabled(appState.mutatingDisabled)
                         }
                     } label: {
                         Image(systemName: "plus.circle")
                     }
+                    .disabled(appState.mutatingDisabled)
                 }
             }
             .safeAreaInset(edge: .bottom) {
@@ -202,6 +212,7 @@ struct TodayView: View {
     }
 
     private func toggleComplete(_ item: SessionItem, completed: Bool) {
+        guard !appState.mutatingDisabled else { return }
         do {
             try SessionsRepository.setCompleted(context: context, item: item, completed: completed)
             reload()
@@ -211,6 +222,7 @@ struct TodayView: View {
     }
 
     private func updateNote(_ item: SessionItem, note: String) {
+        guard !appState.mutatingDisabled else { return }
         do {
             try SessionsRepository.setNote(context: context, item: item, note: note)
         } catch {
@@ -219,6 +231,7 @@ struct TodayView: View {
     }
 
     private func deleteItem(_ item: SessionItem) {
+        guard !appState.mutatingDisabled else { return }
         do {
             try SessionsRepository.deleteItem(context: context, item: item)
             reload()
@@ -228,6 +241,7 @@ struct TodayView: View {
     }
 
     private func deleteItems(at offsets: IndexSet, in groupItems: [SessionItem]) {
+        guard !appState.mutatingDisabled else { return }
         let targets = offsets.map { groupItems[$0] }
         do {
             try SessionsRepository.deleteItems(context: context, items: targets)
@@ -238,6 +252,7 @@ struct TodayView: View {
     }
 
     private func batchDelete() {
+        guard !appState.mutatingDisabled else { return }
         let targets = items.filter { selectedIDs.contains($0.persistentModelID) }
         do {
             try SessionsRepository.deleteItems(context: context, items: targets)
@@ -255,6 +270,7 @@ struct TodayView: View {
     }
 
     private func moveItems(from source: IndexSet, to destination: Int, in group: (category: String, items: [SessionItem])) {
+        guard !appState.mutatingDisabled else { return }
         guard let session else { return }
         var flat = items.sorted { $0.sortOrder < $1.sortOrder }
         let groupIDs = group.items.map(\.persistentModelID)

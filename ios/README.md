@@ -57,8 +57,7 @@ SwiftUI Views
 
 ## 已知限制 / 后续改进
 
-- 动作库编辑目前支持新建与删除；重命名/改分组可通过后续迭代补齐
-- 分类删除暂未二次确认（Web 版有 confirm）
 - 需在 macOS + Xcode 环境编译运行（本仓库 CI 未包含 iOS 构建）
+- iPad 上模板面板已用 `NavigationSplitView`；iPhone 上为紧凑布局
 
 详细移植清单见 [`docs/ios-port-plan.md`](../docs/ios-port-plan.md)。

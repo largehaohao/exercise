@@ -4,6 +4,7 @@ import SwiftData
 struct CopyTemplateSheet: View {
     @Environment(\.modelContext) private var context
     @Environment(\.dismiss) private var dismiss
+    @Environment(AppState.self) private var appState
 
     let date: String
     let session: TrainingSession
@@ -48,6 +49,7 @@ struct CopyTemplateSheet: View {
                         .padding(.horizontal)
                     Button("复制该训练日") { request(.copy) }
                         .buttonStyle(.borderedProminent)
+                        .disabled(appState.mutatingDisabled)
                 case .apply:
                     List(templates, id: \.persistentModelID) { template in
                         Button {
@@ -74,14 +76,14 @@ struct CopyTemplateSheet: View {
                     }
                     Button("套用模板") { request(.apply) }
                         .buttonStyle(.borderedProminent)
-                        .disabled(selectedTemplate == nil)
+                        .disabled(selectedTemplate == nil || appState.mutatingDisabled)
                 case .save:
                     TextField("模板名称", text: $templateName)
                         .textFieldStyle(.roundedBorder)
                         .padding(.horizontal)
                     Button("保存当前日为模板") { saveTemplate() }
                         .buttonStyle(.borderedProminent)
-                        .disabled(templateName.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                        .disabled(templateName.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || appState.mutatingDisabled)
                 }
 
                 if let notice {
@@ -144,6 +146,7 @@ struct CopyTemplateSheet: View {
     }
 
     private func request(_ action: CopyTab) {
+        guard !appState.mutatingDisabled else { return }
         if mode == .overwrite && hasItems {
             pendingAction = action
             confirmOverwrite = true
@@ -200,6 +203,7 @@ struct CopyTemplateSheet: View {
     }
 
     private func saveTemplate() {
+        guard !appState.mutatingDisabled else { return }
         do {
             if let existing = try TemplatesRepository.findByName(context: context, name: templateName) {
                 try TemplatesRepository.saveSessionAsTemplate(

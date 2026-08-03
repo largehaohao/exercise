@@ -4,6 +4,7 @@ import SwiftData
 struct AddFromLibrarySheet: View {
     @Environment(\.modelContext) private var context
     @Environment(\.dismiss) private var dismiss
+    @Environment(AppState.self) private var appState
 
     let session: TrainingSession
     let existingExerciseIDs: Set<PersistentIdentifier>
@@ -121,7 +122,7 @@ struct AddFromLibrarySheet: View {
                 if selectedCategory != nil {
                     ToolbarItem(placement: .confirmationAction) {
                         Button("添加 (\(selectedIDs.count))") { addSelected() }
-                            .disabled(selectedIDs.isEmpty)
+                            .disabled(selectedIDs.isEmpty || appState.mutatingDisabled)
                     }
                 }
             }
@@ -157,6 +158,7 @@ struct AddFromLibrarySheet: View {
     }
 
     private func addSelected() {
+        guard !appState.mutatingDisabled else { return }
         let picked = exercises.filter { selectedIDs.contains($0.persistentModelID) }
         do {
             _ = try SessionsRepository.addExercises(context: context, session: session, exercises: picked)

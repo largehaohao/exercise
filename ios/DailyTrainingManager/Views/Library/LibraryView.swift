@@ -19,7 +19,7 @@ struct LibraryView: View {
                 case .exercises:
                     ExerciseLibraryView()
                 case .templates:
-                    TemplateLibraryView()
+                    TemplatePanelView()
                 }
             }
             .navigationTitle("动作库")
@@ -43,69 +43,110 @@ enum LibrarySection: String, CaseIterable, Identifiable {
 
 struct ExerciseLibraryView: View {
     @Environment(\.modelContext) private var context
+    @Environment(AppState.self) private var appState
     @Query(sort: \Category.sortOrder) private var categories: [Category]
-    @State private var selectedCategory: Category?
+
     @State private var showNewCategory = false
     @State private var newCategoryName = ""
+    @State private var renamingCategory: Category?
+    @State private var renameValue = ""
+    @State private var pendingDeleteCategory: Category?
     @State private var errorMessage: String?
 
     var body: some View {
-        HStack(spacing: 0) {
-            List(selection: $selectedCategory) {
+        List {
                 ForEach(categories, id: \.persistentModelID) { category in
-                    HStack {
-                        if let emoji = category.emoji { Text(emoji) }
-                        Text(category.name)
+                    NavigationLink {
+                        ExerciseListView(category: category)
+                    } label: {
+                        HStack {
+                            if let emoji = category.emoji { Text(emoji) }
+                            Text(category.name)
+                            Spacer()
+                            Text("\(category.exercises.count) 项")
+                                .font(.caption)
+                                .foregroundStyle(.secondary)
+                        }
                     }
-                    .tag(category as Category?)
+                    .contextMenu {
+                        Button("重命名") {
+                            renamingCategory = category
+                            renameValue = category.name
+                        }
+                        .disabled(appState.mutatingDisabled)
+                        Button("删除", role: .destructive) {
+                            requestDeleteCategory(category)
+                        }
+                        .disabled(appState.mutatingDisabled)
+                    }
                 }
                 .onMove(perform: moveCategories)
-                .onDelete(perform: deleteCategories)
             }
-            .frame(minWidth: 140, idealWidth: 160)
+            .navigationTitle("分类")
             .toolbar {
+                ToolbarItem(placement: .topBarTrailing) {
+                    EditButton()
+                }
                 ToolbarItem(placement: .topBarTrailing) {
                     Button {
                         showNewCategory = true
                     } label: {
                         Image(systemName: "plus")
                     }
+                    .disabled(appState.mutatingDisabled)
                 }
             }
-
-            if let selectedCategory {
-                ExerciseListView(category: selectedCategory)
-            } else {
-                ContentUnavailableView("选择分类", systemImage: "folder")
+            .overlay {
+                if categories.isEmpty {
+                    ContentUnavailableView("暂无分类", systemImage: "folder")
+                }
             }
-        }
-        .onAppear {
-            if selectedCategory == nil {
-                selectedCategory = categories.first
-            }
-        }
-        .onChange(of: categories) { _, cats in
-            if let selectedCategory,
-               !cats.contains(where: { $0.persistentModelID == selectedCategory.persistentModelID }) {
-                self.selectedCategory = cats.first
-            }
-        }
         .alert("新建分类", isPresented: $showNewCategory) {
             TextField("分类名称", text: $newCategoryName)
             Button("创建") { createCategory() }
             Button("取消", role: .cancel) { newCategoryName = "" }
         }
-        .alert("操作失败", isPresented: Binding(
-            get: { errorMessage != nil },
-            set: { if !$0 { errorMessage = nil } }
-        )) {
+        .sheet(item: $renamingCategory) { category in
+            CategoryRenameSheet(name: $renameValue) {
+                renameCategory(category)
+            }
+        }
+        .confirmDialog(
+            title: "删除分类",
+            message: deleteCategoryMessage,
+            confirmLabel: "删除",
+            isPresented: Binding(
+                get: { pendingDeleteCategory != nil },
+                set: { if !$0 { pendingDeleteCategory = nil } }
+            ),
+            role: .destructive
+        ) {
+            if let category = pendingDeleteCategory {
+                confirmDeleteCategory(category)
+                pendingDeleteCategory = nil
+            }
+        }
+        .alert("操作失败", isPresented: errorBinding) {
             Button("好") { errorMessage = nil }
         } message: {
             Text(errorMessage ?? "")
         }
     }
 
+    private var errorBinding: Binding<Bool> {
+        Binding(get: { errorMessage != nil }, set: { if !$0 { errorMessage = nil } })
+    }
+
+    private var deleteCategoryMessage: String {
+        guard let category = pendingDeleteCategory else { return "" }
+        if category.exercises.isEmpty {
+            return "确定删除分类「\(category.name)」？"
+        }
+        return "分类「\(category.name)」下仍有 \(category.exercises.count) 个动作，删除后不可恢复。是否继续？"
+    }
+
     private func createCategory() {
+        guard !appState.mutatingDisabled else { return }
         do {
             try CategoriesRepository.create(context: context, name: newCategoryName)
             newCategoryName = ""
@@ -114,7 +155,30 @@ struct ExerciseLibraryView: View {
         }
     }
 
+    private func renameCategory(_ category: Category) {
+        guard !appState.mutatingDisabled else { return }
+        do {
+            try CategoriesRepository.rename(context: context, category: category, name: renameValue)
+        } catch {
+            errorMessage = error.localizedDescription
+        }
+    }
+
+    private func requestDeleteCategory(_ category: Category) {
+        pendingDeleteCategory = category
+    }
+
+    private func confirmDeleteCategory(_ category: Category) {
+        guard !appState.mutatingDisabled else { return }
+        do {
+            try CategoriesRepository.delete(context: context, category: category)
+        } catch {
+            errorMessage = error.localizedDescription
+        }
+    }
+
     private func moveCategories(from source: IndexSet, to destination: Int) {
+        guard !appState.mutatingDisabled else { return }
         var ordered = categories
         ordered.move(fromOffsets: source, toOffset: destination)
         do {
@@ -123,26 +187,26 @@ struct ExerciseLibraryView: View {
             errorMessage = error.localizedDescription
         }
     }
+}
 
-    private func deleteCategories(at offsets: IndexSet) {
-        for index in offsets {
-            let category = categories[index]
-            do {
-                try CategoriesRepository.delete(context: context, category: category)
-            } catch {
-                errorMessage = error.localizedDescription
-            }
-        }
-    }
+extension Category: Identifiable {
+    public var id: PersistentIdentifier { persistentModelID }
 }
 
 struct ExerciseListView: View {
     @Environment(\.modelContext) private var context
+    @Environment(AppState.self) private var appState
     let category: Category
 
     @State private var showNewExercise = false
+    @State private var editingExercise: Exercise?
+    @State private var editName = ""
+    @State private var editGroup = ""
+    @State private var editNote = ""
     @State private var newName = ""
     @State private var newGroup = ""
+    @State private var newNote = ""
+    @State private var pendingDeleteExercise: Exercise?
     @State private var errorMessage: String?
 
     private var exercises: [Exercise] {
@@ -171,15 +235,22 @@ struct ExerciseListView: View {
             ForEach(grouped, id: \.label) { group in
                 Section(group.label) {
                     ForEach(group.items, id: \.persistentModelID) { exercise in
-                        VStack(alignment: .leading, spacing: 4) {
-                            Text(exercise.name)
-                            if let note = exercise.note, !note.isEmpty {
-                                Text(note).font(.caption).foregroundStyle(.secondary)
+                        Button {
+                            startEdit(exercise)
+                        } label: {
+                            VStack(alignment: .leading, spacing: 4) {
+                                Text(exercise.name)
+                                    .foregroundStyle(.primary)
+                                if let note = exercise.note, !note.isEmpty {
+                                    Text(note).font(.caption).foregroundStyle(.secondary)
+                                }
                             }
                         }
+                        .disabled(appState.mutatingDisabled)
                         .swipeActions {
+                            Button("编辑") { startEdit(exercise) }
                             Button("删除", role: .destructive) {
-                                deleteExercise(exercise)
+                                pendingDeleteExercise = exercise
                             }
                         }
                     }
@@ -193,42 +264,100 @@ struct ExerciseListView: View {
             } label: {
                 Image(systemName: "plus")
             }
+            .disabled(appState.mutatingDisabled)
         }
-        .alert("新建动作", isPresented: $showNewExercise) {
-            TextField("动作名称", text: $newName)
-            TextField("分组标签", text: $newGroup)
-            Button("创建") { createExercise() }
-            Button("取消", role: .cancel) {
-                newName = ""
-                newGroup = ""
+        .overlay {
+            if exercises.isEmpty {
+                ContentUnavailableView("暂无动作", systemImage: "figure.strengthtraining.traditional", description: Text("点击 + 添加第一个动作"))
             }
         }
-        .alert("操作失败", isPresented: Binding(
-            get: { errorMessage != nil },
-            set: { if !$0 { errorMessage = nil } }
-        )) {
+        .sheet(isPresented: $showNewExercise) {
+            ExerciseEditSheet(
+                title: "新建动作",
+                name: $newName,
+                groupLabel: $newGroup,
+                note: $newNote,
+                onSave: createExercise
+            )
+        }
+        .sheet(item: $editingExercise) { exercise in
+            ExerciseEditSheet(
+                title: "编辑动作",
+                name: $editName,
+                groupLabel: $editGroup,
+                note: $editNote,
+                onSave: { saveEdit(exercise) }
+            )
+        }
+        .confirmDialog(
+            title: "删除动作",
+            message: "删除「\(pendingDeleteExercise?.name ?? "")」？",
+            confirmLabel: "删除",
+            isPresented: Binding(
+                get: { pendingDeleteExercise != nil },
+                set: { if !$0 { pendingDeleteExercise = nil } }
+            ),
+            role: .destructive
+        ) {
+            if let exercise = pendingDeleteExercise {
+                deleteExercise(exercise)
+                pendingDeleteExercise = nil
+            }
+        }
+        .alert("操作失败", isPresented: errorBinding) {
             Button("好") { errorMessage = nil }
         } message: {
             Text(errorMessage ?? "")
         }
     }
 
+    private var errorBinding: Binding<Bool> {
+        Binding(get: { errorMessage != nil }, set: { if !$0 { errorMessage = nil } })
+    }
+
+    private func startEdit(_ exercise: Exercise) {
+        guard !appState.mutatingDisabled else { return }
+        editingExercise = exercise
+        editName = exercise.name
+        editGroup = exercise.groupLabel
+        editNote = exercise.note ?? ""
+    }
+
     private func createExercise() {
+        guard !appState.mutatingDisabled else { return }
         do {
             try ExercisesRepository.create(
                 context: context,
                 category: category,
                 name: newName,
-                groupLabel: newGroup.isEmpty ? "默认" : newGroup
+                groupLabel: newGroup.isEmpty ? "默认" : newGroup,
+                note: newNote.nilIfEmpty
             )
             newName = ""
             newGroup = ""
+            newNote = ""
+        } catch {
+            errorMessage = error.localizedDescription
+        }
+    }
+
+    private func saveEdit(_ exercise: Exercise) {
+        guard !appState.mutatingDisabled else { return }
+        do {
+            try ExercisesRepository.update(
+                context: context,
+                exercise: exercise,
+                name: editName,
+                groupLabel: editGroup,
+                note: editNote.nilIfEmpty
+            )
         } catch {
             errorMessage = error.localizedDescription
         }
     }
 
     private func deleteExercise(_ exercise: Exercise) {
+        guard !appState.mutatingDisabled else { return }
         do {
             try ExercisesRepository.delete(context: context, exercise: exercise)
         } catch {
@@ -237,60 +366,12 @@ struct ExerciseListView: View {
     }
 }
 
-struct TemplateLibraryView: View {
-    @Environment(\.modelContext) private var context
-    @State private var templates: [WorkoutTemplate] = []
-    @State private var expanded: WorkoutTemplate?
-    @State private var errorMessage: String?
+extension Exercise: Identifiable {
+    public var id: PersistentIdentifier { persistentModelID }
+}
 
-    var body: some View {
-        List(templates, id: \.persistentModelID) { template in
-            DisclosureGroup(
-                isExpanded: Binding(
-                    get: { expanded?.persistentModelID == template.persistentModelID },
-                    set: { expanded = $0 ? template : nil }
-                )
-            ) {
-                ForEach(template.items, id: \.self) { item in
-                    Text(item.nameSnapshot)
-                        .font(.subheadline)
-                }
-            } label: {
-                VStack(alignment: .leading) {
-                    Text(template.name).font(.headline)
-                    Text("\(template.items.count) 个动作")
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
-                }
-            }
-            .swipeActions {
-                Button("删除", role: .destructive) {
-                    deleteTemplate(template)
-                }
-            }
-        }
-        .overlay {
-            if templates.isEmpty {
-                ContentUnavailableView("暂无模板", systemImage: "doc.text")
-            }
-        }
-        .onAppear(perform: reload)
-    }
-
-    private func reload() {
-        do {
-            templates = try TemplatesRepository.list(context: context)
-        } catch {
-            errorMessage = error.localizedDescription
-        }
-    }
-
-    private func deleteTemplate(_ template: WorkoutTemplate) {
-        do {
-            try TemplatesRepository.delete(context: context, template: template)
-            reload()
-        } catch {
-            errorMessage = error.localizedDescription
-        }
+private extension String {
+    var nilIfEmpty: String? {
+        isEmpty ? nil : self
     }
 }

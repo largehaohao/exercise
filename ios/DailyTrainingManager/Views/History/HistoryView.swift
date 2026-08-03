@@ -3,6 +3,7 @@ import SwiftData
 
 struct HistoryView: View {
     @Environment(\.modelContext) private var context
+    @Environment(AppState.self) private var appState
 
     let onOpenDate: (String) -> Void
     let onStartTraining: () -> Void
@@ -45,6 +46,7 @@ struct HistoryView: View {
                             ForEach(rows) { row in
                                 SessionHistoryRow(
                                     row: row,
+                                    mutatingDisabled: appState.mutatingDisabled,
                                     onOpen: { onOpenDate(row.session.date) },
                                     onDelete: { pendingDelete = row }
                                 )
@@ -92,6 +94,7 @@ struct HistoryView: View {
     }
 
     private func deleteSession(_ row: SessionProgressRow) {
+        guard !appState.mutatingDisabled else { return }
         do {
             try SessionsRepository.deleteSession(context: context, session: row.session)
             reload()
@@ -169,6 +172,7 @@ struct RecentProgressChartView: View {
 
 struct SessionHistoryRow: View {
     let row: SessionProgressRow
+    let mutatingDisabled: Bool
     let onOpen: () -> Void
     let onDelete: () -> Void
 
@@ -192,6 +196,7 @@ struct SessionHistoryRow: View {
         .contextMenu {
             Button("查看", action: onOpen)
             Button("删除", role: .destructive, action: onDelete)
+                .disabled(mutatingDisabled)
         }
     }
 }

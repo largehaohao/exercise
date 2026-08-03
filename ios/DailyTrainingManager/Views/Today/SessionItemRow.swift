@@ -3,6 +3,7 @@ import SwiftUI
 struct SessionItemRow: View {
     let item: SessionItem
     let selecting: Bool
+    var mutatingDisabled: Bool = false
     let isSelected: Bool
     let onToggleSelect: (Bool) -> Void
     let onToggleComplete: (Bool) -> Void
@@ -15,6 +16,7 @@ struct SessionItemRow: View {
         HStack(alignment: .top, spacing: 12) {
             if selecting {
                 Button {
+                    guard !mutatingDisabled else { return }
                     onToggleSelect(!isSelected)
                 } label: {
                     Image(systemName: isSelected ? "checkmark.circle.fill" : "circle")
@@ -23,6 +25,7 @@ struct SessionItemRow: View {
                 .buttonStyle(.plain)
             } else {
                 Button {
+                    guard !mutatingDisabled else { return }
                     onToggleComplete(!item.completed)
                 } label: {
                     Image(systemName: item.completed ? "checkmark.circle.fill" : "circle")
@@ -44,6 +47,7 @@ struct SessionItemRow: View {
                     .font(.caption)
                     .textFieldStyle(.roundedBorder)
                     .focused($noteFocused)
+                    .disabled(mutatingDisabled)
                     .onSubmit { onNoteChange(note) }
                     .onChange(of: noteFocused) { _, focused in
                         if !focused { onNoteChange(note) }
