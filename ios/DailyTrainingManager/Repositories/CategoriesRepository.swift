@@ -20,7 +20,7 @@ enum CategoriesRepository {
 
         let maxOrder = existing.map(\.sortOrder).max() ?? -1
         context.insert(Category(name: trimmed, emoji: emoji, sortOrder: maxOrder + 1))
-        try context.save()
+        try SyncClock.save(context: context)
     }
 
     static func rename(context: ModelContext, category: Category, name: String) throws {
@@ -32,19 +32,19 @@ enum CategoriesRepository {
             throw RepositoryError.duplicateName
         }
         category.name = trimmed
-        try context.save()
+        try SyncClock.save(context: context)
     }
 
     static func delete(context: ModelContext, category: Category) throws {
         context.delete(category)
-        try context.save()
+        try SyncClock.save(context: context)
     }
 
     static func reorder(context: ModelContext, categories: [Category]) throws {
         for (index, category) in categories.enumerated() {
             category.sortOrder = index
         }
-        try context.save()
+        try SyncClock.save(context: context)
     }
 
     private static func normalize(_ name: String) -> String {

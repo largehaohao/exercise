@@ -20,7 +20,7 @@ enum SessionsRepository {
         }
         let session = TrainingSession(date: date)
         context.insert(session)
-        try context.save()
+        try SyncClock.save(context: context)
         return session
     }
 
@@ -68,26 +68,26 @@ enum SessionsRepository {
             added += 1
         }
         session.updatedAt = .now
-        try context.save()
+        try SyncClock.save(context: context)
         return (added, skipped)
     }
 
     static func setCompleted(context: ModelContext, item: SessionItem, completed: Bool) throws {
         item.completed = completed
         item.session?.updatedAt = .now
-        try context.save()
+        try SyncClock.save(context: context)
     }
 
     static func setNote(context: ModelContext, item: SessionItem, note: String?) throws {
         item.note = note?.trimmingCharacters(in: .whitespacesAndNewlines).nilIfEmpty
         item.session?.updatedAt = .now
-        try context.save()
+        try SyncClock.save(context: context)
     }
 
     static func deleteItem(context: ModelContext, item: SessionItem) throws {
         item.session?.updatedAt = .now
         context.delete(item)
-        try context.save()
+        try SyncClock.save(context: context)
     }
 
     static func deleteItems(context: ModelContext, items: [SessionItem]) throws {
@@ -96,12 +96,12 @@ enum SessionsRepository {
         for item in items {
             context.delete(item)
         }
-        try context.save()
+        try SyncClock.save(context: context)
     }
 
     static func deleteSession(context: ModelContext, session: TrainingSession) throws {
         context.delete(session)
-        try context.save()
+        try SyncClock.save(context: context)
     }
 
     static func reorder(context: ModelContext, session: TrainingSession, items: [SessionItem]) throws {
@@ -109,7 +109,7 @@ enum SessionsRepository {
             item.sortOrder = index
         }
         session.updatedAt = .now
-        try context.save()
+        try SyncClock.save(context: context)
     }
 
     static func clearItems(context: ModelContext, session: TrainingSession) throws {
@@ -117,7 +117,7 @@ enum SessionsRepository {
             context.delete(item)
         }
         session.updatedAt = .now
-        try context.save()
+        try SyncClock.save(context: context)
     }
 }
 

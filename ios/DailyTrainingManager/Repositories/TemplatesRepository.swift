@@ -84,7 +84,7 @@ enum TemplatesRepository {
         } else {
             context.insert(WorkoutTemplate(name: trimmed, items: items))
         }
-        try context.save()
+        try SyncClock.save(context: context)
     }
 
     static func create(
@@ -98,7 +98,7 @@ enum TemplatesRepository {
                 items: exercises.map { snapshot(for: $0) }
             )
         )
-        try context.save()
+        try SyncClock.save(context: context)
     }
 
     static func update(
@@ -109,12 +109,12 @@ enum TemplatesRepository {
     ) throws {
         template.name = name.trimmingCharacters(in: .whitespacesAndNewlines)
         template.items = exercises.map { snapshot(for: $0) }
-        try context.save()
+        try SyncClock.save(context: context)
     }
 
     static func delete(context: ModelContext, template: WorkoutTemplate) throws {
         context.delete(template)
-        try context.save()
+        try SyncClock.save(context: context)
     }
 
     static func applyTemplate(
@@ -139,7 +139,7 @@ enum TemplatesRepository {
         // or partially-resolved templates stop degrading over time.
         if !resolved.found.isEmpty {
             template.items = resolved.found.map { snapshot(for: $0) }
-            try context.save()
+            try SyncClock.save(context: context)
         }
 
         let notice = resolved.missing > 0 ? "已跳过 \(resolved.missing) 个已删除动作" : nil
@@ -199,7 +199,7 @@ enum TemplatesRepository {
 
         if snapshotAdded > 0 {
             target.updatedAt = .now
-            try context.save()
+            try SyncClock.save(context: context)
         }
         return addResult.added + snapshotAdded
     }

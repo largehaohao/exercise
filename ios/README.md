@@ -46,6 +46,7 @@ open ios/DailyTrainingManager.xcodeproj
 | 历史统计 | `Views/History/HistoryView.swift` |
 | 种子数据 | `Resources/SeedCatalog.json` |
 | 数据层 | `Models/` + `Repositories/` |
+| 账号与同步 | `Views/Account/AccountView.swift` + `Services/` |
 
 ## 测试
 
@@ -53,6 +54,7 @@ open ios/DailyTrainingManager.xcodeproj
 
 - `DateFormattingTests` — 日期工具
 - `RepositoryTests` — 种子、会话、模板、统计（内存 SwiftData）
+- `SyncSnapshotTests` — 同步计划与快照导入导出
 
 ## 同步种子数据
 
@@ -68,8 +70,10 @@ node scripts/sync-seed-catalog.mjs
 SwiftUI Views
   → Repositories（业务规则，对齐 Web *Repo.ts）
     → SwiftData（本地持久化）
+  → Services（Auth / Sync → Backend API，可选）
 ```
 
+默认 API：`http://localhost:8080`（模拟器）。修改见 `Services/APIClient.swift`。
 ## 布局说明
 
 - iPhone：`NavigationStack` 导航；模板列表点击进入详情

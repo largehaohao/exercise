@@ -52,7 +52,7 @@ enum ExercisesRepository {
             sortOrder: maxOrder + 1
         )
         context.insert(exercise)
-        try context.save()
+        try SyncClock.save(context: context)
     }
 
     static func update(
@@ -86,12 +86,12 @@ enum ExercisesRepository {
         if let note {
             exercise.note = note.trimmingCharacters(in: .whitespacesAndNewlines).nilIfEmpty
         }
-        try context.save()
+        try SyncClock.save(context: context)
     }
 
     static func delete(context: ModelContext, exercise: Exercise) throws {
         context.delete(exercise)
-        try context.save()
+        try SyncClock.save(context: context)
     }
 }
 

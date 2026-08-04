@@ -1,4 +1,7 @@
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
+import { fetchMe, type CloudUser } from './api/auth'
+import { getStoredToken } from './api/client'
+import { AccountPanel } from './components/AccountPanel'
 import { AppShell, type ViewId } from './components/AppShell'
 import { ensureDbReady, getDb } from './db/database'
 import { ErrorProvider } from './lib/errors'
@@ -13,7 +16,22 @@ export default function App() {
   const [selectedDate, setSelectedDate] = useState(todayYmd)
   const [ready, setReady] = useState(false)
   const [dbError, setDbError] = useState<string | undefined>()
+  const [accountOpen, setAccountOpen] = useState(false)
+  const [cloudUser, setCloudUser] = useState<CloudUser | null>(null)
+  const [dataEpoch, setDataEpoch] = useState(0)
   const mutatingDisabled = Boolean(dbError)
+
+  const refreshCloudUser = useCallback(async () => {
+    if (!getStoredToken()) {
+      setCloudUser(null)
+      return
+    }
+    try {
+      setCloudUser(await fetchMe())
+    } catch {
+      setCloudUser(null)
+    }
+  }, [])
 
   useEffect(() => {
     let cancelled = false
@@ -28,10 +46,11 @@ export default function App() {
         }
       }
     })()
+    void refreshCloudUser()
     return () => {
       cancelled = true
     }
-  }, [])
+  }, [refreshCloudUser])
 
   if (!ready) return <div className="boot">加载中…</div>
 
@@ -44,19 +63,28 @@ export default function App() {
           setView(next)
         }}
         banner={dbError}
+        accountLabel={
+          cloudUser ? `账号 · ${cloudUser.username}` : '账号与同步'
+        }
+        onOpenAccount={() => setAccountOpen(true)}
       >
         {view === 'today' && (
           <TodayView
+            key={`today-${dataEpoch}`}
             date={selectedDate}
             onDateChange={setSelectedDate}
             mutatingDisabled={mutatingDisabled}
           />
         )}
         {view === 'library' && (
-          <LibraryView mutatingDisabled={mutatingDisabled} />
+          <LibraryView
+            key={`library-${dataEpoch}`}
+            mutatingDisabled={mutatingDisabled}
+          />
         )}
         {view === 'history' && (
           <HistoryView
+            key={`history-${dataEpoch}`}
             asOfDate={todayYmd()}
             onStartTraining={() => {
               setSelectedDate(todayYmd())
@@ -69,6 +97,14 @@ export default function App() {
           />
         )}
       </AppShell>
+      <AccountPanel
+        open={accountOpen}
+        onClose={() => {
+          setAccountOpen(false)
+          void refreshCloudUser()
+        }}
+        onDataChanged={() => setDataEpoch((n) => n + 1)}
+      />
     </ErrorProvider>
   )
 }

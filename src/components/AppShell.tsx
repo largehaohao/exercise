@@ -14,6 +14,8 @@ export function AppShell(props: {
   view: ViewId
   onNavigate: (view: ViewId) => void
   banner?: string
+  accountLabel?: string
+  onOpenAccount?: () => void
   children: ReactNode
 }) {
   return (
@@ -45,6 +47,19 @@ export function AppShell(props: {
             </button>
           ))}
         </nav>
+        {props.onOpenAccount ? (
+          <div className="sidebar-footer">
+            <button
+              type="button"
+              className="nav-item account-nav"
+              onClick={props.onOpenAccount}
+            >
+              <span className="nav-label">
+                {props.accountLabel ?? '账号与同步'}
+              </span>
+            </button>
+          </div>
+        ) : null}
       </aside>
       <main className="main">
         <div className="page-content">{props.children}</div>

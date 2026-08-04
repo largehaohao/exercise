@@ -44,3 +44,12 @@ export type Template = {
   createdAt: number
   items: TemplateItem[]
 }
+
+/** Local multi-profile store (legacy); cloud auth uses api/auth instead. */
+export type UserProfile = {
+  id: string
+  name: string
+  createdAt: number
+  passwordHash?: string
+  passwordSalt?: string
+}

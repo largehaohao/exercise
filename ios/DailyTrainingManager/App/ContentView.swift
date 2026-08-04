@@ -4,19 +4,21 @@ import SwiftUI
 struct ContentView: View {
     @State private var selectedTab: AppTab = .today
     @State private var selectedDate = DateFormatting.todayYmd()
+    @State private var showAccount = false
+    @State private var dataEpoch = 0
 
     var body: some View {
-        // The banner overlays the top rather than sitting in a VStack above
-        // the TabView, which permanently shifted every tab's content down.
         Group {
             TabView(selection: $selectedTab) {
                 TodayView(date: $selectedDate)
+                    .id("today-\(dataEpoch)")
                     .tabItem {
                         Label("今日", systemImage: "calendar")
                     }
                     .tag(AppTab.today)
 
                 LibraryView()
+                    .id("library-\(dataEpoch)")
                     .tabItem {
                         Label("动作库", systemImage: "books.vertical")
                     }
@@ -32,14 +34,30 @@ struct ContentView: View {
                         selectedTab = .today
                     }
                 )
+                .id("history-\(dataEpoch)")
                 .tabItem {
                     Label("历史", systemImage: "chart.bar")
                 }
                 .tag(AppTab.history)
+
+                Color.clear
+                    .tabItem {
+                        Label("账号", systemImage: "person.crop.circle")
+                    }
+                    .tag(AppTab.account)
+            }
+            .onChange(of: selectedTab) { _, newValue in
+                if newValue == .account {
+                    selectedTab = .today
+                    showAccount = true
+                }
             }
         }
         .overlay(alignment: .top) {
             DatabaseErrorBanner()
+        }
+        .sheet(isPresented: $showAccount) {
+            AccountView(onDataChanged: { dataEpoch += 1 })
         }
     }
 }
@@ -48,6 +66,7 @@ enum AppTab: Hashable {
     case today
     case library
     case history
+    case account
 }
 
 #Preview {

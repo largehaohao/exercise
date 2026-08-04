@@ -1,0 +1,63 @@
+package main
+
+import (
+	"log"
+	"net/http"
+
+	"github.com/gin-contrib/cors"
+	"github.com/gin-gonic/gin"
+	"github.com/zhanghao/daily-training/backend/internal/auth"
+	"github.com/zhanghao/daily-training/backend/internal/config"
+	"github.com/zhanghao/daily-training/backend/internal/db"
+	"github.com/zhanghao/daily-training/backend/internal/sync"
+)
+
+func main() {
+	cfg := config.Load()
+	sqlDB, err := db.Open(cfg.DBPath)
+	if err != nil {
+		log.Fatalf("database: %v", err)
+	}
+	defer sqlDB.Close()
+
+	authStore := auth.NewStore(sqlDB)
+	tokens := auth.NewTokenManager(cfg.JWTSecret)
+	authHandlers := auth.NewHandlers(authStore, tokens)
+	syncHandlers := sync.NewHandlers(sync.NewStore(sqlDB))
+
+	r := gin.Default()
+	r.Use(cors.New(cors.Config{
+		AllowOrigins: []string{
+			"http://localhost:5173",
+			"http://localhost:5174",
+			"http://127.0.0.1:5173",
+			"http://127.0.0.1:5174",
+		},
+		AllowMethods:     []string{"GET", "POST", "PUT", "OPTIONS"},
+		AllowHeaders:     []string{"Origin", "Content-Type", "Authorization"},
+		AllowCredentials: true,
+	}))
+
+	r.GET("/healthz", func(c *gin.Context) {
+		c.JSON(http.StatusOK, gin.H{"ok": true})
+	})
+
+	v1 := r.Group("/api/v1")
+	{
+		v1.POST("/auth/register", authHandlers.Register)
+		v1.POST("/auth/login", authHandlers.Login)
+
+		authed := v1.Group("/")
+		authed.Use(authHandlers.Middleware())
+		{
+			authed.GET("/auth/me", authHandlers.Me)
+			authed.GET("/sync", syncHandlers.Get)
+			authed.PUT("/sync", syncHandlers.Put)
+		}
+	}
+
+	log.Printf("backend listening on :%s (db=%s)", cfg.Port, cfg.DBPath)
+	if err := r.Run(":" + cfg.Port); err != nil {
+		log.Fatalf("server: %v", err)
+	}
+}
