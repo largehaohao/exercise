@@ -9,7 +9,10 @@ settings:
   base:
     SWIFT_VERSION: "5.9"
     TARGETED_DEVICE_FAMILY: "1,2"
-    DEVELOPMENT_TEAM: ""
+    # Must match the team in the checked-in project; an empty value here makes
+    # a regenerated project fail to sign for a real device.
+    DEVELOPMENT_TEAM: X25DK5TY85
+    CODE_SIGN_STYLE: Automatic
 targets:
   DailyTrainingManager:
     type: application

@@ -41,7 +41,10 @@ struct AddFromLibrarySheet: View {
                 .navigationTitle(selectedCategory?.name ?? "选择分类")
                 .toolbar { sheetToolbar }
         }
-        .onAppear(perform: loadCategories)
+        // `.task` runs on every presentation of the sheet; `.onAppear` on the
+        // NavigationStack's wrapper could miss a re-presentation and leave the
+        // list empty with no way to recover.
+        .task { loadCategories() }
         .alert("操作失败", isPresented: errorBinding) {
             Button("好") { errorMessage = nil }
         } message: {
@@ -58,13 +61,26 @@ struct AddFromLibrarySheet: View {
         }
     }
 
+    @ViewBuilder
     private var categoryList: some View {
-        List(categories, id: \.persistentModelID) { category in
-            Button {
-                selectedCategory = category
-                loadExercises(for: category)
-            } label: {
-                CategoryPickerRow(category: category)
+        if categories.isEmpty {
+            // Never render a silently blank sheet: say what happened and give
+            // the user a way to retry.
+            ContentUnavailableView {
+                Label("动作库为空", systemImage: "tray")
+            } description: {
+                Text("没有读取到任何分类。请重试，或到「动作库」查看。")
+            } actions: {
+                Button("重新加载") { loadCategories() }
+            }
+        } else {
+            List(categories, id: \.persistentModelID) { category in
+                Button {
+                    selectedCategory = category
+                    loadExercises(for: category)
+                } label: {
+                    CategoryPickerRow(category: category)
+                }
             }
         }
     }

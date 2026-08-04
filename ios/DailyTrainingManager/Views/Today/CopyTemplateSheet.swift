@@ -53,6 +53,12 @@ struct CopyTemplateSheet: View {
                     Button("复制该训练日") { request(.copy) }
                         .buttonStyle(.borderedProminent)
                         .disabled(appState.mutatingDisabled)
+                case .apply where templates.isEmpty:
+                    ContentUnavailableView {
+                        Label("还没有模板", systemImage: "square.stack.3d.up.slash")
+                    } description: {
+                        Text("在「保存为模板」中把今天的训练存为模板后，就能在这里套用。")
+                    }
                 case .apply:
                     List(templates, id: \.persistentModelID) { template in
                         Button {

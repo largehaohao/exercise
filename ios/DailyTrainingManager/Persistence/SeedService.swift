@@ -39,22 +39,35 @@ enum SeedService {
     private static let seedFlag = "catalog-seeded"
 
     static func seedIfNeeded(context: ModelContext) throws {
-        let metaDescriptor = FetchDescriptor<AppMeta>(
-            predicate: #Predicate { $0.key == seedFlag }
-        )
-        if try context.fetch(metaDescriptor).first != nil { return }
-
+        // The catalog is the source of truth for whether seeding is needed.
+        // Keying off a flag alone let a store that failed mid-seed keep the
+        // flag with zero categories, leaving the library permanently empty
+        // and every picker blank.
         let categoryCount = try context.fetchCount(FetchDescriptor<Category>())
         if categoryCount > 0 {
-            context.insert(AppMeta(key: seedFlag, value: "1"))
-            try context.save()
+            let metaDescriptor = FetchDescriptor<AppMeta>(
+                predicate: #Predicate { $0.key == seedFlag }
+            )
+            if try context.fetch(metaDescriptor).first == nil {
+                context.insert(AppMeta(key: seedFlag, value: "1"))
+                try context.save()
+            }
             return
         }
 
-        guard let url = Bundle.main.url(forResource: "SeedCatalog", withExtension: "json"),
-              let data = try? Data(contentsOf: url),
-              let catalog = try? JSONDecoder().decode([SeedCategoryDTO].self, from: data) else {
-            return
+        // No categories: (re)seed, regardless of any stale flag.
+        guard let url = Bundle.main.url(forResource: "SeedCatalog", withExtension: "json") else {
+            throw SeedError.catalogMissing
+        }
+        let data: Data
+        let catalog: [SeedCategoryDTO]
+        do {
+            data = try Data(contentsOf: url)
+            catalog = try JSONDecoder().decode([SeedCategoryDTO].self, from: data)
+        } catch {
+            // Previously swallowed, which is why a bad catalog looked like an
+            // empty library instead of a reportable error.
+            throw SeedError.catalogUnreadable(error)
         }
 
         for (categoryIndex, cat) in catalog.enumerated() {
@@ -75,7 +88,26 @@ enum SeedService {
             }
         }
 
-        context.insert(AppMeta(key: seedFlag, value: "1"))
+        let metaDescriptor = FetchDescriptor<AppMeta>(
+            predicate: #Predicate { $0.key == seedFlag }
+        )
+        if try context.fetch(metaDescriptor).first == nil {
+            context.insert(AppMeta(key: seedFlag, value: "1"))
+        }
         try context.save()
+    }
+}
+
+enum SeedError: LocalizedError {
+    case catalogMissing
+    case catalogUnreadable(Error)
+
+    var errorDescription: String? {
+        switch self {
+        case .catalogMissing:
+            return "动作库资源缺失（SeedCatalog.json 未打包）"
+        case .catalogUnreadable(let error):
+            return "动作库资源无法读取：\(error.localizedDescription)"
+        }
     }
 }

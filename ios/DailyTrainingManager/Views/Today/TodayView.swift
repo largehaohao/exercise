@@ -8,8 +8,10 @@ struct TodayView: View {
 
     @State private var session: TrainingSession?
     @State private var items: [SessionItem] = []
-    @State private var showAddSheet = false
-    @State private var showCopySheet = false
+    /// Hold the session the sheet operates on, so a sheet can never present
+    /// without content. Nil session = we don't open the sheet at all.
+    @State private var addSheetSession: TrainingSession?
+    @State private var copySheetSession: TrainingSession?
     @State private var pendingDelete: SessionItem?
     @State private var selecting = false
     @State private var selectedIDs = Set<PersistentIdentifier>()
@@ -36,11 +38,11 @@ struct TodayView: View {
                         message: "从动作库添加动作，或复制历史训练日 / 套用模板。",
                         actionTitle: "从库添加",
                         action: {
-                            if !appState.mutatingDisabled { showAddSheet = true }
+                            if !appState.mutatingDisabled { presentAddSheet() }
                         },
                         secondaryActionTitle: "复制/模板",
                         secondaryAction: {
-                            if !appState.mutatingDisabled { showCopySheet = true }
+                            if !appState.mutatingDisabled { presentCopySheet() }
                         }
                     )
                     .disabled(appState.mutatingDisabled)
@@ -114,9 +116,9 @@ struct TodayView: View {
                             .disabled(selectedIDs.isEmpty || appState.mutatingDisabled)
                     }
                     Menu {
-                        Button("从库添加") { showAddSheet = true }
+                        Button("从库添加") { presentAddSheet() }
                             .disabled(appState.mutatingDisabled)
-                        Button("复制/模板") { showCopySheet = true }
+                        Button("复制/模板") { presentCopySheet() }
                             .disabled(appState.mutatingDisabled)
                         if !items.isEmpty {
                             Button(selecting ? "完成选择" : "批量选择") {
@@ -158,24 +160,23 @@ struct TodayView: View {
             selectedIDs.removeAll()
             reload()
         }
-        .sheet(isPresented: $showAddSheet) {
-            if let session {
-                AddFromLibrarySheet(
-                    session: session,
-                    existingExerciseIDs: Set(items.compactMap { $0.exercise?.persistentModelID }),
-                    onAdded: reload
-                )
-            }
+        // Presented with `item:` rather than `isPresented:` + `if let`. The old
+        // form rendered a completely blank sheet whenever `session` was nil,
+        // which is exactly what an empty 从库添加 / 复制模板 sheet looked like.
+        .sheet(item: $addSheetSession) { session in
+            AddFromLibrarySheet(
+                session: session,
+                existingExerciseIDs: Set(items.compactMap { $0.exercise?.persistentModelID }),
+                onAdded: reload
+            )
         }
-        .sheet(isPresented: $showCopySheet) {
-            if let session {
-                CopyTemplateSheet(
-                    date: date,
-                    session: session,
-                    hasItems: !items.isEmpty,
-                    onApplied: reload
-                )
-            }
+        .sheet(item: $copySheetSession) { session in
+            CopyTemplateSheet(
+                date: date,
+                session: session,
+                hasItems: !items.isEmpty,
+                onApplied: reload
+            )
         }
         .confirmDialog(
             title: "删除动作",
@@ -301,6 +302,32 @@ struct TodayView: View {
         } catch {
             errorMessage = error.localizedDescription
         }
+    }
+
+    /// Resolves the session on demand. `reload()` may not have run yet (or may
+    /// have failed), and opening a sheet without a session is what produced a
+    /// blank screen — so fetch here and surface any error instead.
+    private func currentSession() -> TrainingSession? {
+        if let session { return session }
+        do {
+            let loaded = try SessionsRepository.getOrCreate(context: context, date: date)
+            session = loaded
+            items = SessionsRepository.listItems(session: loaded)
+            return loaded
+        } catch {
+            errorMessage = "无法打开训练日：\(error.localizedDescription)"
+            return nil
+        }
+    }
+
+    private func presentAddSheet() {
+        guard let session = currentSession() else { return }
+        addSheetSession = session
+    }
+
+    private func presentCopySheet() {
+        guard let session = currentSession() else { return }
+        copySheetSession = session
     }
 
     private func toggleComplete(_ item: SessionItem, completed: Bool) {
