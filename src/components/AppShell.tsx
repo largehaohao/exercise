@@ -88,28 +88,28 @@ export function AppShell(props: {
             </button>
           ))}
         </nav>
+      </aside>
+      <main className="main">
         {props.onOpenAccount ? (
-          <div className="sidebar-footer">
+          <div className="main-header">
+            {props.syncState ? <SyncStatus state={props.syncState} /> : null}
             <button
               type="button"
-              className="nav-item account-nav"
+              className="account-button"
               onClick={props.onOpenAccount}
-              // The label collapses to the avatar on narrow screens, so the
-              // accessible name has to live on the button itself.
+              // The label is hidden on narrow screens, so the accessible name
+              // has to live on the button itself.
               aria-label={props.accountLabel ?? '账号与同步'}
             >
               <span className="nav-avatar" aria-hidden="true">
                 <Icon name="user" size={15} />
               </span>
-              <span className="nav-label">
+              <span className="account-button-label">
                 {props.accountLabel ?? '账号与同步'}
               </span>
             </button>
-            {props.syncState ? <SyncStatus state={props.syncState} /> : null}
           </div>
         ) : null}
-      </aside>
-      <main className="main">
         <div className="page-content">{props.children}</div>
       </main>
     </div>

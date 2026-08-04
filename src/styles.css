@@ -234,20 +234,52 @@ body {
   flex: 1 1 auto;
 }
 
-.sidebar-footer {
-  margin-top: auto;
-  padding-top: 0.5rem;
-  border-top: 1px solid rgba(255, 255, 255, 0.08);
+/* Account entry lives at the top-right of the content area, where account
+   controls are conventionally looked for, rather than at the foot of the
+   sidebar. Sync status rides alongside it. */
+.main-header {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 0.75rem;
+  width: min(100%, 1120px);
+  margin-bottom: 1rem;
+}
+
+.account-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-height: var(--tap-target);
+  padding: 0.4rem 0.85rem 0.4rem 0.4rem;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--surface);
+  color: var(--text);
+  font-size: 0.88rem;
+  font-weight: 500;
+  box-shadow: var(--shadow-sm);
+}
+
+.account-button:hover:not(:disabled) {
+  background: var(--surface-muted);
+  border-color: var(--border-strong);
+}
+
+.account-button-label {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  max-width: 12rem;
 }
 
 .sync-status {
   display: flex;
   align-items: center;
   gap: 0.35rem;
-  margin: 0.4rem 0 0;
-  padding: 0 0.75rem;
-  font-size: 0.75rem;
-  color: var(--sidebar-muted);
+  margin: 0;
+  font-size: 0.78rem;
+  color: var(--text-subtle);
 }
 
 .sync-status-warn {
@@ -266,15 +298,15 @@ body {
   white-space: nowrap;
 }
 
-/* Only stands in for the text label once the top bar runs out of width. */
 .nav-avatar {
-  display: none;
+  display: grid;
   place-items: center;
-  width: 1.6rem;
-  height: 1.6rem;
+  flex-shrink: 0;
+  width: 1.9rem;
+  height: 1.9rem;
   border-radius: 50%;
-  background: rgba(255, 255, 255, 0.1);
-  color: var(--sidebar-text);
+  background: var(--accent-soft);
+  color: var(--accent-ink);
 }
 
 .nav-item {
@@ -825,10 +857,23 @@ button.danger:hover:not(:disabled) {
   animation: modal-in 0.18s ease-out;
 }
 
+/* Title and any trailing control (a close button) share one row; the header
+   was a plain block, so the button dropped onto its own line. */
 .modal-header {
   flex: 0 0 auto;
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 0.75rem;
   padding: 1.35rem 1.65rem 0.85rem;
   border-bottom: 1px solid var(--border);
+}
+
+/* The subtitle belongs under the title, not beside it, so it spans the row. */
+.modal-header .modal-subtitle {
+  flex: 1 0 100%;
+  order: 1;
 }
 
 .modal-subtitle {
@@ -1937,15 +1982,9 @@ button.linkish:hover:not(:disabled) {
   }
 
   .nav-item {
-    padding: 0.5rem 0.55rem;
+    padding: 0.5rem 0.7rem;
     font-size: 0.88rem;
     white-space: nowrap;
-  }
-
-  /* The icons carry the meaning at this width and the labels are what push
-     the row past the viewport. */
-  .sidebar nav .nav-icon {
-    display: none;
   }
 
   .app-brand {
@@ -1963,32 +2002,25 @@ button.linkish:hover:not(:disabled) {
     display: none;
   }
 
-  /* The top bar is a fixed-width budget: brand + 3 nav items + account had to
-     overflow 375px viewports and clip the account control. The footer stops
-     being a footer here and the account label collapses to its icon so the
-     row fits without dropping the control. */
-  .sidebar-footer {
-    margin-top: 0;
-    padding-top: 0;
-    border-top: none;
-    flex-shrink: 0;
-  }
-
-  .sidebar-footer .account-nav {
-    padding: 0.5rem;
-  }
-
-  .sidebar-footer .account-nav .nav-label {
+  /* The username would crowd the row on a phone; the avatar alone carries it
+     and the button keeps its accessible name via aria-label. */
+  .account-button-label {
     display: none;
   }
 
-  .sidebar-footer .account-nav .nav-avatar {
-    display: grid;
+  .account-button {
+    justify-content: center;
+    min-width: var(--tap-target);
+    padding: 0.3rem;
   }
 
-  /* No room for it in the top bar; the account panel still reports state. */
+  .main-header {
+    width: 100%;
+    margin-bottom: 0.25rem;
+  }
+
   .sync-status {
-    display: none;
+    font-size: 0.72rem;
   }
 
   .main {

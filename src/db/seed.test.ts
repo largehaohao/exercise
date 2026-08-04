@@ -44,6 +44,70 @@ describe('seedIfEmpty', () => {
     db.close()
   })
 
+  // A seed that dies partway (tab closed, refresh) used to leave the flag set
+  // with only the first categories populated, and nothing ever repaired it —
+  // the user was stuck with a permanently truncated library.
+  it('completes a seed that was interrupted partway through', async () => {
+    const db = createDb(dbName)
+    await db.open()
+    await seedIfEmpty(db)
+
+    // Simulate the interrupted state: the first two categories survived, the
+    // rest never got written, but the flag says seeding already happened.
+    const keep = (await db.categories.orderBy('sortOrder').toArray()).slice(0, 2)
+    const keepIds = keep.map((c) => c.id!)
+    await db.categories.where('id').noneOf(keepIds).delete()
+    await db.exercises.where('categoryId').noneOf(keepIds).delete()
+
+    const beforeCats = await db.categories.count()
+    expect(beforeCats).toBe(2)
+
+    const repaired = await seedIfEmpty(db)
+    expect(repaired.seeded).toBe(true)
+
+    const names = (await db.categories.orderBy('sortOrder').toArray()).map(
+      (c) => c.name,
+    )
+    for (const cat of SEED_CATALOG) {
+      expect(names).toContain(cat.name)
+    }
+
+    const expectedExerciseCount = SEED_CATALOG.reduce(
+      (n, cat) =>
+        n + Object.values(cat.groups).reduce((m, arr) => m + arr.length, 0),
+      0,
+    )
+    expect(await db.exercises.count()).toBe(expectedExerciseCount)
+    db.close()
+  })
+
+  // The observed failure: the category row was written but the transaction
+  // died before its exercises, leaving a category that renders as empty.
+  it('refills a seeded category left with no exercises', async () => {
+    const db = createDb(dbName)
+    await db.open()
+    await seedIfEmpty(db)
+
+    const target = await db.categories.where('name').equals('核心').first()
+    await db.exercises.where('categoryId').equals(target!.id!).delete()
+    expect(await db.exercises.where('categoryId').equals(target!.id!).count())
+      .toBe(0)
+
+    const repaired = await seedIfEmpty(db)
+    expect(repaired.seeded).toBe(true)
+
+    const expected = Object.values(
+      SEED_CATALOG.find((c) => c.name === '核心')!.groups,
+    ).reduce((n, arr) => n + arr.length, 0)
+    expect(
+      await db.exercises.where('categoryId').equals(target!.id!).count(),
+    ).toBe(expected)
+    // Repair must not duplicate the category itself.
+    expect(await db.categories.where('name').equals('核心').count()).toBe(1)
+    db.close()
+  })
+
+  // The repair must not resurrect a library the user deliberately emptied.
   it('does not re-seed after the user clears the library', async () => {
     const db = createDb(dbName)
     await db.open()
