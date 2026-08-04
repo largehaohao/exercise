@@ -14,6 +14,9 @@ export type IconName =
   | 'more'
   | 'arrowUp'
   | 'arrowDown'
+  | 'user'
+  | 'search'
+  | 'cloud'
 
 const STROKE_ICONS: Record<string, ReactNode> = {
   calendar: (
@@ -68,6 +71,21 @@ const STROKE_ICONS: Record<string, ReactNode> = {
       <line x1="12" y1="5" x2="12" y2="19" />
       <polyline points="19 12 12 19 5 12" />
     </>
+  ),
+  user: (
+    <>
+      <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2" />
+      <circle cx="12" cy="7" r="4" />
+    </>
+  ),
+  search: (
+    <>
+      <circle cx="11" cy="11" r="7" />
+      <line x1="21" y1="21" x2="16.65" y2="16.65" />
+    </>
+  ),
+  cloud: (
+    <path d="M18 18H7a4.5 4.5 0 1 1 1.2-8.84A5 5 0 0 1 18.5 10a4 4 0 0 1-.5 8z" />
   ),
   trash: (
     <>

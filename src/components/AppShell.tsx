@@ -1,8 +1,48 @@
 import type { ReactNode } from 'react'
+import type { SyncState } from '../sync/useAutoSync'
 import { ErrorBanner } from './ErrorBanner'
 import { Icon, type IconName } from './Icon'
 
 export type ViewId = 'today' | 'library' | 'history'
+
+function syncText(state: SyncState): string | null {
+  switch (state.status) {
+    case 'syncing':
+      return '同步中…'
+    case 'conflict':
+      return '有冲突待处理'
+    case 'error':
+      return '同步失败'
+    case 'idle':
+      return state.lastSyncedAt
+        ? `已同步 ${new Date(state.lastSyncedAt).toLocaleTimeString('zh-CN', {
+            hour: '2-digit',
+            minute: '2-digit',
+          })}`
+        : '已同步'
+    default:
+      return null
+  }
+}
+
+/** Surfaces sync state in the shell so it is not hidden behind the account
+ *  panel — users otherwise had no way to tell local from synced. */
+function SyncStatus(props: { state: SyncState }) {
+  const text = syncText(props.state)
+  if (!text) return null
+  const tone =
+    props.state.status === 'error' || props.state.status === 'conflict'
+      ? 'warn'
+      : 'ok'
+  return (
+    <p className={`sync-status sync-status-${tone}`} role="status">
+      <span className="sync-status-icon" aria-hidden="true">
+        <Icon name="cloud" size={13} />
+      </span>
+      <span className="sync-status-text">{text}</span>
+    </p>
+  )
+}
 
 const NAV: { id: ViewId; label: string; icon: IconName }[] = [
   { id: 'today', label: '今日', icon: 'calendar' },
@@ -16,6 +56,7 @@ export function AppShell(props: {
   banner?: string
   accountLabel?: string
   onOpenAccount?: () => void
+  syncState?: SyncState
   children: ReactNode
 }) {
   return (
@@ -53,11 +94,18 @@ export function AppShell(props: {
               type="button"
               className="nav-item account-nav"
               onClick={props.onOpenAccount}
+              // The label collapses to the avatar on narrow screens, so the
+              // accessible name has to live on the button itself.
+              aria-label={props.accountLabel ?? '账号与同步'}
             >
+              <span className="nav-avatar" aria-hidden="true">
+                <Icon name="user" size={15} />
+              </span>
               <span className="nav-label">
                 {props.accountLabel ?? '账号与同步'}
               </span>
             </button>
+            {props.syncState ? <SyncStatus state={props.syncState} /> : null}
           </div>
         ) : null}
       </aside>

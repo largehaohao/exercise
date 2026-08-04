@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import type { TrainingDB } from '../../db/database'
 import type { Exercise } from '../../db/types'
 import * as exercisesRepo from '../../db/exercisesRepo'
@@ -23,17 +23,37 @@ export function ExercisePanel(props: {
   const [editGroup, setEditGroup] = useState('')
   const [editNote, setEditNote] = useState('')
   const [pendingDeleteId, setPendingDeleteId] = useState<number | null>(null)
+  const [search, setSearch] = useState('')
   const run = useMutation()
+
+  // A filter carried over from the previous category would hide everything in
+  // the new one for no visible reason.
+  useEffect(() => {
+    setSearch('')
+  }, [props.categoryId])
+
+  const query = search.trim().toLocaleLowerCase('zh-CN')
+  const visible = useMemo(
+    () =>
+      query
+        ? props.exercises.filter(
+            (ex) =>
+              ex.name.toLocaleLowerCase('zh-CN').includes(query) ||
+              ex.groupLabel.toLocaleLowerCase('zh-CN').includes(query),
+          )
+        : props.exercises,
+    [props.exercises, query],
+  )
 
   const groups = useMemo(() => {
     const map = new Map<string, Exercise[]>()
-    for (const ex of props.exercises) {
+    for (const ex of visible) {
       const list = map.get(ex.groupLabel)
       if (list) list.push(ex)
       else map.set(ex.groupLabel, [ex])
     }
     return map
-  }, [props.exercises])
+  }, [visible])
 
   function resetAddForm() {
     setName('')
@@ -121,6 +141,20 @@ export function ExercisePanel(props: {
         </button>
       </div>
 
+      {/* Scanning a category of 15-20 exercises by eye was the only way to
+          find one; the add-to-session picker already had search, the library
+          itself did not. */}
+      {props.exercises.length > 0 ? (
+        <input
+          type="search"
+          className="exercise-pick-search library-search"
+          value={search}
+          placeholder={`在 ${props.categoryName ?? ''} 中搜索`}
+          aria-label="搜索动作"
+          onChange={(e) => setSearch(e.target.value)}
+        />
+      ) : null}
+
       {adding ? (
         <div className="library-inline-form">
           <label>
@@ -178,6 +212,8 @@ export function ExercisePanel(props: {
             添加动作
           </button>
         </div>
+      ) : visible.length === 0 && !adding ? (
+        <p className="pick-empty">没有匹配「{search.trim()}」的动作</p>
       ) : (
         [...groups.entries()].map(([label, list]) => {
           const sortedList = [...list].sort((a, b) =>

@@ -4,6 +4,8 @@ import * as cloudAuth from '../api/auth'
 import { getStoredToken } from '../api/client'
 import { getDb } from '../db/database'
 import { useModal } from '../lib/useModal'
+import { ModalPortal } from './ModalPortal'
+import { ConfirmDialog } from './ConfirmDialog'
 import {
   resolveConflictOverwriteCloud,
   resolveConflictUseCloud,
@@ -25,6 +27,7 @@ export function AccountPanel(props: {
   const [message, setMessage] = useState<string | undefined>()
   const [error, setError] = useState<string | undefined>()
   const [conflict, setConflict] = useState(false)
+  const [pendingOverwrite, setPendingOverwrite] = useState(false)
 
   useEffect(() => {
     if (!props.open) return
@@ -146,6 +149,7 @@ export function AccountPanel(props: {
   if (!props.open) return null
 
   return (
+    <ModalPortal>
     <div className="modal-backdrop" role="presentation">
       <div
         className="modal account-modal"
@@ -179,7 +183,7 @@ export function AccountPanel(props: {
                     type="button"
                     className="secondary-btn"
                     disabled={busy}
-                    onClick={overwriteCloud}
+                    onClick={() => setPendingOverwrite(true)}
                   >
                     覆盖云端
                   </button>
@@ -267,6 +271,21 @@ export function AccountPanel(props: {
           {message ? <p className="account-message">{message}</p> : null}
         </div>
       </div>
+
+      {/* The only destructive, non-undoable action in the app: it discards
+          whatever another device pushed. It gets an explicit gate. */}
+      <ConfirmDialog
+        open={pendingOverwrite}
+        title="覆盖云端数据"
+        message="将用本地数据覆盖云端。云端上由其他设备保存的训练记录会被永久替换，此操作不可恢复。"
+        confirmLabel="覆盖云端"
+        onConfirm={() => {
+          setPendingOverwrite(false)
+          void overwriteCloud()
+        }}
+        onCancel={() => setPendingOverwrite(false)}
+      />
     </div>
+    </ModalPortal>
   )
 }

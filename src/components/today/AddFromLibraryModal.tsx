@@ -6,6 +6,7 @@ import * as exercisesRepo from '../../db/exercisesRepo'
 import * as sessionsRepo from '../../db/sessionsRepo'
 import { useMutation } from '../../lib/errors'
 import { useModal } from '../../lib/useModal'
+import { ModalPortal } from '../ModalPortal'
 
 export function AddFromLibraryModal(props: {
   open: boolean
@@ -22,6 +23,8 @@ export function AddFromLibraryModal(props: {
   const [exercises, setExercises] = useState<Exercise[]>([])
   const [selected, setSelected] = useState<Set<number>>(new Set())
   const [search, setSearch] = useState('')
+  const [allExercises, setAllExercises] = useState<Exercise[]>([])
+  const [globalSearch, setGlobalSearch] = useState('')
   const run = useMutation()
   const modalRef = useModal(props.open, props.onClose)
 
@@ -39,13 +42,18 @@ export function AddFromLibraryModal(props: {
             ] as const,
         ),
       )
+      // Held so the category step can search across every category without
+      // needing a round-trip per keystroke.
+      const all = await props.db.exercises.toArray()
       if (!cancelled) {
         setCategories(cats)
         setCounts(new Map(entries))
+        setAllExercises(all)
         setSelectedCategoryId(null)
         setExercises([])
         setSelected(new Set())
         setSearch('')
+        setGlobalSearch('')
       }
     })()
     return () => {
@@ -63,7 +71,9 @@ export function AddFromLibraryModal(props: {
       )
       if (!cancelled) {
         setExercises(list)
-        setSelected(new Set())
+        // Selections deliberately survive navigating between the category and
+        // search steps — clearing them here would silently drop picks made
+        // from cross-category search results.
         setSearch('')
       }
     })()
@@ -86,6 +96,25 @@ export function AddFromLibraryModal(props: {
           )
         : exercises,
     [exercises, query],
+  )
+
+  // Category step: searching matches across every category, so a known
+  // exercise name can be added without first guessing which category holds it.
+  const globalQuery = globalSearch.trim().toLocaleLowerCase('zh-CN')
+  const categoryNames = useMemo(
+    () => new Map(categories.map((c) => [c.id!, c.name])),
+    [categories],
+  )
+  const globalMatches = useMemo(
+    () =>
+      globalQuery
+        ? allExercises
+            .filter((ex) =>
+              ex.name.toLocaleLowerCase('zh-CN').includes(globalQuery),
+            )
+            .slice(0, 50)
+        : [],
+    [allExercises, globalQuery],
   )
 
   const groups = useMemo(() => {
@@ -153,6 +182,7 @@ export function AddFromLibraryModal(props: {
   }
 
   return (
+    <ModalPortal>
     <div
       className="modal-backdrop"
       role="presentation"
@@ -183,21 +213,67 @@ export function AddFromLibraryModal(props: {
 
         <div className="modal-body">
           {selectedCategoryId == null ? (
-            <ul className="category-pick-list">
-              {categories.map((c) => (
-                <li key={c.id}>
-                  <button
-                    type="button"
-                    onClick={() => setSelectedCategoryId(c.id!)}
-                  >
-                    <span>{[c.emoji, c.name].filter(Boolean).join(' ')}</span>
-                    <span className="category-pick-count">
-                      {counts.get(c.id!) ?? 0} 项
-                    </span>
-                  </button>
-                </li>
-              ))}
-            </ul>
+            <>
+              <input
+                type="search"
+                className="exercise-pick-search category-pick-search"
+                value={globalSearch}
+                placeholder="搜索全部动作"
+                aria-label="搜索全部动作"
+                onChange={(e) => setGlobalSearch(e.target.value)}
+              />
+              {globalQuery ? (
+                globalMatches.length === 0 ? (
+                  <p className="pick-empty">没有匹配的动作</p>
+                ) : (
+                  <ul className="global-pick-list">
+                    {globalMatches.map((ex) => {
+                      const already = existing.has(ex.id!)
+                      return (
+                        <li key={ex.id}>
+                          <label>
+                            <input
+                              type="checkbox"
+                              checked={already || selected.has(ex.id!)}
+                              disabled={already || props.mutatingDisabled}
+                              onChange={() => toggle(ex.id!)}
+                              aria-label={
+                                already ? `${ex.name} 已添加` : ex.name
+                              }
+                            />
+                            <span className="global-pick-name">{ex.name}</span>
+                            <span className="global-pick-category">
+                              {categoryNames.get(ex.categoryId) ?? ''}
+                            </span>
+                            {already ? (
+                              <span className="already-added">已添加</span>
+                            ) : null}
+                          </label>
+                        </li>
+                      )
+                    })}
+                  </ul>
+                )
+              ) : (
+                <ul className="category-pick-list">
+                  {categories.map((c) => (
+                    <li key={c.id}>
+                      <button
+                        type="button"
+                        onClick={() => setSelectedCategoryId(c.id!)}
+                      >
+                        <span>
+                          {[c.emoji, c.name].filter(Boolean).join(' ')}
+                        </span>
+                        <span className="category-pick-count">
+                          {counts.get(c.id!) ?? 0} 项
+                        </span>
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </>
           ) : (
             <div className="exercise-pick">
               <div className="exercise-pick-toolbar">
@@ -278,7 +354,9 @@ export function AddFromLibraryModal(props: {
           <button type="button" onClick={props.onClose}>
             取消
           </button>
-          {selectedCategoryId != null ? (
+          {/* Also shown on the category step, where cross-category search
+              results can be selected without drilling into a category. */}
+          {selectedCategoryId != null || selected.size > 0 ? (
             <button
               type="button"
               className="button-primary"
@@ -291,5 +369,6 @@ export function AddFromLibraryModal(props: {
         </div>
       </div>
     </div>
+    </ModalPortal>
   )
 }

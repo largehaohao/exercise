@@ -1,4 +1,5 @@
 import { useModal } from '../lib/useModal'
+import { ModalPortal } from './ModalPortal'
 
 export function ConfirmDialog(props: {
   open: boolean
@@ -11,6 +12,7 @@ export function ConfirmDialog(props: {
   const modalRef = useModal(props.open, props.onCancel)
   if (!props.open) return null
   return (
+    <ModalPortal>
     <div
       className="modal-backdrop"
       role="presentation"
@@ -42,5 +44,6 @@ export function ConfirmDialog(props: {
         </div>
       </div>
     </div>
+    </ModalPortal>
   )
 }

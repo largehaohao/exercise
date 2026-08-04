@@ -10,6 +10,34 @@ import * as sessionsRepo from '../db/sessionsRepo'
 import { useMutation } from '../lib/errors'
 import { formatYmdShort, shiftYmd, todayYmd } from '../lib/dates'
 
+/** The two entry points into building a session. Rendered both in the empty
+ *  state and in the toolbar, so they stay identical in label and order. */
+function SessionCtas(props: {
+  mutatingDisabled: boolean
+  onAdd: () => void
+  onCopy: () => void
+}) {
+  return (
+    <>
+      <button
+        type="button"
+        className="button-primary"
+        disabled={props.mutatingDisabled}
+        onClick={props.onAdd}
+      >
+        从库添加
+      </button>
+      <button
+        type="button"
+        disabled={props.mutatingDisabled}
+        onClick={props.onCopy}
+      >
+        复制/模板
+      </button>
+    </>
+  )
+}
+
 export function TodayView(props: {
   date: string
   onDateChange: (date: string) => void
@@ -241,29 +269,11 @@ export function TodayView(props: {
         </div>
         {items.length > 0 ? (
           <div className="today-actions">
-            <button
-              type="button"
-              className="button-primary"
-              disabled={props.mutatingDisabled}
-              onClick={() => setAddOpen(true)}
-            >
-              从库添加
-            </button>
-            <button
-              type="button"
-              disabled={props.mutatingDisabled}
-              onClick={() => setCopyOpen(true)}
-            >
-              复制/模板
-            </button>
-            <a
-              className="toolbar-link"
-              href="http://localhost:3000/"
-              target="_blank"
-              rel="noopener noreferrer"
-            >
-              Gdong
-            </a>
+            <SessionCtas
+              mutatingDisabled={props.mutatingDisabled}
+              onAdd={() => setAddOpen(true)}
+              onCopy={() => setCopyOpen(true)}
+            />
             {selecting ? (
               <>
                 <span className="selection-status">已选 {selectedIds.size} 项</span>
@@ -302,29 +312,11 @@ export function TodayView(props: {
           <h2>开始今天的训练</h2>
           <p>从动作库添加项目，或复用一份模板来快速开始。</p>
           <div className="empty-ctas">
-            <button
-              type="button"
-              className="button-primary"
-              disabled={props.mutatingDisabled}
-              onClick={() => setAddOpen(true)}
-            >
-              从库添加
-            </button>
-            <button
-              type="button"
-              disabled={props.mutatingDisabled}
-              onClick={() => setCopyOpen(true)}
-            >
-              复制/模板
-            </button>
-            <a
-              className="toolbar-link"
-              href="http://localhost:3000/"
-              target="_blank"
-              rel="noopener noreferrer"
-            >
-              Gdong
-            </a>
+            <SessionCtas
+              mutatingDisabled={props.mutatingDisabled}
+              onAdd={() => setAddOpen(true)}
+              onCopy={() => setCopyOpen(true)}
+            />
           </div>
         </div>
       ) : (

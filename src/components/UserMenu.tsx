@@ -1,6 +1,7 @@
 import { useState, type FormEvent } from 'react'
 import type { UserProfile } from '../db/types'
 import { useModal } from '../lib/useModal'
+import { ModalPortal } from './ModalPortal'
 
 export function UserMenu(props: {
   users: UserProfile[]
@@ -90,6 +91,7 @@ export function UserMenu(props: {
       </div>
 
       {open ? (
+        <ModalPortal>
         <div
           className="modal-backdrop"
           role="presentation"
@@ -242,6 +244,7 @@ export function UserMenu(props: {
             </div>
           </div>
         </div>
+        </ModalPortal>
       ) : null}
     </div>
   )

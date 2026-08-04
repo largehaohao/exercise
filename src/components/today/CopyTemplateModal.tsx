@@ -5,6 +5,7 @@ import type { Template } from '../../db/types'
 import * as templatesRepo from '../../db/templatesRepo'
 import { useMutation } from '../../lib/errors'
 import { useModal } from '../../lib/useModal'
+import { ModalPortal } from '../ModalPortal'
 
 type Tab = 'copy' | 'apply' | 'save'
 type Mode = 'overwrite' | 'append'
@@ -151,6 +152,7 @@ export function CopyTemplateModal(props: {
   }
 
   return (
+    <ModalPortal>
     <div
       className="modal-backdrop"
       role="presentation"
@@ -340,5 +342,6 @@ export function CopyTemplateModal(props: {
         onCancel={() => setPendingDeleteId(null)}
       />
     </div>
+    </ModalPortal>
   )
 }

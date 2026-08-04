@@ -40,17 +40,20 @@ struct ContentView: View {
                 }
                 .tag(AppTab.history)
 
+                // Not a destination: selecting it opens the account sheet and
+                // hands selection straight back to the previous tab. A tab is
+                // the most reachable spot for it on a phone, and the other
+                // tabs' toolbars are already full.
                 Color.clear
                     .tabItem {
                         Label("账号", systemImage: "person.crop.circle")
                     }
                     .tag(AppTab.account)
             }
-            .onChange(of: selectedTab) { _, newValue in
-                if newValue == .account {
-                    selectedTab = .today
-                    showAccount = true
-                }
+            .onChange(of: selectedTab) { previous, newValue in
+                guard newValue == .account else { return }
+                selectedTab = previous == .account ? .today : previous
+                showAccount = true
             }
         }
         .overlay(alignment: .top) {

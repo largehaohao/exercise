@@ -7,6 +7,7 @@ import { ensureDbReady, getDb } from './db/database'
 import { ErrorProvider } from './lib/errors'
 import { dbUnavailableMessage } from './lib/dbStatus'
 import { todayYmd } from './lib/dates'
+import { useAutoSync } from './sync/useAutoSync'
 import { HistoryView } from './views/HistoryView'
 import { LibraryView } from './views/LibraryView'
 import { TodayView } from './views/TodayView'
@@ -20,6 +21,7 @@ export default function App() {
   const [cloudUser, setCloudUser] = useState<CloudUser | null>(null)
   const [dataEpoch, setDataEpoch] = useState(0)
   const mutatingDisabled = Boolean(dbError)
+  const autoSync = useAutoSync(dataEpoch)
 
   const refreshCloudUser = useCallback(async () => {
     if (!getStoredToken()) {
@@ -67,6 +69,7 @@ export default function App() {
           cloudUser ? `账号 · ${cloudUser.username}` : '账号与同步'
         }
         onOpenAccount={() => setAccountOpen(true)}
+        syncState={autoSync.state}
       >
         {view === 'today' && (
           <TodayView
@@ -102,6 +105,7 @@ export default function App() {
         onClose={() => {
           setAccountOpen(false)
           void refreshCloudUser()
+          void autoSync.sync()
         }}
         onDataChanged={() => setDataEpoch((n) => n + 1)}
       />
