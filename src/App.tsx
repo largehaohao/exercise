@@ -4,6 +4,7 @@ import { getStoredToken } from './api/client'
 import { AccountPanel } from './components/AccountPanel'
 import { AppShell, type ViewId } from './components/AppShell'
 import { ensureDbReady, getDb } from './db/database'
+import { activeDbName } from './db/scopedDb'
 import { ErrorProvider } from './lib/errors'
 import { dbUnavailableMessage } from './lib/dbStatus'
 import { todayYmd } from './lib/dates'
@@ -20,8 +21,11 @@ export default function App() {
   const [accountOpen, setAccountOpen] = useState(false)
   const [cloudUser, setCloudUser] = useState<CloudUser | null>(null)
   const [dataEpoch, setDataEpoch] = useState(0)
+  // Identifies which user's database is live; changing it re-initialises the
+  // app and remounts the views against the new store.
+  const [dbName, setDbName] = useState(activeDbName)
   const mutatingDisabled = Boolean(dbError)
-  const autoSync = useAutoSync(dataEpoch)
+  const autoSync = useAutoSync(dataEpoch, dbName)
 
   const refreshCloudUser = useCallback(async () => {
     if (!getStoredToken()) {
@@ -35,12 +39,18 @@ export default function App() {
     }
   }, [])
 
+  // Re-runs when the account changes: signing in or out swaps the underlying
+  // database, and the new one still needs opening, seeding and normalising.
   useEffect(() => {
     let cancelled = false
+    setReady(false)
     ;(async () => {
       try {
         await ensureDbReady(getDb())
-        if (!cancelled) setReady(true)
+        if (!cancelled) {
+          setDbError(undefined)
+          setReady(true)
+        }
       } catch (err) {
         if (!cancelled) {
           setDbError(dbUnavailableMessage(err))
@@ -48,10 +58,13 @@ export default function App() {
         }
       }
     })()
-    void refreshCloudUser()
     return () => {
       cancelled = true
     }
+  }, [dbName])
+
+  useEffect(() => {
+    void refreshCloudUser()
   }, [refreshCloudUser])
 
   if (!ready) return <div className="boot">加载中…</div>
@@ -73,7 +86,7 @@ export default function App() {
       >
         {view === 'today' && (
           <TodayView
-            key={`today-${dataEpoch}`}
+            key={`today-${dbName}-${dataEpoch}`}
             date={selectedDate}
             onDateChange={setSelectedDate}
             mutatingDisabled={mutatingDisabled}
@@ -81,13 +94,13 @@ export default function App() {
         )}
         {view === 'library' && (
           <LibraryView
-            key={`library-${dataEpoch}`}
+            key={`library-${dbName}-${dataEpoch}`}
             mutatingDisabled={mutatingDisabled}
           />
         )}
         {view === 'history' && (
           <HistoryView
-            key={`history-${dataEpoch}`}
+            key={`history-${dbName}-${dataEpoch}`}
             asOfDate={todayYmd()}
             onStartTraining={() => {
               setSelectedDate(todayYmd())
@@ -104,8 +117,9 @@ export default function App() {
         open={accountOpen}
         onClose={() => {
           setAccountOpen(false)
+          // Signing in or out inside the panel swaps the active database.
+          setDbName(activeDbName())
           void refreshCloudUser()
-          void autoSync.sync()
         }}
         onDataChanged={() => setDataEpoch((n) => n + 1)}
       />

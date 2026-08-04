@@ -1,3 +1,5 @@
+import { claimDbForUser, releaseDbForUser } from '../db/scopedDb'
+import { resetDb } from '../db/database'
 import { apiFetch, setStoredToken } from './client'
 
 export type CloudUser = {
@@ -21,6 +23,7 @@ export async function register(
     token: null,
   })
   setStoredToken(res.token)
+  adoptUser(res.user.id)
   return res
 }
 
@@ -34,7 +37,14 @@ export async function login(
     token: null,
   })
   setStoredToken(res.token)
+  adoptUser(res.user.id)
   return res
+}
+
+/** Switch the local store over to this account's own database. */
+function adoptUser(userId: number): void {
+  claimDbForUser(userId)
+  resetDb()
 }
 
 export async function fetchMe(): Promise<CloudUser> {
@@ -44,4 +54,8 @@ export async function fetchMe(): Promise<CloudUser> {
 
 export function logout(): void {
   setStoredToken(null)
+  // Point back at the anonymous database. The signed-out user's rows stay on
+  // disk under their own database and are picked up again on next sign-in.
+  releaseDbForUser()
+  resetDb()
 }

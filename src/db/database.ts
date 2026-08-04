@@ -8,6 +8,7 @@ import type {
 } from './types'
 import { seedIfEmpty } from './seed'
 import { normalizeCategories } from './categoriesRepo'
+import { activeDbName } from './scopedDb'
 
 export type Meta = { key: string; value: string }
 
@@ -92,14 +93,41 @@ function installSyncBumpHooks(db: TrainingDB): void {
   }
 }
 
+let singletonName: string | null = null
+
+/**
+ * The database for the currently signed-in account (or the anonymous one).
+ *
+ * The name is re-checked on every call so that claiming/releasing a user
+ * swaps the underlying store rather than handing back the previous
+ * account's rows.
+ */
 export function getDb(): TrainingDB {
-  if (!singleton) singleton = createDb()
+  const name = activeDbName()
+  if (!singleton || singletonName !== name) {
+    singleton?.close()
+    singleton = createDb(name)
+    singletonName = name
+  }
   return singleton
+}
+
+/** Close the active handle so the next getDb() opens the current user's. */
+export function resetDb(): void {
+  singleton?.close()
+  singleton = null
+  singletonName = null
 }
 
 export async function ensureDbReady(db: TrainingDB = getDb()): Promise<void> {
   await db.open()
   installSyncBumpHooks(db)
-  await seedIfEmpty(db)
-  await normalizeCategories(db)
+  // Seeding and normalisation are setup, not user edits. Bumping the sync
+  // clock for them makes a brand-new account database look newer than the
+  // cloud, so its first sync would push the bare seed catalog over the
+  // user's real data instead of pulling it down.
+  await withSyncBumpSuppressed(async () => {
+    await seedIfEmpty(db)
+    await normalizeCategories(db)
+  })
 }

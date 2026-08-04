@@ -2,7 +2,7 @@ import { useEffect, useState, type FormEvent } from 'react'
 import type { CloudUser } from '../api/auth'
 import * as cloudAuth from '../api/auth'
 import { getStoredToken } from '../api/client'
-import { getDb } from '../db/database'
+import { ensureDbReady, getDb } from '../db/database'
 import { useModal } from '../lib/useModal'
 import { ModalPortal } from './ModalPortal'
 import { ConfirmDialog } from './ConfirmDialog'
@@ -91,7 +91,11 @@ export function AccountPanel(props: {
     setMessage(undefined)
     setConflict(false)
     try {
-      const result = await runSync(getDb())
+      // Signing in points getDb() at this account's own database, which on a
+      // first sign-in has never been opened or seeded.
+      const db = getDb()
+      await ensureDbReady(db)
+      const result = await runSync(db)
       if (result.status === 'conflict') {
         setConflict(true)
         setMessage('云端数据较新，请选择保留哪一侧')

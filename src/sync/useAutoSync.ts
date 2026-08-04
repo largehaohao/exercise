@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { getStoredToken } from '../api/client'
-import { getDb } from '../db/database'
+import { ensureDbReady, getDb } from '../db/database'
 import { getLocalUpdatedAt } from './snapshot'
 import { runSync } from './runSync'
 
@@ -25,7 +25,7 @@ const CHANGE_DEBOUNCE_MS = 4000
  * Conflicts are never auto-resolved — that stays an explicit user choice in
  * the account panel.
  */
-export function useAutoSync(dataEpoch: number) {
+export function useAutoSync(dataEpoch: number, dbName?: string) {
   const [state, setState] = useState<SyncState>(
     getStoredToken() ? { status: 'idle', lastSyncedAt: null } : { status: 'offline' },
   )
@@ -42,13 +42,16 @@ export function useAutoSync(dataEpoch: number) {
     running.current = true
     setState({ status: 'syncing' })
     try {
-      const result = await runSync(getDb())
+      // A freshly-claimed account database may not be open yet.
+      const db = getDb()
+      await ensureDbReady(db)
+      const result = await runSync(db)
       if (result.status === 'conflict') {
         setState({ status: 'conflict' })
       } else {
         setState({
           status: 'idle',
-          lastSyncedAt: await getLocalUpdatedAt(getDb()),
+          lastSyncedAt: await getLocalUpdatedAt(db),
         })
       }
     } catch (err) {
@@ -64,7 +67,7 @@ export function useAutoSync(dataEpoch: number) {
   // Startup + whenever the account or data generation changes.
   useEffect(() => {
     void sync()
-  }, [sync, dataEpoch])
+  }, [sync, dataEpoch, dbName])
 
   // Local edits bump the sync clock; push once the burst settles.
   useEffect(() => {
@@ -87,7 +90,7 @@ export function useAutoSync(dataEpoch: number) {
       cancelled = true
       window.clearInterval(timer)
     }
-  }, [sync, dataEpoch])
+  }, [sync, dataEpoch, dbName])
 
   return { state, sync }
 }
