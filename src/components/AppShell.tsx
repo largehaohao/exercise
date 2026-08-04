@@ -11,8 +11,10 @@ function syncText(state: SyncState): string | null {
       return '同步中…'
     case 'conflict':
       return '有冲突待处理'
+    // Says what it means for the user: the work is safe locally and will go up
+    // by itself. A bare "同步失败" reads like the edit was lost.
     case 'error':
-      return '同步失败'
+      return '待同步 · 本地已保存'
     case 'idle':
       return state.lastSyncedAt
         ? `已同步 ${new Date(state.lastSyncedAt).toLocaleTimeString('zh-CN', {
@@ -35,7 +37,17 @@ function SyncStatus(props: { state: SyncState }) {
       ? 'warn'
       : 'ok'
   return (
-    <p className={`sync-status sync-status-${tone}`} role="status">
+    <p
+      className={`sync-status sync-status-${tone}`}
+      role="status"
+      // The underlying reason stays available without putting a raw network
+      // error in front of someone mid-workout.
+      title={
+        props.state.status === 'error'
+          ? `${props.state.message}（更改已保存在本机，联网后会自动上传）`
+          : undefined
+      }
+    >
       <span className="sync-status-icon" aria-hidden="true">
         <Icon name="cloud" size={13} />
       </span>

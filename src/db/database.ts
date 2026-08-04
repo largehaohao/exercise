@@ -9,6 +9,7 @@ import type {
 import { seedIfEmpty } from './seed'
 import { normalizeCategories } from './categoriesRepo'
 import { activeDbName } from './scopedDb'
+import { notifyLocalDataChanged } from './changeNotifier'
 
 export type Meta = { key: string; value: string }
 
@@ -68,6 +69,8 @@ function scheduleSyncBump(db: TrainingDB): void {
       void db.meta.put({ key: 'syncUpdatedAt', value: String(Date.now()) })
     }, 50),
   )
+  // Let auto-sync react to the edit directly instead of polling for it.
+  notifyLocalDataChanged()
 }
 
 function installSyncBumpHooks(db: TrainingDB): void {
