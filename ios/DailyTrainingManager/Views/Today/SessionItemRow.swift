@@ -10,7 +10,14 @@ struct SessionItemRow: View {
     let onNoteChange: (String) -> Void
 
     @State private var note: String = ""
+    @State private var debounceTask: Task<Void, Never>?
     @FocusState private var noteFocused: Bool
+
+    private func commit() {
+        guard !mutatingDisabled else { return }
+        guard note != (item.note ?? "") else { return }
+        onNoteChange(note)
+    }
 
     var body: some View {
         HStack(alignment: .top, spacing: 12) {
@@ -21,8 +28,11 @@ struct SessionItemRow: View {
                 } label: {
                     Image(systemName: isSelected ? "checkmark.circle.fill" : "circle")
                         .foregroundStyle(isSelected ? Color.accentColor : .secondary)
+                        .imageScale(.large)
                 }
                 .buttonStyle(.plain)
+                .accessibilityLabel("选择 \(item.name)")
+                .accessibilityAddTraits(isSelected ? [.isSelected] : [])
             } else {
                 Button {
                     guard !mutatingDisabled else { return }
@@ -30,8 +40,12 @@ struct SessionItemRow: View {
                 } label: {
                     Image(systemName: item.completed ? "checkmark.circle.fill" : "circle")
                         .foregroundStyle(item.completed ? .green : .secondary)
+                        .imageScale(.large)
                 }
                 .buttonStyle(.plain)
+                .accessibilityLabel("完成 \(item.name)")
+                .accessibilityValue(item.completed ? "已完成" : "未完成")
+                .accessibilityAddTraits(.isToggle)
             }
 
             VStack(alignment: .leading, spacing: 6) {
@@ -48,13 +62,33 @@ struct SessionItemRow: View {
                     .textFieldStyle(.roundedBorder)
                     .focused($noteFocused)
                     .disabled(mutatingDisabled)
-                    .onSubmit { onNoteChange(note) }
+                    .submitLabel(.done)
+                    .onSubmit { commit() }
                     .onChange(of: noteFocused) { _, focused in
-                        if !focused { onNoteChange(note) }
+                        if !focused { commit() }
+                    }
+                    // Debounced autosave mirrors the web client, so an edit is
+                    // not lost when the row scrolls away before losing focus.
+                    .onChange(of: note) { _, _ in
+                        debounceTask?.cancel()
+                        debounceTask = Task { @MainActor in
+                            try? await Task.sleep(for: .milliseconds(400))
+                            guard !Task.isCancelled else { return }
+                            commit()
+                        }
                     }
             }
         }
         .padding(.vertical, 4)
-        .onAppear { note = item.note ?? "" }
+        // `.task(id:)` re-runs when a recycled row is bound to a different
+        // item, which `.onAppear` does not — that showed a stale note from
+        // another exercise.
+        .task(id: item.persistentModelID) {
+            note = item.note ?? ""
+        }
+        .onDisappear {
+            debounceTask?.cancel()
+            commit()
+        }
     }
 }

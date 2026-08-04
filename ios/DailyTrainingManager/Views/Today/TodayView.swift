@@ -16,9 +16,14 @@ struct TodayView: View {
     @State private var pendingBatchDelete = false
     @State private var pendingSwipeDelete: [SessionItem] = []
     @State private var errorMessage: String?
+    /// Bumped on completion toggles to recompute progress and fire haptics
+    /// without refetching the whole session.
+    @State private var completionTick: UInt = 0
 
     private var progress: SessionProgress {
-        SessionsRepository.progress(for: session ?? TrainingSession(date: date))
+        _ = completionTick // recompute when a completion toggles
+        guard let session else { return SessionProgress(completed: 0, total: 0) }
+        return SessionsRepository.progress(for: session)
     }
 
     var body: some View {
@@ -70,6 +75,10 @@ struct TodayView: View {
                     .listStyle(.insetGrouped)
                 }
             }
+            // Keeps rows readable on iPad/landscape instead of stretching a
+            // phone layout across the full width.
+            .frame(maxWidth: 700)
+            .frame(maxWidth: .infinity)
             .navigationTitle("今日训练")
             .toolbar {
                 ToolbarItem(placement: .topBarLeading) {
@@ -127,15 +136,19 @@ struct TodayView: View {
                     VStack(spacing: 8) {
                         ProgressBar(rate: progress.rate)
                             .padding(.horizontal)
+                            .animation(.easeOut(duration: 0.25), value: progress.rate)
                         Text(progressHint)
                             .font(.caption)
                             .foregroundStyle(.secondary)
                         Text("已完成 \(progress.completed) / \(progress.total)")
                             .font(.subheadline.weight(.medium))
+                            .monospacedDigit()
+                            .accessibilityLabel("已完成 \(progress.completed) 项，共 \(progress.total) 项")
                     }
                     .padding(.vertical, 10)
                     .frame(maxWidth: .infinity)
                     .background(.bar)
+                    .sensoryFeedback(.success, trigger: completionTick)
                 }
             }
         }
@@ -266,22 +279,18 @@ struct TodayView: View {
         }
     }
 
+    /// Clusters by category on first appearance so a category whose items are
+    /// non-contiguous in sortOrder still renders a single section header
+    /// (walking the sorted list and breaking on change emitted duplicates).
     private var groupedItems: [(category: String, items: [SessionItem])] {
         let sorted = items.sorted { $0.sortOrder < $1.sortOrder }
-        var groups: [(String, [SessionItem])] = []
-        var current = ""
-        var bucket: [SessionItem] = []
+        var order: [String] = []
+        var buckets: [String: [SessionItem]] = [:]
         for item in sorted {
-            if item.categoryName != current {
-                if !bucket.isEmpty { groups.append((current, bucket)) }
-                current = item.categoryName
-                bucket = [item]
-            } else {
-                bucket.append(item)
-            }
+            if buckets[item.categoryName] == nil { order.append(item.categoryName) }
+            buckets[item.categoryName, default: []].append(item)
         }
-        if !bucket.isEmpty { groups.append((current, bucket)) }
-        return groups
+        return order.map { (category: $0, items: buckets[$0] ?? []) }
     }
 
     private func reload() {
@@ -298,7 +307,9 @@ struct TodayView: View {
         guard !appState.mutatingDisabled else { return }
         do {
             try SessionsRepository.setCompleted(context: context, item: item, completed: completed)
-            reload()
+            // No reload(): the item is observed, and refetching the whole
+            // session on every tap forced a full List diff.
+            completionTick &+= 1
         } catch {
             errorMessage = error.localizedDescription
         }

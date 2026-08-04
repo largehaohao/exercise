@@ -70,8 +70,7 @@ enum DateFormatting {
     }
 }
 
-extension PersistentIdentifier {
-    var uriString: String {
-        String(describing: self)
-    }
-}
+// NOTE: a `PersistentIdentifier.uriString` helper built on
+// `String(describing:)` used to live here. It emitted debug text wrapping a
+// store-scoped Core Data URI, so anything persisted with it broke whenever the
+// store was rebuilt. Use `Exercise.uuid` / `Exercise.naturalKey` instead.

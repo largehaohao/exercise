@@ -6,10 +6,20 @@ enum CategoriesNormalizer {
         let categories = try CategoriesRepository.list(context: context)
         var canonicalByName: [String: Category] = [:]
 
+        // Fetched directly: `category.exercises` can lag for objects inserted
+        // in this context, and the cascade delete below would then take any
+        // exercise the stale inverse array missed.
+        let allExercises = try context.fetch(FetchDescriptor<Exercise>())
+        var exercisesByCategory: [PersistentIdentifier: [Exercise]] = [:]
+        for exercise in allExercises {
+            guard let id = exercise.category?.persistentModelID else { continue }
+            exercisesByCategory[id, default: []].append(exercise)
+        }
+
         for category in categories {
             let normalized = normalizeName(category.name)
             if let canonical = canonicalByName[normalized] {
-                for exercise in category.exercises {
+                for exercise in exercisesByCategory[category.persistentModelID] ?? [] {
                     exercise.category = canonical
                 }
                 context.delete(category)
@@ -31,16 +41,16 @@ enum CategoriesNormalizer {
         var canonicalExerciseByKey: [String: Exercise] = [:]
         var replacedExercises: [PersistentIdentifier: Exercise] = [:]
 
+        // Keyed on the exercise's natural identity (category + group + name),
+        // which is exactly what the seeder reproduces on a rebuilt store.
+        var replacedUUIDs: [String: Exercise] = [:]
         for exercise in exercises {
-            guard let category = exercise.category else { continue }
-            let key = [
-                category.persistentModelID.uriString,
-                normalizeName(exercise.groupLabel),
-                normalizeName(exercise.name),
-            ].joined(separator: ":")
+            guard exercise.category != nil else { continue }
+            let key = exercise.naturalKey
 
             if let canonical = canonicalExerciseByKey[key] {
                 replacedExercises[exercise.persistentModelID] = canonical
+                replacedUUIDs[exercise.uuid] = canonical
                 context.delete(exercise)
             } else {
                 canonicalExerciseByKey[key] = exercise
@@ -56,25 +66,18 @@ enum CategoriesNormalizer {
                 }
             }
 
-            let uriReplacements = Dictionary(
-                uniqueKeysWithValues: replacedExercises.map {
-                    ($0.key.uriString, $0.value.persistentModelID.uriString)
-                }
-            )
             let templates = try context.fetch(FetchDescriptor<WorkoutTemplate>())
             for template in templates {
                 var seen = Set<String>()
                 template.items = template.items.compactMap { item in
-                    let exerciseId = uriReplacements[item.exercisePersistentID] ?? item.exercisePersistentID
-                    if seen.contains(exerciseId) { return nil }
-                    seen.insert(exerciseId)
-                    if exerciseId != item.exercisePersistentID {
-                        return TemplateItemSnapshot(
-                            exercisePersistentID: exerciseId,
-                            nameSnapshot: item.nameSnapshot
-                        )
-                    }
-                    return item
+                    let canonical = replacedUUIDs[item.exerciseUUID]
+                    let resolvedUUID = canonical?.uuid ?? item.exerciseUUID
+                    guard seen.insert(resolvedUUID).inserted else { return nil }
+                    guard let canonical else { return item }
+                    return TemplatesRepository.snapshot(
+                        for: canonical,
+                        nameOverride: item.nameSnapshot
+                    )
                 }
             }
         }

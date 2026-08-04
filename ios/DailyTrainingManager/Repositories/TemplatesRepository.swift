@@ -18,6 +18,53 @@ enum TemplatesRepository {
         return try context.fetch(descriptor).first
     }
 
+    static func snapshot(for exercise: Exercise, nameOverride: String? = nil) -> TemplateItemSnapshot {
+        TemplateItemSnapshot(
+            exerciseUUID: exercise.uuid,
+            naturalKey: exercise.naturalKey,
+            nameSnapshot: nameOverride ?? exercise.name
+        )
+    }
+
+    /// Resolves snapshots back to live exercises, most-precise match first:
+    /// stable uuid, then content-derived natural key (survives store rebuilds),
+    /// then a plain name match for templates written by older builds.
+    static func resolve(
+        snapshots: [TemplateItemSnapshot],
+        in context: ModelContext
+    ) throws -> (found: [Exercise], missing: Int) {
+        let all = try context.fetch(FetchDescriptor<Exercise>())
+        var byUUID: [String: Exercise] = [:]
+        var byNatural: [String: Exercise] = [:]
+        var byName: [String: Exercise] = [:]
+        for exercise in all {
+            byUUID[exercise.uuid] = exercise
+            byNatural[exercise.naturalKey] = exercise
+            byName[normalized(exercise.name)] = exercise
+        }
+
+        var found: [Exercise] = []
+        var missing = 0
+        var seen = Set<PersistentIdentifier>()
+        for snapshot in snapshots {
+            let match = (snapshot.exerciseUUID.isEmpty ? nil : byUUID[snapshot.exerciseUUID])
+                ?? (snapshot.naturalKey.isEmpty ? nil : byNatural[snapshot.naturalKey])
+                ?? byName[normalized(snapshot.nameSnapshot)]
+            guard let match else {
+                missing += 1
+                continue
+            }
+            if seen.insert(match.persistentModelID).inserted {
+                found.append(match)
+            }
+        }
+        return (found, missing)
+    }
+
+    private static func normalized(_ value: String) -> String {
+        value.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+    }
+
     static func saveSessionAsTemplate(
         context: ModelContext,
         session: TrainingSession,
@@ -28,18 +75,14 @@ enum TemplatesRepository {
         let items = SessionsRepository.listItems(session: session)
             .compactMap { item -> TemplateItemSnapshot? in
                 guard let exercise = item.exercise else { return nil }
-                return TemplateItemSnapshot(
-                    exercisePersistentID: exercise.persistentModelID.uriString,
-                    nameSnapshot: item.name
-                )
+                return snapshot(for: exercise, nameOverride: item.name)
             }
 
         if overwrite, let existing = try findByName(context: context, name: trimmed) {
             existing.items = items
             existing.createdAt = .now
         } else {
-            let template = WorkoutTemplate(name: trimmed, items: items)
-            context.insert(template)
+            context.insert(WorkoutTemplate(name: trimmed, items: items))
         }
         try context.save()
     }
@@ -49,13 +92,12 @@ enum TemplatesRepository {
         name: String,
         exercises: [Exercise]
     ) throws {
-        let items = exercises.map {
-            TemplateItemSnapshot(
-                exercisePersistentID: $0.persistentModelID.uriString,
-                nameSnapshot: $0.name
+        context.insert(
+            WorkoutTemplate(
+                name: name.trimmingCharacters(in: .whitespacesAndNewlines),
+                items: exercises.map { snapshot(for: $0) }
             )
-        }
-        context.insert(WorkoutTemplate(name: name.trimmingCharacters(in: .whitespacesAndNewlines), items: items))
+        )
         try context.save()
     }
 
@@ -66,12 +108,7 @@ enum TemplatesRepository {
         exercises: [Exercise]
     ) throws {
         template.name = name.trimmingCharacters(in: .whitespacesAndNewlines)
-        template.items = exercises.map {
-            TemplateItemSnapshot(
-                exercisePersistentID: $0.persistentModelID.uriString,
-                nameSnapshot: $0.name
-            )
-        }
+        template.items = exercises.map { snapshot(for: $0) }
         try context.save()
     }
 
@@ -91,24 +128,22 @@ enum TemplatesRepository {
             try SessionsRepository.clearItems(context: context, session: session)
         }
 
-        let allExercises = try context.fetch(FetchDescriptor<Exercise>())
-        let exerciseByURI = Dictionary(uniqueKeysWithValues: allExercises.map {
-            ($0.persistentModelID.uriString, $0)
-        })
+        let resolved = try resolve(snapshots: template.items, in: context)
+        let result = try SessionsRepository.addExercises(
+            context: context,
+            session: session,
+            exercises: resolved.found
+        )
 
-        var live: [Exercise] = []
-        var skippedMissing = 0
-        for item in template.items {
-            if let exercise = exerciseByURI[item.exercisePersistentID] {
-                live.append(exercise)
-            } else {
-                skippedMissing += 1
-            }
+        // Self-heal: rewrite the template with current stable keys so legacy
+        // or partially-resolved templates stop degrading over time.
+        if !resolved.found.isEmpty {
+            template.items = resolved.found.map { snapshot(for: $0) }
+            try context.save()
         }
 
-        let result = try SessionsRepository.addExercises(context: context, session: session, exercises: live)
-        let notice = skippedMissing > 0 ? "已跳过 \(skippedMissing) 个已删除动作" : nil
-        return (result.added, skippedMissing, notice)
+        let notice = resolved.missing > 0 ? "已跳过 \(resolved.missing) 个已删除动作" : nil
+        return (result.added, resolved.missing, notice)
     }
 
     static func copySessionToDate(
@@ -130,20 +165,24 @@ enum TemplatesRepository {
         }
 
         let sourceItems = SessionsRepository.listItems(session: source)
-        let exercises = sourceItems.compactMap(\.exercise)
-        let addResult = try SessionsRepository.addExercises(context: context, session: target, exercises: exercises)
+        let addResult = try SessionsRepository.addExercises(
+            context: context,
+            session: target,
+            exercises: sourceItems.compactMap(\.exercise)
+        )
 
-        let existingKeys = Set(
-            SessionsRepository.listItems(session: target).map { item in
-                item.exercise?.persistentModelID.uriString ?? "name:\(item.name)"
-            }
+        // Items whose library exercise was deleted survive only as name
+        // snapshots; copy those across by name so history stays intact.
+        var existingNames = Set(
+            SessionsRepository.listItems(session: target)
+                .filter { $0.exercise == nil }
+                .map { normalized($0.name) }
         )
         var sortOrder = (SessionsRepository.listItems(session: target).map(\.sortOrder).max() ?? -1) + 1
         var snapshotAdded = 0
 
         for item in sourceItems where item.exercise == nil {
-            let key = "name:\(item.name)"
-            if existingKeys.contains(key) { continue }
+            guard existingNames.insert(normalized(item.name)).inserted else { continue }
             let copy = SessionItem(
                 session: target,
                 exercise: nil,
@@ -158,8 +197,10 @@ enum TemplatesRepository {
             target.items.append(copy)
         }
 
-        target.updatedAt = .now
-        try context.save()
+        if snapshotAdded > 0 {
+            target.updatedAt = .now
+            try context.save()
+        }
         return addResult.added + snapshotAdded
     }
 }

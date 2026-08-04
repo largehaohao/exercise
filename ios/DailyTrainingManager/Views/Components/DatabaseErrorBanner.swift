@@ -2,6 +2,9 @@ import SwiftData
 import SwiftUI
 
 enum DatabaseBootstrap {
+    /// Main-actor isolated: seeding runs on `container.mainContext` and the
+    /// failure path publishes to `AppState`, which drives the view tree.
+    @MainActor
     static func makeContainer() -> ModelContainer {
         do {
             let container = try ModelContainerFactory.make()
@@ -33,7 +36,11 @@ struct DatabaseErrorBanner: View {
             }
             .padding(.horizontal, 12)
             .padding(.vertical, 10)
-            .background(Color.orange.opacity(0.12))
+            .frame(maxWidth: .infinity)
+            // Opaque-enough backing since this now overlays live content.
+            .background(.regularMaterial)
+            .background(Color.orange.opacity(0.18))
+            .transition(.move(edge: .top).combined(with: .opacity))
         }
     }
 }

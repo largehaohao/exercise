@@ -55,12 +55,14 @@ enum CategoriesRepository {
 enum RepositoryError: LocalizedError {
     case emptyName
     case duplicateName
+    case duplicateExercise
     case notFound
 
     var errorDescription: String? {
         switch self {
         case .emptyName: return "名称不能为空"
         case .duplicateName: return "已存在同名分类"
+        case .duplicateExercise: return "该分组下已存在同名动作"
         case .notFound: return "未找到记录"
         }
     }

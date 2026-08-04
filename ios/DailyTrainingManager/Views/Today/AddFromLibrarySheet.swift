@@ -191,7 +191,7 @@ private struct ExercisePickerRow: View {
         Button(action: onToggle) {
             HStack {
                 Image(systemName: isSelected ? "checkmark.square.fill" : "square")
-                    .foregroundStyle(isDisabled ? .tertiary : .accent)
+                    .foregroundStyle(isDisabled ? AnyShapeStyle(.tertiary) : AnyShapeStyle(Color.accentColor))
                 Text(exercise.name)
                 if isDisabled {
                     Spacer()

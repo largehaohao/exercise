@@ -14,7 +14,10 @@ struct CopyTemplateSheet: View {
     @State private var tab: CopyTab = .copy
     @State private var mode: ApplyMode = .append
     @State private var sourceDate = Date()
-    @State private var templates: [WorkoutTemplate] = []
+    // @Query keeps the list live, so deleting a template updates the sheet
+    // without a manual refetch (which previously left stale rows on screen).
+    @Query(sort: \WorkoutTemplate.createdAt, order: .reverse)
+    private var templates: [WorkoutTemplate]
     @State private var selectedTemplate: WorkoutTemplate?
     @State private var templateName = ""
     @State private var notice: String?
@@ -102,7 +105,6 @@ struct CopyTemplateSheet: View {
                 }
             }
         }
-        .onAppear(perform: loadTemplates)
         .confirmDialog(
             title: "覆盖今日列表？",
             message: "目标日已有动作，覆盖将清空后写入。",
@@ -134,14 +136,6 @@ struct CopyTemplateSheet: View {
             Button("好") { errorMessage = nil }
         } message: {
             Text(errorMessage ?? "")
-        }
-    }
-
-    private func loadTemplates() {
-        do {
-            templates = try TemplatesRepository.list(context: context)
-        } catch {
-            errorMessage = error.localizedDescription
         }
     }
 
@@ -220,7 +214,6 @@ struct CopyTemplateSheet: View {
                     name: templateName
                 )
             }
-            loadTemplates()
             tab = .apply
         } catch {
             errorMessage = error.localizedDescription
@@ -233,7 +226,6 @@ struct CopyTemplateSheet: View {
             if selectedTemplate?.persistentModelID == template.persistentModelID {
                 selectedTemplate = nil
             }
-            loadTemplates()
         } catch {
             errorMessage = error.localizedDescription
         }

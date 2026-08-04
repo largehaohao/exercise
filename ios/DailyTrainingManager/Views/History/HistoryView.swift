@@ -55,6 +55,9 @@ struct HistoryView: View {
                     }
                 }
                 .padding()
+                // Keeps content readable on iPad/landscape.
+                .frame(maxWidth: 700)
+                .frame(maxWidth: .infinity)
             }
             .navigationTitle("历史统计")
         }

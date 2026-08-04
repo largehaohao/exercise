@@ -2,22 +2,34 @@ import Foundation
 import SwiftData
 
 enum ModelContainerFactory {
-    static func make(inMemory: Bool = false) throws -> ModelContainer {
-        let schema = Schema([
-            Category.self,
-            Exercise.self,
-            TrainingSession.self,
-            SessionItem.self,
-            WorkoutTemplate.self,
-            AppMeta.self,
-        ])
-        let config = ModelConfiguration(isStoredInMemoryOnly: inMemory)
-        let container = try ModelContainer(for: schema, configurations: [config])
-        let context = ModelContext(container)
-        try SeedService.seedIfNeeded(context: context)
-        if !inMemory {
-            try CategoriesNormalizer.normalize(context: context)
+    static let schema = Schema([
+        Category.self,
+        Exercise.self,
+        TrainingSession.self,
+        SessionItem.self,
+        WorkoutTemplate.self,
+        AppMeta.self,
+    ])
+
+    /// Builds the app container. Pass `url` to point at a specific store file —
+    /// tests use it to reopen the same store across container lifetimes.
+    @MainActor
+    static func make(inMemory: Bool = false, url: URL? = nil) throws -> ModelContainer {
+        let config: ModelConfiguration
+        if let url {
+            config = ModelConfiguration(schema: schema, url: url)
+        } else {
+            config = ModelConfiguration(schema: schema, isStoredInMemoryOnly: inMemory)
         }
+        let container = try ModelContainer(for: schema, configurations: [config])
+
+        // Seed and normalize on the context the views actually observe, so
+        // SwiftUI sees the inserts instead of a detached context's changes.
+        let context = container.mainContext
+        try SeedService.seedIfNeeded(context: context)
+        // Backfills uuids for rows created before the attribute existed.
+        try StableIdentifierBackfill.run(context: context)
+        try CategoriesNormalizer.normalize(context: context)
         return container
     }
 }

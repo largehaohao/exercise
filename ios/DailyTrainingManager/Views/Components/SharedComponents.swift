@@ -43,16 +43,24 @@ extension View {
 struct ProgressBar: View {
     let rate: Double
 
+    private var clamped: Double { min(max(rate, 0), 1) }
+
     var body: some View {
-        GeometryReader { geo in
-            ZStack(alignment: .leading) {
-                Capsule().fill(Color.secondary.opacity(0.15))
-                Capsule()
-                    .fill(Color.accentColor)
-                    .frame(width: geo.size.width * min(max(rate, 0), 1))
+        // A plain GeometryReader here forced an extra layout pass and greedily
+        // claimed width; a ratio-based overlay measures nothing.
+        Capsule()
+            .fill(Color.secondary.opacity(0.15))
+            .frame(height: 6)
+            .overlay(alignment: .leading) {
+                GeometryReader { geo in
+                    Capsule()
+                        .fill(Color.accentColor)
+                        .frame(width: geo.size.width * clamped)
+                }
             }
-        }
-        .frame(height: 6)
+            .accessibilityElement()
+            .accessibilityLabel("完成进度")
+            .accessibilityValue("\(Int((clamped * 100).rounded()))%")
     }
 }
 

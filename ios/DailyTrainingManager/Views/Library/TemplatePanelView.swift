@@ -271,12 +271,18 @@ struct TemplateDetailView: View {
     let onDelete: () -> Void
 
     private var groupedItems: [(label: String, items: [TemplateItemSnapshot])] {
-        let exerciseByURI = Dictionary(uniqueKeysWithValues: allExercises.map {
-            ($0.persistentModelID.uriString, $0)
-        })
+        let byUUID = Dictionary(
+            allExercises.map { ($0.uuid, $0) },
+            uniquingKeysWith: { first, _ in first }
+        )
+        let byNatural = Dictionary(
+            allExercises.map { ($0.naturalKey, $0) },
+            uniquingKeysWith: { first, _ in first }
+        )
         var map: [String: [TemplateItemSnapshot]] = [:]
         for item in template.items {
-            let group = exerciseByURI[item.exercisePersistentID]?.groupLabel ?? "未分组"
+            let match = byUUID[item.exerciseUUID] ?? byNatural[item.naturalKey]
+            let group = match?.groupLabel ?? "未分组"
             map[group, default: []].append(item)
         }
         return map.keys.sorted().map { key in
@@ -451,10 +457,13 @@ struct TemplateEditorView: View {
         case .create:
             selectedExerciseIDs = []
         case .edit(let template), .duplicate(let template):
-            let uris = Set(template.items.map(\.exercisePersistentID))
-            selectedExerciseIDs = Set(allExercises.filter {
-                uris.contains($0.persistentModelID.uriString)
-            }.map(\.persistentModelID))
+            let uuids = Set(template.items.map(\.exerciseUUID).filter { !$0.isEmpty })
+            let naturals = Set(template.items.map(\.naturalKey).filter { !$0.isEmpty })
+            selectedExerciseIDs = Set(
+                allExercises
+                    .filter { uuids.contains($0.uuid) || naturals.contains($0.naturalKey) }
+                    .map(\.persistentModelID)
+            )
         }
     }
 

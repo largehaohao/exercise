@@ -6,8 +6,9 @@ struct ContentView: View {
     @State private var selectedDate = DateFormatting.todayYmd()
 
     var body: some View {
-        VStack(spacing: 0) {
-            DatabaseErrorBanner()
+        // The banner overlays the top rather than sitting in a VStack above
+        // the TabView, which permanently shifted every tab's content down.
+        Group {
             TabView(selection: $selectedTab) {
                 TodayView(date: $selectedDate)
                     .tabItem {
@@ -36,6 +37,9 @@ struct ContentView: View {
                 }
                 .tag(AppTab.history)
             }
+        }
+        .overlay(alignment: .top) {
+            DatabaseErrorBanner()
         }
     }
 }
