@@ -53,7 +53,7 @@ enum SyncClock {
     }
 
     static func save(context: ModelContext) throws {
-        touch(context)
+        touch(context: context)
         try context.save()
     }
 }

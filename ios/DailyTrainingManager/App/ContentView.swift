@@ -57,7 +57,7 @@ struct ContentView: View {
             DatabaseErrorBanner()
         }
         .sheet(isPresented: $showAccount) {
-            AccountView(onDataChanged: { dataEpoch += 1 })
+            AccountView(isPresented: $showAccount, onDataChanged: { dataEpoch += 1 })
         }
     }
 }

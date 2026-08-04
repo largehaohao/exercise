@@ -5,7 +5,7 @@ enum AuthService {
         let res: AuthResponseDTO = try await APIClient.request(
             path: "api/v1/auth/register",
             method: "POST",
-            body: Creds(username: username, password: password),
+            body: AuthCreds(username: username, password: password),
             authed: false
         )
         try KeychainStore.saveToken(res.token)
@@ -16,7 +16,7 @@ enum AuthService {
         let res: AuthResponseDTO = try await APIClient.request(
             path: "api/v1/auth/login",
             method: "POST",
-            body: Creds(username: username, password: password),
+            body: AuthCreds(username: username, password: password),
             authed: false
         )
         try KeychainStore.saveToken(res.token)
@@ -35,9 +35,4 @@ enum AuthService {
     static var isLoggedIn: Bool {
         KeychainStore.loadToken() != nil
     }
-}
-
-private struct Creds: Encodable {
-    let username: String
-    let password: String
 }

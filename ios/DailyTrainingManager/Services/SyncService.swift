@@ -14,6 +14,7 @@ enum SyncResult: Equatable {
     case conflict(remoteUpdatedAt: Int64)
 }
 
+/// Network stays off the main actor; SwiftData access is confined to MainActor hops.
 enum SyncService {
     static func plan(localUpdatedAt: Int64, remoteUpdatedAt: Int64, remoteHasData: Bool) -> SyncPlan {
         if !remoteHasData {
@@ -25,16 +26,19 @@ enum SyncService {
         return .noop
     }
 
+    @MainActor
     static func run(context: ModelContext) async throws -> SyncResult {
         let remote: SyncSnapshotDTO = try await APIClient.request(path: "api/v1/sync")
+        try Task.checkCancellation()
+
         let localUpdatedAt = try SyncClock.get(context: context)
-        let plan = plan(
+        let decided = plan(
             localUpdatedAt: localUpdatedAt,
             remoteUpdatedAt: remote.updatedAt,
             remoteHasData: remote.data != nil
         )
 
-        switch plan {
+        switch decided {
         case .noop:
             return .idle
         case .pull:
@@ -47,12 +51,16 @@ enum SyncService {
             return .pulled
         case .push(let localAt):
             let data = try SnapshotCodec.export(context: context)
+            try Task.checkCancellation()
+            // Yield so toolbar "关闭" can run before we encode/upload.
+            await Task.yield()
             do {
                 let saved: SyncSnapshotDTO = try await APIClient.request(
                     path: "api/v1/sync",
                     method: "PUT",
                     body: PutSyncBody(updatedAt: localAt, data: data, force: false)
                 )
+                try Task.checkCancellation()
                 try SyncClock.set(context: context, updatedAt: saved.updatedAt)
                 try context.save()
                 return .pushed
@@ -62,6 +70,7 @@ enum SyncService {
         }
     }
 
+    @MainActor
     static func resolveUseCloud(context: ModelContext) async throws {
         let remote: SyncSnapshotDTO = try await APIClient.request(path: "api/v1/sync")
         guard let data = remote.data else { return }
@@ -72,9 +81,11 @@ enum SyncService {
         )
     }
 
+    @MainActor
     static func resolveOverwriteCloud(context: ModelContext) async throws {
         let localAt = max(try SyncClock.get(context: context), Int64(Date().timeIntervalSince1970 * 1000))
         let data = try SnapshotCodec.export(context: context)
+        await Task.yield()
         let saved: SyncSnapshotDTO = try await APIClient.request(
             path: "api/v1/sync",
             method: "PUT",

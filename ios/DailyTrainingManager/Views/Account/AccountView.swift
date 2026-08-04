@@ -3,7 +3,7 @@ import SwiftUI
 
 struct AccountView: View {
     @Environment(\.modelContext) private var modelContext
-    @Environment(\.dismiss) private var dismiss
+    @Binding var isPresented: Bool
 
     @State private var user: CloudUserDTO?
     @State private var mode: AuthMode = .login
@@ -14,6 +14,7 @@ struct AccountView: View {
     @State private var message: String?
     @State private var error: String?
     @State private var conflict = false
+    @State private var workTask: Task<Void, Never>?
 
     var onDataChanged: (() -> Void)?
 
@@ -24,27 +25,44 @@ struct AccountView: View {
     var body: some View {
         NavigationStack {
             Form {
+                if busy {
+                    Section {
+                        Button("取消同步并关闭", role: .destructive) {
+                            forceClose()
+                        }
+                    }
+                }
+
                 if let user {
                     Section("当前账号") {
                         Text(user.username)
                         Text("本地优先：离线可继续使用；同步按更新时间整库覆盖。")
                             .font(.footnote)
                             .foregroundStyle(.secondary)
+                        Text("API: \(APIClient.baseURL.absoluteString)")
+                            .font(.caption2)
+                            .foregroundStyle(.tertiary)
                     }
                     Section {
                         if conflict {
-                            Button("使用云端") { Task { await useCloud() } }
-                                .disabled(busy)
-                            Button("覆盖云端") { Task { await overwriteCloud() } }
-                                .disabled(busy)
+                            Button("使用云端") {
+                                startWork { await useCloud() }
+                            }
+                            .disabled(busy)
+                            Button("覆盖云端") {
+                                startWork { await overwriteCloud() }
+                            }
+                            .disabled(busy)
                         } else {
                             Button(busy ? "同步中…" : "立即同步") {
-                                Task { await syncNow() }
+                                startWork { await syncNow() }
                             }
                             .disabled(busy)
                             Button("退出登录", role: .destructive) {
+                                cancelWork()
                                 AuthService.logout()
                                 self.user = nil
+                                busy = false
                                 message = "已退出登录（本地数据仍保留）"
                             }
                         }
@@ -64,7 +82,7 @@ struct AccountView: View {
                             SecureField("确认密码", text: $confirmation)
                         }
                         Button(mode == .register ? "注册并同步" : "登录并同步") {
-                            Task { await authenticate() }
+                            startWork { await authenticate() }
                         }
                         .disabled(busy)
                     }
@@ -84,11 +102,32 @@ struct AccountView: View {
             .navigationTitle("账号与同步")
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
-                    Button("关闭") { dismiss() }
+                    Button("关闭") { forceClose() }
                 }
             }
+            .presentationDragIndicator(.visible)
             .task { await refreshUser() }
+            .onDisappear { cancelWork() }
         }
+    }
+
+    private func forceClose() {
+        cancelWork()
+        isPresented = false
+    }
+
+    private func startWork(_ operation: @escaping @MainActor () async -> Void) {
+        cancelWork()
+        busy = true
+        workTask = Task { @MainActor in
+            await operation()
+        }
+    }
+
+    private func cancelWork() {
+        workTask?.cancel()
+        workTask = nil
+        busy = false
     }
 
     private func refreshUser() async {
@@ -99,6 +138,7 @@ struct AccountView: View {
         do {
             user = try await AuthService.me()
         } catch {
+            if error is CancellationError { return }
             AuthService.logout()
             user = nil
         }
@@ -109,14 +149,15 @@ struct AccountView: View {
         message = nil
         guard password.count >= 6 else {
             error = "密码至少需要 6 位"
+            busy = false
             return
         }
         if mode == .register, password != confirmation {
             error = "两次输入的密码不一致"
+            busy = false
             return
         }
-        busy = true
-        defer { busy = false }
+        defer { if !Task.isCancelled { busy = false } }
         do {
             let loggedIn: CloudUserDTO
             if mode == .register {
@@ -124,23 +165,30 @@ struct AccountView: View {
             } else {
                 loggedIn = try await AuthService.login(username: username, password: password)
             }
+            try Task.checkCancellation()
             user = loggedIn
             password = ""
             confirmation = ""
             message = "登录成功，正在同步…"
-            await syncNow()
+            await syncNow(managingBusy: false)
+        } catch is CancellationError {
+            message = "已取消"
         } catch {
             self.error = error.localizedDescription
+            message = nil
         }
     }
 
-    private func syncNow() async {
-        busy = true
-        defer { busy = false }
+    private func syncNow(managingBusy: Bool = true) async {
+        if managingBusy {
+            busy = true
+        }
+        defer { if managingBusy, !Task.isCancelled { busy = false } }
         error = nil
         conflict = false
         do {
             let result = try await SyncService.run(context: modelContext)
+            try Task.checkCancellation()
             switch result {
             case .idle:
                 message = "已是最新"
@@ -154,31 +202,38 @@ struct AccountView: View {
                 conflict = true
                 message = "云端数据较新，请选择保留哪一侧"
             }
+        } catch is CancellationError {
+            message = "同步已取消"
         } catch {
             self.error = error.localizedDescription
+            message = nil
         }
     }
 
     private func useCloud() async {
-        busy = true
-        defer { busy = false }
+        defer { if !Task.isCancelled { busy = false } }
         do {
             try await SyncService.resolveUseCloud(context: modelContext)
+            try Task.checkCancellation()
             conflict = false
             message = "已使用云端数据"
             onDataChanged?()
+        } catch is CancellationError {
+            message = "已取消"
         } catch {
             self.error = error.localizedDescription
         }
     }
 
     private func overwriteCloud() async {
-        busy = true
-        defer { busy = false }
+        defer { if !Task.isCancelled { busy = false } }
         do {
             try await SyncService.resolveOverwriteCloud(context: modelContext)
+            try Task.checkCancellation()
             conflict = false
             message = "已用本地数据覆盖云端"
+        } catch is CancellationError {
+            message = "已取消"
         } catch {
             self.error = error.localizedDescription
         }

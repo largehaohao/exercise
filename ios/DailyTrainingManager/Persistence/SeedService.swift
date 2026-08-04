@@ -94,6 +94,10 @@ enum SeedService {
         if try context.fetch(metaDescriptor).first == nil {
             context.insert(AppMeta(key: seedFlag, value: "1"))
         }
+        try SyncClock.set(
+            context: context,
+            updatedAt: Int64(Date().timeIntervalSince1970 * 1000)
+        )
         try context.save()
     }
 }
