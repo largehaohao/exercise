@@ -3,7 +3,7 @@ import SwiftData
 
 enum TemplatesRepository {
     static func list(context: ModelContext) throws -> [WorkoutTemplate] {
-        var descriptor = FetchDescriptor<WorkoutTemplate>(
+        let descriptor = FetchDescriptor<WorkoutTemplate>(
             sortBy: [SortDescriptor(\.createdAt, order: .reverse)]
         )
         return try context.fetch(descriptor)

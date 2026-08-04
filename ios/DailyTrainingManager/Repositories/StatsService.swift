@@ -27,7 +27,7 @@ struct RecentProgressPoint: Identifiable {
 
 enum StatsService {
     static func listSessionsWithProgress(context: ModelContext) throws -> [SessionProgressRow] {
-        var descriptor = FetchDescriptor<TrainingSession>(
+        let descriptor = FetchDescriptor<TrainingSession>(
             sortBy: [SortDescriptor(\.date, order: .reverse)]
         )
         let sessions = try context.fetch(descriptor)

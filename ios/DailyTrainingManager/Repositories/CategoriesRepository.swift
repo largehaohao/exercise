@@ -3,7 +3,7 @@ import SwiftData
 
 enum CategoriesRepository {
     static func list(context: ModelContext) throws -> [Category] {
-        var descriptor = FetchDescriptor<Category>(
+        let descriptor = FetchDescriptor<Category>(
             sortBy: [SortDescriptor(\.sortOrder)]
         )
         return try context.fetch(descriptor)

@@ -26,20 +26,7 @@ struct AddFromLibrarySheet: View {
     }
 
     private var grouped: [(label: String, items: [Exercise])] {
-        var groups: [(String, [Exercise])] = []
-        var current = ""
-        var bucket: [Exercise] = []
-        for exercise in filteredExercises {
-            if exercise.groupLabel != current {
-                if !bucket.isEmpty { groups.append((current, bucket)) }
-                current = exercise.groupLabel
-                bucket = [exercise]
-            } else {
-                bucket.append(exercise)
-            }
-        }
-        if !bucket.isEmpty { groups.append((current, bucket)) }
-        return groups
+        ExerciseGrouping.byLabel(filteredExercises)
     }
 
     private var selectableIDs: [PersistentIdentifier] {
@@ -50,91 +37,101 @@ struct AddFromLibrarySheet: View {
 
     var body: some View {
         NavigationStack {
-            VStack(spacing: 0) {
-                if selectedCategory == nil {
-                    List(categories, id: \.persistentModelID) { category in
-                        Button {
-                            selectedCategory = category
-                            loadExercises(for: category)
-                        } label: {
-                            HStack {
-                                if let emoji = category.emoji { Text(emoji) }
-                                Text(category.name)
-                                Spacer()
-                                Text("\(category.exercises.count)")
-                                    .foregroundStyle(.secondary)
-                            }
-                        }
-                    }
-                } else {
-                    List {
-                        ForEach(grouped, id: \.label) { group in
-                            Section(group.label) {
-                                ForEach(group.items, id: \.persistentModelID) { exercise in
-                                    let disabled = existingExerciseIDs.contains(exercise.persistentModelID)
-                                    Button {
-                                        guard !disabled else { return }
-                                        toggle(exercise)
-                                    } label: {
-                                        HStack {
-                                            Image(systemName: selectedIDs.contains(exercise.persistentModelID) ? "checkmark.square.fill" : "square")
-                                                .foregroundStyle(disabled ? .tertiary : .accent)
-                                            Text(exercise.name)
-                                            if disabled {
-                                                Spacer()
-                                                Text("已添加").font(.caption).foregroundStyle(.secondary)
-                                            }
-                                        }
-                                    }
-                                    .disabled(disabled)
-                                }
-                            }
-                        }
-                    }
-                    .searchable(text: $search, prompt: "搜索动作")
-                    .toolbar {
-                        ToolbarItem(placement: .topBarLeading) {
-                            Button("返回") {
-                                selectedCategory = nil
-                                exercises = []
-                                selectedIDs.removeAll()
-                                search = ""
-                            }
-                        }
-                        ToolbarItem(placement: .topBarTrailing) {
-                            Button(selectedIDs.count == selectableIDs.count && !selectableIDs.isEmpty ? "取消全选" : "全选") {
-                                if selectedIDs.count == selectableIDs.count {
-                                    selectedIDs.removeAll()
-                                } else {
-                                    selectedIDs = Set(selectableIDs)
-                                }
-                            }
-                            .disabled(selectableIDs.isEmpty)
-                        }
-                    }
-                }
+            content
+                .navigationTitle(selectedCategory?.name ?? "选择分类")
+                .toolbar { sheetToolbar }
+        }
+        .onAppear(perform: loadCategories)
+        .alert("操作失败", isPresented: errorBinding) {
+            Button("好") { errorMessage = nil }
+        } message: {
+            Text(errorMessage ?? "")
+        }
+    }
+
+    @ViewBuilder
+    private var content: some View {
+        if selectedCategory == nil {
+            categoryList
+        } else {
+            exerciseList
+        }
+    }
+
+    private var categoryList: some View {
+        List(categories, id: \.persistentModelID) { category in
+            Button {
+                selectedCategory = category
+                loadExercises(for: category)
+            } label: {
+                CategoryPickerRow(category: category)
             }
-            .navigationTitle(selectedCategory?.name ?? "选择分类")
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) {
-                    Button("关闭") { dismiss() }
-                }
-                if selectedCategory != nil {
-                    ToolbarItem(placement: .confirmationAction) {
-                        Button("添加 (\(selectedIDs.count))") { addSelected() }
-                            .disabled(selectedIDs.isEmpty || appState.mutatingDisabled)
+        }
+    }
+
+    private var exerciseList: some View {
+        List {
+            ForEach(grouped, id: \.label) { group in
+                Section(group.label) {
+                    ForEach(group.items, id: \.persistentModelID) { exercise in
+                        ExercisePickerRow(
+                            exercise: exercise,
+                            isSelected: selectedIDs.contains(exercise.persistentModelID),
+                            isDisabled: existingExerciseIDs.contains(exercise.persistentModelID),
+                            onToggle: { toggle(exercise) }
+                        )
                     }
                 }
             }
         }
-        .onAppear(perform: loadCategories)
-        .alert("操作失败", isPresented: Binding(
-            get: { errorMessage != nil },
-            set: { if !$0 { errorMessage = nil } }
-        )) {
-            Button("好") { errorMessage = nil }
-        } message: {
-            Text(errorMessage ?? "")
+        .searchable(text: $search, prompt: "搜索动作")
+        .toolbar { exerciseToolbar }
+    }
+
+    @ToolbarContentBuilder
+    private var sheetToolbar: some ToolbarContent {
+        ToolbarItem(placement: .cancellationAction) {
+            Button("关闭") { dismiss() }
+        }
+        if selectedCategory != nil {
+            ToolbarItem(placement: .confirmationAction) {
+                Button("添加 (\(selectedIDs.count))") { addSelected() }
+                    .disabled(selectedIDs.isEmpty || appState.mutatingDisabled)
+            }
+        }
+    }
+
+    @ToolbarContentBuilder
+    private var exerciseToolbar: some ToolbarContent {
+        ToolbarItem(placement: .topBarLeading) {
+            Button("返回", action: resetCategorySelection)
+        }
+        ToolbarItem(placement: .topBarTrailing) {
+            Button(selectAllTitle) { toggleSelectAll() }
+                .disabled(selectableIDs.isEmpty)
+        }
+    }
+
+    private var selectAllTitle: String {
+        selectedIDs.count == selectableIDs.count && !selectableIDs.isEmpty ? "取消全选" : "全选"
+    }
+
+    private var errorBinding: Binding<Bool> {
+        Binding(get: { errorMessage != nil }, set: { if !$0 { errorMessage = nil } })
+    }
+
+    private func resetCategorySelection() {
+        selectedCategory = nil
+        exercises = []
+        selectedIDs.removeAll()
+        search = ""
+    }
+
+    private func toggleSelectAll() {
+        if selectedIDs.count == selectableIDs.count {
+            selectedIDs.removeAll()
+        } else {
+            selectedIDs = Set(selectableIDs)
         }
     }
 
@@ -167,5 +164,62 @@ struct AddFromLibrarySheet: View {
         } catch {
             errorMessage = error.localizedDescription
         }
+    }
+}
+
+private struct CategoryPickerRow: View {
+    let category: Category
+
+    var body: some View {
+        HStack {
+            if let emoji = category.emoji { Text(emoji) }
+            Text(category.name)
+            Spacer()
+            Text("\(category.exercises.count)")
+                .foregroundStyle(.secondary)
+        }
+    }
+}
+
+private struct ExercisePickerRow: View {
+    let exercise: Exercise
+    let isSelected: Bool
+    let isDisabled: Bool
+    let onToggle: () -> Void
+
+    var body: some View {
+        Button(action: onToggle) {
+            HStack {
+                Image(systemName: isSelected ? "checkmark.square.fill" : "square")
+                    .foregroundStyle(isDisabled ? .tertiary : .accent)
+                Text(exercise.name)
+                if isDisabled {
+                    Spacer()
+                    Text("已添加")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                }
+            }
+        }
+        .disabled(isDisabled)
+    }
+}
+
+private enum ExerciseGrouping {
+    static func byLabel(_ exercises: [Exercise]) -> [(label: String, items: [Exercise])] {
+        var groups: [(String, [Exercise])] = []
+        var current = ""
+        var bucket: [Exercise] = []
+        for exercise in exercises {
+            if exercise.groupLabel != current {
+                if !bucket.isEmpty { groups.append((current, bucket)) }
+                current = exercise.groupLabel
+                bucket = [exercise]
+            } else {
+                bucket.append(exercise)
+            }
+        }
+        if !bucket.isEmpty { groups.append((current, bucket)) }
+        return groups
     }
 }
