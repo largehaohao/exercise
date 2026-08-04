@@ -188,7 +188,15 @@ export function SortableSessionList(props: {
       onDragEnd={handleDragEnd}
     >
       <SortableContext items={ids} strategy={verticalListSortingStrategy}>
-        <div className="session-list sortable">{rows}</div>
+        <div
+          className={
+            props.selecting
+              ? 'session-list sortable selecting'
+              : 'session-list sortable'
+          }
+        >
+          {rows}
+        </div>
       </SortableContext>
     </DndContext>
   )

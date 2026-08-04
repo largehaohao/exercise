@@ -605,11 +605,71 @@ body {
   margin-bottom: 1.5rem;
 }
 
+/* Headings line up with the exercise names rather than the card edge, so the
+   list reads as one left-aligned column instead of two ragged ones. The
+   indent mirrors the row's leading controls: handle + gap + checkbox + gap. */
+.session-list {
+  --row-handle-width: 1.5rem;
+  --row-gap: 0.75rem;
+  /* Must match a row's leading controls exactly:
+     row padding + handle + gap + checkbox + gap. */
+  --row-text-indent: calc(
+    0.25rem + var(--row-handle-width) + var(--row-gap) + 1.15rem +
+      var(--row-gap)
+  );
+}
+
+/* Keeps a full-height drag target while claiming only as much width as the
+   grip glyph needs, so the text column does not start halfway across the
+   card. */
+.session-item .drag-handle {
+  width: var(--row-handle-width);
+  min-width: 0;
+}
+
+/* Select mode swaps the drag handle for a selection checkbox, so a row's
+   leading controls shrink by the handle's width. The indent follows, keeping
+   one left edge in both modes. */
+.session-list.selecting {
+  --row-text-indent: calc(0.25rem + 1.15rem + var(--row-gap));
+}
+
+/* The select-all checkbox lines up with the row checkboxes it governs; its
+   label sits after the category name so the control still explains itself,
+   and the name keeps the shared text edge. */
+.session-list.selecting .category-heading {
+  padding-left: 0.25rem;
+  gap: var(--row-gap);
+}
+
+/* Collapsed to exactly the checkbox's width so the following category name
+   lands on the same edge as the exercise names below it. The control keeps
+   its accessible name from the input's aria-label. */
+.session-list.selecting .category-select-all {
+  gap: 0;
+  width: 1.15rem;
+  /* Sits in the same column as the row checkboxes it governs. */
+  justify-content: flex-start;
+}
+
+.session-list.selecting .category-select-all span {
+  display: none;
+}
+
+/* The UA gives checkboxes their own margin, which offset the text column from
+   the computed indent above. Zeroing it makes the spacing come entirely from
+   the flex gap, so the arithmetic actually holds. */
+.session-item input[type='checkbox'],
+.category-select-all input[type='checkbox'] {
+  margin: 0;
+}
+
 .category-heading {
   display: flex;
   align-items: center;
   gap: 0.75rem;
   margin: 1.5rem 0 0.75rem;
+  padding-left: var(--row-text-indent);
   font-size: 0.95rem;
   font-weight: 700;
   color: var(--text);
@@ -639,7 +699,7 @@ body {
 /* Sub-header inside a category, mirroring the library's grouping. */
 .group-heading {
   margin: 0.9rem 0 0.3rem;
-  padding-left: 0.25rem;
+  padding-left: var(--row-text-indent);
   font-size: 0.75rem;
   font-weight: 600;
   letter-spacing: 0.06em;
@@ -671,7 +731,8 @@ body {
 .session-item {
   display: flex;
   align-items: center;
-  gap: 0.75rem;
+  /* Shared with --row-text-indent so headings track the row's own spacing. */
+  gap: var(--row-gap);
   padding: 0.75rem 0.25rem;
   border-bottom: 1px solid var(--border);
   border-radius: 6px;
@@ -2118,9 +2179,14 @@ button.linkish:hover:not(:disabled) {
     flex-wrap: wrap;
   }
 
+  /* Tighter rows here, so the heading indent has to follow the same gap. */
+  .session-list {
+    --row-gap: 0.5rem;
+  }
+
   .session-item {
     flex-wrap: wrap;
-    gap: 0.5rem;
+    gap: var(--row-gap);
   }
 
   /* Reclaim the card's side padding for the exercise name; at phone widths
