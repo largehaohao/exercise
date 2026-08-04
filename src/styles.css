@@ -605,40 +605,35 @@ body {
   margin-bottom: 1.5rem;
 }
 
-/* Headings line up with the exercise names rather than the card edge, so the
-   list reads as one left-aligned column instead of two ragged ones. The
-   indent mirrors the row's leading controls: handle + gap + checkbox + gap. */
+/* One left edge for the whole list, at the card's own padding: headings start
+   there, and each row's checkbox starts there too. The drag handle is a hover
+   affordance rather than content, so it hangs in the card's padding instead
+   of pushing everything right — otherwise the text column lands in the middle
+   of the card with a wide empty gutter beside every heading. */
 .session-list {
   --row-handle-width: 1.5rem;
   --row-gap: 0.75rem;
-  /* Must match a row's leading controls exactly:
-     row padding + handle + gap + checkbox + gap. */
-  --row-text-indent: calc(
-    0.25rem + var(--row-handle-width) + var(--row-gap) + 1.15rem +
-      var(--row-gap)
-  );
+  /* Checkbox + gap: what sits between the shared edge and the row's text. */
+  --row-text-indent: calc(1.15rem + var(--row-gap));
 }
 
-/* Keeps a full-height drag target while claiming only as much width as the
-   grip glyph needs, so the text column does not start halfway across the
-   card. */
+/* Sits in the card's own padding rather than the content column, so the
+   checkbox below a heading starts on the same edge as the heading. Absolute
+   keeps it out of the flex flow entirely. */
+.session-item {
+  position: relative;
+}
+
 .session-item .drag-handle {
+  position: absolute;
+  left: calc(-1 * var(--row-handle-width));
   width: var(--row-handle-width);
   min-width: 0;
 }
 
-/* Select mode swaps the drag handle for a selection checkbox, so a row's
-   leading controls shrink by the handle's width. The indent follows, keeping
-   one left edge in both modes. */
-.session-list.selecting {
-  --row-text-indent: calc(0.25rem + 1.15rem + var(--row-gap));
-}
-
-/* The select-all checkbox lines up with the row checkboxes it governs; its
-   label sits after the category name so the control still explains itself,
-   and the name keeps the shared text edge. */
+/* The select-all checkbox lines up with the row checkboxes it governs, so the
+   category name lands on the same edge as the exercise names below it. */
 .session-list.selecting .category-heading {
-  padding-left: 0.25rem;
   gap: var(--row-gap);
 }
 
@@ -669,7 +664,6 @@ body {
   align-items: center;
   gap: 0.75rem;
   margin: 1.5rem 0 0.75rem;
-  padding-left: var(--row-text-indent);
   font-size: 0.95rem;
   font-weight: 700;
   color: var(--text);
@@ -699,7 +693,6 @@ body {
 /* Sub-header inside a category, mirroring the library's grouping. */
 .group-heading {
   margin: 0.9rem 0 0.3rem;
-  padding-left: var(--row-text-indent);
   font-size: 0.75rem;
   font-weight: 600;
   letter-spacing: 0.06em;
@@ -718,7 +711,10 @@ body {
   background: var(--surface);
   border: 1px solid var(--border);
   border-radius: var(--radius);
-  padding: 0.75rem 1.15rem 1.15rem;
+  /* Left padding hosts the drag handles, which sit outside the content
+     column so headings and checkboxes can share one edge. */
+  padding: 0.75rem 1.15rem 1.15rem
+    calc(var(--row-handle-width) + var(--row-gap));
   box-shadow: var(--shadow-sm);
 }
 
@@ -733,7 +729,8 @@ body {
   align-items: center;
   /* Shared with --row-text-indent so headings track the row's own spacing. */
   gap: var(--row-gap);
-  padding: 0.75rem 0.25rem;
+  /* No left padding: the checkbox defines the shared left edge. */
+  padding: 0.75rem 0.25rem 0.75rem 0;
   border-bottom: 1px solid var(--border);
   border-radius: 6px;
   cursor: pointer;
@@ -2192,7 +2189,8 @@ button.linkish:hover:not(:disabled) {
   /* Reclaim the card's side padding for the exercise name; at phone widths
      the gutter cost more than it bought. */
   .session-list.sortable {
-    padding-left: 0.6rem;
+    /* Still has to host the drag handles that sit outside the content column. */
+    padding-left: calc(var(--row-handle-width) + var(--row-gap));
     padding-right: 0.6rem;
   }
 
