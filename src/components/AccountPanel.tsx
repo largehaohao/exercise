@@ -77,7 +77,12 @@ export function AccountPanel(props: {
       setPassword('')
       setConfirmation('')
       setMessage('登录成功，正在同步…')
-      await doSync()
+      const outcome = await doSync()
+      // Signing in is done — get out of the way rather than making the user
+      // dismiss the panel. Only a conflict keeps it open, because that needs
+      // a decision. A failed sync does not: the account is signed in, the app
+      // works offline, and the shell already shows the pending state.
+      if (outcome !== 'conflict') props.onClose()
     } catch (err) {
       setError(err instanceof Error ? err.message : '登录失败')
     } finally {
@@ -85,7 +90,8 @@ export function AccountPanel(props: {
     }
   }
 
-  async function doSync() {
+  /** Returns whether the sync finished cleanly, so callers can decide to close. */
+  async function doSync(): Promise<'ok' | 'conflict' | 'error'> {
     setBusy(true)
     setError(undefined)
     setMessage(undefined)
@@ -99,7 +105,9 @@ export function AccountPanel(props: {
       if (result.status === 'conflict') {
         setConflict(true)
         setMessage('云端数据较新，请选择保留哪一侧')
-      } else if (result.status === 'pushed') {
+        return 'conflict'
+      }
+      if (result.status === 'pushed') {
         setMessage('已上传本地数据到云端')
         props.onDataChanged?.()
       } else if (result.status === 'pulled') {
@@ -108,8 +116,10 @@ export function AccountPanel(props: {
       } else {
         setMessage('已是最新')
       }
+      return 'ok'
     } catch (err) {
       setError(err instanceof Error ? err.message : '同步失败')
+      return 'error'
     } finally {
       setBusy(false)
     }
