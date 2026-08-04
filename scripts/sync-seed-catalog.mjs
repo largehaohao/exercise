@@ -23,5 +23,9 @@ const arrayLiteral = match[1]
   .replace(/,\s*(\}|\])/g, '$1') // trailing commas ok in JS
 
 const catalog = Function(`"use strict"; return (${arrayLiteral})`)()
-writeFileSync(outPath, JSON.stringify(catalog, null, 2) + '\n')
+const withGroupOrder = catalog.map((cat) => ({
+  ...cat,
+  groupOrder: Object.keys(cat.groups),
+}))
+writeFileSync(outPath, JSON.stringify(withGroupOrder, null, 2) + '\n')
 console.log(`Wrote ${outPath} (${catalog.length} categories)`)
