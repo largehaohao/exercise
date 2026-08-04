@@ -84,12 +84,10 @@ def main() -> None:
         resource_phase.append(f"\t\t\t\t{bid} /* {path.name} in Resources */,")
 
     for path in APP_ASSET_CATALOGS:
-        rel = path.relative_to(IOS / PROJECT_NAME / "Resources").as_posix()
+        rel = path.relative_to(IOS / PROJECT_NAME).as_posix()
         rid = ref_id(path)
         bid = build_id(path, "assetcatalog")
-        file_refs.append(
-            f"\t\t{rid} /* {path.name} */ = {{isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = \"{rel}\"; sourceTree = \"<group>\"; }};"
-        )
+        file_refs.append(pbx_file_ref(path, "assetcatalog"))
         build_files_resources.append(
             f"\t\t{bid} /* {path.name} in Resources */ = {{isa = PBXBuildFile; fileRef = {rid} /* {path.name} */; }};"
         )

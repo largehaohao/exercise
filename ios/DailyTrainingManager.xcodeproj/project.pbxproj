@@ -73,7 +73,7 @@
 		79E8220F4829E2C00960B1EA /* DateFormattingTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "DateFormattingTests.swift"; sourceTree = "<group>"; };
 		5AA346E3CEBF17822717EC4C /* RepositoryTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "RepositoryTests.swift"; sourceTree = "<group>"; };
 		A27DBD9280A7A176A70A3250 /* SeedCatalog.json */ = {isa = PBXFileReference; lastKnownFileType = text.json; path = "Resources/SeedCatalog.json"; sourceTree = "<group>"; };
-		34367F1B10942CC50105F94E /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = "Assets.xcassets"; sourceTree = "<group>"; };
+		34367F1B10942CC50105F94E /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = "Resources/Assets.xcassets"; sourceTree = "<group>"; };
 		FBEB5FE2CB15F5E9A3D617DE /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = "Info.plist"; sourceTree = "<group>"; };
 		04370B6B24C593B4FF4EE09B /* DailyTrainingManager.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = "DailyTrainingManager.app"; sourceTree = BUILT_PRODUCTS_DIR; };
 		6F8986C56B785506E892B8CF /* DailyTrainingManagerTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = "DailyTrainingManagerTests.xctest"; sourceTree = BUILT_PRODUCTS_DIR; };
