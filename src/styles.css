@@ -633,8 +633,11 @@ body {
 
 /* The select-all checkbox lines up with the row checkboxes it governs, so the
    category name lands on the same edge as the exercise names below it. */
+/* Here the select-all checkbox already occupies the checkbox column, so the
+   heading itself must not be indented past it as well. */
 .session-list.selecting .category-heading {
   gap: var(--row-gap);
+  padding-left: 0;
 }
 
 /* Collapsed to exactly the checkbox's width so the following category name
@@ -659,11 +662,14 @@ body {
   margin: 0;
 }
 
+/* Indented past the checkbox column so the heading text lines up with the
+   exercise names, not with the checkboxes. */
 .category-heading {
   display: flex;
   align-items: center;
   gap: 0.75rem;
   margin: 1.5rem 0 0.75rem;
+  padding-left: var(--row-text-indent);
   font-size: 0.95rem;
   font-weight: 700;
   color: var(--text);
@@ -693,6 +699,7 @@ body {
 /* Sub-header inside a category, mirroring the library's grouping. */
 .group-heading {
   margin: 0.9rem 0 0.3rem;
+  padding-left: var(--row-text-indent);
   font-size: 0.75rem;
   font-weight: 600;
   letter-spacing: 0.06em;
