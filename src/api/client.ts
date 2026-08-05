@@ -3,6 +3,8 @@ const TOKEN_KEY = 'daily-training-api-token'
 export function apiBaseUrl(): string {
   const fromEnv = import.meta.env.VITE_API_BASE_URL
   if (typeof fromEnv === 'string' && fromEnv.trim()) return fromEnv.replace(/\/$/, '')
+  // Production (e.g. Vercel) proxies /api to the backend on the same origin.
+  if (import.meta.env.PROD) return ''
   return 'http://localhost:8080'
 }
 

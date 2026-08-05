@@ -7,6 +7,7 @@ import (
 
 	"github.com/stretchr/testify/require"
 	"github.com/zhanghao/daily-training/backend/internal/auth"
+	"github.com/zhanghao/daily-training/backend/internal/config"
 	"github.com/zhanghao/daily-training/backend/internal/db"
 	"github.com/zhanghao/daily-training/backend/internal/sync"
 )
@@ -23,7 +24,7 @@ func emptyData() sync.TrainingData {
 }
 
 func TestSnapshotLWWAndConflict(t *testing.T) {
-	sqlDB, err := db.Open(filepath.Join(t.TempDir(), "test.db"))
+	sqlDB, err := db.Open(config.Config{DBPath: filepath.Join(t.TempDir(), "test.db")})
 	require.NoError(t, err)
 	t.Cleanup(func() { _ = sqlDB.Close() })
 

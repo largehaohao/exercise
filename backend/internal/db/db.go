@@ -3,13 +3,62 @@ package db
 import (
 	"database/sql"
 	"fmt"
+	"net/url"
 	"os"
 	"path/filepath"
+	"strings"
 
+	"github.com/zhanghao/daily-training/backend/internal/config"
+
+	_ "github.com/tursodatabase/libsql-client-go/libsql"
 	_ "modernc.org/sqlite"
 )
 
-func Open(path string) (*sql.DB, error) {
+func Open(cfg config.Config) (*sql.DB, error) {
+	if cfg.UseTurso() {
+		return openTurso(cfg.TursoDatabaseURL, cfg.TursoAuthToken)
+	}
+	return openLocal(cfg.DBPath)
+}
+
+func openTurso(databaseURL, authToken string) (*sql.DB, error) {
+	dsn, err := tursoDSN(databaseURL, authToken)
+	if err != nil {
+		return nil, err
+	}
+	sqlDB, err := sql.Open("libsql", dsn)
+	if err != nil {
+		return nil, fmt.Errorf("open turso: %w", err)
+	}
+	sqlDB.SetMaxOpenConns(1)
+	if err := sqlDB.Ping(); err != nil {
+		_ = sqlDB.Close()
+		return nil, fmt.Errorf("ping turso: %w", err)
+	}
+	if err := migrate(sqlDB); err != nil {
+		_ = sqlDB.Close()
+		return nil, err
+	}
+	return sqlDB, nil
+}
+
+func tursoDSN(databaseURL, authToken string) (string, error) {
+	if authToken == "" {
+		return "", fmt.Errorf("TURSO_AUTH_TOKEN is required when TURSO_DATABASE_URL is set")
+	}
+	u, err := url.Parse(databaseURL)
+	if err != nil {
+		return "", fmt.Errorf("parse TURSO_DATABASE_URL: %w", err)
+	}
+	q := u.Query()
+	if q.Get("authToken") == "" {
+		q.Set("authToken", authToken)
+		u.RawQuery = q.Encode()
+	}
+	return u.String(), nil
+}
+
+func openLocal(path string) (*sql.DB, error) {
 	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
 		return nil, fmt.Errorf("create db dir: %w", err)
 	}
@@ -49,4 +98,16 @@ CREATE TABLE IF NOT EXISTS training_snapshots (
 		return fmt.Errorf("migrate: %w", err)
 	}
 	return nil
+}
+
+// DriverLabel is for startup logs only.
+func DriverLabel(cfg config.Config) string {
+	if cfg.UseTurso() {
+		host := cfg.TursoDatabaseURL
+		if u, err := url.Parse(cfg.TursoDatabaseURL); err == nil && u.Host != "" {
+			host = u.Host
+		}
+		return "turso:" + strings.TrimPrefix(host, "libsql://")
+	}
+	return "sqlite:" + cfg.DBPath
 }

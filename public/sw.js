@@ -1,4 +1,5 @@
-const CACHE_NAME = 'daily-training-v1'
+// Bump to drop any previously cached /api responses (e.g. /auth/me).
+const CACHE_NAME = 'daily-training-v2'
 
 self.addEventListener('install', (event) => {
   event.waitUntil(caches.open(CACHE_NAME).then((cache) => cache.add('/')))
@@ -16,6 +17,11 @@ self.addEventListener('activate', (event) => {
 
 self.addEventListener('fetch', (event) => {
   if (event.request.method !== 'GET' || new URL(event.request.url).origin !== self.location.origin) return
+
+  // Never cache API (auth/sync are per-user; Cache API matches by URL and
+  // ignores Authorization unless the response sends Vary).
+  const path = new URL(event.request.url).pathname
+  if (path.startsWith('/api/')) return
 
   if (event.request.mode === 'navigate') {
     event.respondWith(

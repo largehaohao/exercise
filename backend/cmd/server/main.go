@@ -14,7 +14,7 @@ import (
 
 func main() {
 	cfg := config.Load()
-	sqlDB, err := db.Open(cfg.DBPath)
+	sqlDB, err := db.Open(cfg)
 	if err != nil {
 		log.Fatalf("database: %v", err)
 	}
@@ -26,6 +26,11 @@ func main() {
 	syncHandlers := sync.NewHandlers(sync.NewStore(sqlDB))
 
 	r := gin.Default()
+	r.Use(func(c *gin.Context) {
+		// Authenticated GETs must not be stored by CDNs or service workers.
+		c.Header("Cache-Control", "private, no-store")
+		c.Next()
+	})
 	r.Use(cors.New(cors.Config{
 		AllowOrigins: []string{
 			"http://localhost:5173",
@@ -33,6 +38,8 @@ func main() {
 			"http://127.0.0.1:5173",
 			"http://127.0.0.1:5174",
 			"https://daily-training-manager.largehaohao.chatgpt.site",
+			"https://daily-training-manager.vercel.app",
+			"https://daily-training-manager-largehaohao-4847s-projects.vercel.app",
 		},
 		AllowMethods:     []string{"GET", "POST", "PUT", "OPTIONS"},
 		AllowHeaders:     []string{"Origin", "Content-Type", "Authorization"},
@@ -57,7 +64,7 @@ func main() {
 		}
 	}
 
-	log.Printf("backend listening on :%s (db=%s)", cfg.Port, cfg.DBPath)
+	log.Printf("backend listening on :%s (db=%s)", cfg.Port, db.DriverLabel(cfg))
 	if err := r.Run(":" + cfg.Port); err != nil {
 		log.Fatalf("server: %v", err)
 	}

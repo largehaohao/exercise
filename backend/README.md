@@ -11,6 +11,9 @@ go run ./cmd/server
 
 Defaults: `PORT=8080`, `DB_PATH=data/training.db`, `JWT_SECRET=dev-secret-change-me`.
 
+On Vercel (or any host without durable disk), set `TURSO_DATABASE_URL` and
+`TURSO_AUTH_TOKEN` to use a Turso/libSQL remote database instead of a local file.
+
 ## API
 
 | Method | Path | Auth | Description |
