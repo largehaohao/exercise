@@ -99,6 +99,7 @@ export function TodayView(props: {
   }, [items])
 
   const progress = sessionsRepo.getSessionProgress(items)
+  const isToday = props.date === todayYmd()
   const existingExerciseIds = useMemo(
     () =>
       items
@@ -197,14 +198,18 @@ export function TodayView(props: {
     <div className="today-view">
       <header className="today-header">
         <div>
-          <p className="eyebrow">DAILY SESSION</p>
+          <p className="eyebrow">训练计划</p>
           <div className="page-title-row">
-            <h1>今日训练</h1>
+            <h1>{isToday ? '今日训练' : '训练计划'}</h1>
             {props.date !== todayYmd() ? (
               <span className="date-badge">{formatYmdShort(props.date)}</span>
             ) : null}
           </div>
-          <p className="page-description">安排动作、记录过程，让每一次训练都有迹可循。</p>
+          <p className="page-description">
+            {isToday
+              ? '安排动作、记录过程，让每一次训练都有迹可循。'
+              : '查看并编辑这一天的训练安排。'}
+          </p>
         </div>
         <div className="today-progress-card">
           <span className="today-progress-label">完成进度</span>
@@ -215,7 +220,7 @@ export function TodayView(props: {
             aria-valuemin={0}
             aria-valuemax={progress.total}
             aria-valuenow={progress.completed}
-            aria-label="今日完成进度"
+            aria-label={`${isToday ? '今日' : formatYmdShort(props.date)}完成进度`}
           >
             <span
               className={
@@ -235,7 +240,7 @@ export function TodayView(props: {
             {progress.total === 0
               ? '从动作库开始创建训练'
               : progress.completed === progress.total
-                ? '今天的计划已完成'
+              ? `${isToday ? '今天' : '这一天'}的计划已完成`
                 : '继续保持节奏'}
           </span>
         </div>
@@ -245,6 +250,15 @@ export function TodayView(props: {
         <div className="today-date-control">
           <span>训练日期</span>
           <div className="date-navigator">
+            {!isToday ? (
+              <button
+                type="button"
+                className="date-step today-return"
+                onClick={() => props.onDateChange(todayYmd())}
+              >
+                回到今天
+              </button>
+            ) : null}
             <button
               type="button"
               className="date-step"
@@ -309,7 +323,7 @@ export function TodayView(props: {
           <span className="empty-icon" aria-hidden>
             <Icon name="spark" size={18} />
           </span>
-          <h2>开始今天的训练</h2>
+          <h2>{isToday ? '开始今天的训练' : '开始这一天的训练'}</h2>
           <p>从动作库添加项目，或复用一份模板来快速开始。</p>
           <div className="empty-ctas">
             <SessionCtas

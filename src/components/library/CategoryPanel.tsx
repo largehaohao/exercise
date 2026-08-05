@@ -211,7 +211,7 @@ export function CategoryPanel(props: {
     <aside className="library-categories">
       <div className="library-panel-header">
         <div>
-          <p className="panel-kicker">CATEGORIES</p>
+          <p className="panel-kicker">分类管理</p>
           <h2>分类</h2>
         </div>
         <button

@@ -6,6 +6,8 @@ import * as templatesRepo from '../../db/templatesRepo'
 import { useMutation } from '../../lib/errors'
 import { useModal } from '../../lib/useModal'
 import { ModalPortal } from '../ModalPortal'
+import { formatPercent } from '../../lib/format'
+import { formatYmdRelative } from '../../lib/dates'
 
 type Tab = 'copy' | 'apply' | 'save'
 type Mode = 'overwrite' | 'append'
@@ -33,6 +35,9 @@ export function CopyTemplateModal(props: {
     null,
   )
   const [pendingDeleteId, setPendingDeleteId] = useState<number | null>(null)
+  const [recentSessions, setRecentSessions] = useState<
+    { date: string; completed: number; total: number }[]
+  >([])
   const run = useMutation()
   const modalRef = useModal(props.open, props.onClose)
 
@@ -40,9 +45,28 @@ export function CopyTemplateModal(props: {
     if (!props.open) return
     let cancelled = false
     ;(async () => {
-      const list = await templatesRepo.listTemplates(props.db)
+      const [list, sessions] = await Promise.all([
+        templatesRepo.listTemplates(props.db),
+        props.db.sessions.orderBy('date').reverse().toArray(),
+      ])
+      const recent = [] as { date: string; completed: number; total: number }[]
+      for (const session of sessions) {
+        if (session.date === props.date) continue
+        const items = await props.db.sessionItems
+          .where('sessionId')
+          .equals(session.id!)
+          .toArray()
+        if (items.length === 0) continue
+        recent.push({
+          date: session.date,
+          completed: items.filter((item) => item.completed).length,
+          total: items.length,
+        })
+        if (recent.length === 5) break
+      }
       if (!cancelled) {
         setTemplates(list)
+        setRecentSessions(recent)
         setTab('copy')
         setMode('append')
         setSourceDate('')
@@ -171,7 +195,19 @@ export function CopyTemplateModal(props: {
         <div className="modal-header">
           <h2 id="copy-modal-title">复制/模板</h2>
 
-          <div className="tabs" role="tablist">
+          <div
+            className="tabs"
+            role="tablist"
+            aria-label="复用方式"
+            onKeyDown={(event) => {
+              if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return
+              event.preventDefault()
+              const order: Tab[] = ['copy', 'apply', 'save']
+              const index = order.indexOf(tab)
+              const next = event.key === 'ArrowRight' ? index + 1 : index - 1
+              setTab(order[(next + order.length) % order.length])
+            }}
+          >
             {(
               [
                 ['copy', '复制某天'],
@@ -183,7 +219,10 @@ export function CopyTemplateModal(props: {
                 key={id}
                 type="button"
                 role="tab"
+                id={`copy-tab-${id}`}
+                aria-controls={`copy-panel-${id}`}
                 aria-selected={tab === id}
+                tabIndex={tab === id ? 0 : -1}
                 onClick={() => setTab(id)}
               >
                 {label}
@@ -218,9 +257,29 @@ export function CopyTemplateModal(props: {
         )}
 
         {tab === 'copy' && (
-          <div className="tab-panel">
+          <div className="tab-panel" role="tabpanel" id="copy-panel-copy" aria-labelledby="copy-tab-copy">
+            {recentSessions.length > 0 ? (
+              <div className="recent-session-picker">
+                <p className="picker-label">最近训练</p>
+                <div className="recent-session-list">
+                  {recentSessions.map((session) => (
+                    <button
+                      key={session.date}
+                      type="button"
+                      className={sourceDate === session.date ? 'selected' : undefined}
+                      onClick={() => setSourceDate(session.date)}
+                    >
+                      <span>{formatYmdRelative(session.date)}</span>
+                      <small>
+                        {session.total} 项 · {formatPercent(session.completed / session.total)}
+                      </small>
+                    </button>
+                  ))}
+                </div>
+              </div>
+            ) : null}
             <label>
-              来源日期
+              其他日期
               <input
                 type="date"
                 value={sourceDate}
@@ -233,7 +292,7 @@ export function CopyTemplateModal(props: {
         )}
 
         {tab === 'apply' && (
-          <div className="tab-panel">
+          <div className="tab-panel" role="tabpanel" id="copy-panel-apply" aria-labelledby="copy-tab-apply">
             <ul className="template-list">
               {templates.map((t) => (
                 <li key={t.id} className="template-list-row">
@@ -264,7 +323,7 @@ export function CopyTemplateModal(props: {
         )}
 
         {tab === 'save' && (
-          <div className="tab-panel">
+          <div className="tab-panel" role="tabpanel" id="copy-panel-save" aria-labelledby="copy-tab-save">
             <label>
               模板名称
               <input

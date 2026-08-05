@@ -77,15 +77,11 @@ export function HistoryView(props: {
     <div className="history-view">
       <header className="page-header">
         <div>
-          <p className="eyebrow">TRAINING INSIGHTS</p>
+          <p className="eyebrow">训练洞察</p>
           <h1>历史统计</h1>
           <p className="page-description">
             回看你的训练节奏，了解每一份坚持带来的积累。
           </p>
-        </div>
-        <div className="page-summary">
-          <strong>{stats.trainingDays}</strong>
-          <span>个训练日</span>
         </div>
       </header>
       <StatsCards stats={stats} />

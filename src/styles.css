@@ -324,6 +324,7 @@ body {
   transition: background 0.15s ease, color 0.15s ease;
   display: flex;
   align-items: center;
+  min-height: var(--tap-target);
   gap: 0.7rem;
 }
 
@@ -1563,6 +1564,88 @@ button.linkish:hover:not(:disabled) {
   padding: 1.5rem 0.25rem;
 }
 
+.library-empty h2 {
+  margin: 0.85rem 0 0.2rem;
+  font-size: 1.1rem;
+}
+
+.mobile-category-picker,
+.mobile-category-manager-toggle {
+  display: none;
+}
+
+.account-backup-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin-top: 1rem;
+}
+
+.file-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+}
+
+.file-button input {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.account-migration {
+  padding: 0.85rem;
+  border: 1px solid color-mix(in srgb, var(--warning) 30%, var(--border));
+  border-radius: var(--radius-sm);
+  background: var(--warning-soft);
+}
+
+.account-migration p {
+  margin: 0 0 0.55rem;
+}
+
+.account-migration p:last-child {
+  margin-bottom: 0;
+}
+
+.recent-session-picker {
+  margin-bottom: 1rem;
+}
+
+.picker-label {
+  margin: 0 0 0.45rem;
+  color: var(--text-muted);
+  font-size: 0.85rem;
+  font-weight: 600;
+}
+
+.recent-session-list {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.5rem;
+}
+
+.recent-session-list button {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.15rem;
+  text-align: left;
+}
+
+.recent-session-list button.selected {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+  color: var(--accent-ink);
+}
+
+.recent-session-list small {
+  color: var(--text-subtle);
+}
+
 .library-empty button {
   margin-top: 0.85rem;
 }
@@ -2097,6 +2180,49 @@ button.linkish:hover:not(:disabled) {
     gap: 1.15rem;
   }
 
+  .mobile-category-picker {
+    display: flex;
+    align-items: end;
+    gap: 0.65rem;
+    margin-bottom: 0.85rem;
+  }
+
+  .mobile-category-picker label {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    gap: 0.35rem;
+    color: var(--text-muted);
+    font-size: 0.84rem;
+    font-weight: 600;
+  }
+
+  .mobile-category-picker select {
+    width: 100%;
+    min-height: var(--tap-target);
+    padding: 0.45rem 0.65rem;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-sm);
+    background: var(--surface);
+    color: var(--text);
+    font: inherit;
+  }
+
+  .mobile-category-manager-toggle {
+    display: inline-flex;
+    min-height: var(--tap-target);
+    align-items: center;
+    white-space: nowrap;
+  }
+
+  .mobile-category-manager {
+    display: none;
+  }
+
+  .mobile-category-manager.open {
+    display: block;
+  }
+
   .library-categories,
   .library-exercises {
     min-height: 0;
@@ -2272,6 +2398,15 @@ button.linkish:hover:not(:disabled) {
   .exercise-pick-toolbar {
     flex-direction: column;
     align-items: stretch;
+  }
+
+  .exercise-pick-search {
+    flex: 0 1 auto;
+    height: auto;
+  }
+
+  .recent-session-list {
+    grid-template-columns: 1fr;
   }
 
   /* Not enough width for the wordmark and three nav items on one line;

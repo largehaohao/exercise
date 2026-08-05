@@ -14,12 +14,17 @@ struct AccountView: View {
     @State private var message: String?
     @State private var error: String?
     @State private var conflict = false
+    @State private var pendingConflictAction: ConflictAction?
     @State private var workTask: Task<Void, Never>?
 
     var onDataChanged: (() -> Void)?
 
     enum AuthMode {
         case login, register
+    }
+
+    enum ConflictAction: Equatable {
+        case useCloud, overwriteCloud
     }
 
     var body: some View {
@@ -39,18 +44,15 @@ struct AccountView: View {
                         Text("本地优先：离线可继续使用；同步按更新时间整库覆盖。")
                             .font(.footnote)
                             .foregroundStyle(.secondary)
-                        Text("API: \(APIClient.baseURL.absoluteString)")
-                            .font(.caption2)
-                            .foregroundStyle(.tertiary)
                     }
                     Section {
                         if conflict {
                             Button("使用云端") {
-                                startWork { await useCloud() }
+                                pendingConflictAction = .useCloud
                             }
                             .disabled(busy)
                             Button("覆盖云端") {
-                                startWork { await overwriteCloud() }
+                                pendingConflictAction = .overwriteCloud
                             }
                             .disabled(busy)
                         } else {
@@ -104,6 +106,32 @@ struct AccountView: View {
                 ToolbarItem(placement: .cancellationAction) {
                     Button("关闭") { forceClose() }
                 }
+            }
+            .confirmationDialog(
+                "同步冲突",
+                isPresented: Binding(
+                    get: { pendingConflictAction != nil },
+                    set: { if !$0 { pendingConflictAction = nil } }
+                ),
+                titleVisibility: .visible
+            ) {
+                Button("替换本机数据", role: .destructive) {
+                    guard pendingConflictAction == .useCloud else { return }
+                    pendingConflictAction = nil
+                    startWork { await useCloud() }
+                }
+                Button("覆盖云端数据", role: .destructive) {
+                    guard pendingConflictAction == .overwriteCloud else { return }
+                    pendingConflictAction = nil
+                    startWork { await overwriteCloud() }
+                }
+                Button("取消", role: .cancel) { pendingConflictAction = nil }
+            } message: {
+                Text(
+                    pendingConflictAction == .useCloud
+                        ? "云端快照会替换本机的分类、动作、训练记录和模板。"
+                        : "本机会覆盖云端，其他设备保存的训练记录会被替换。"
+                )
             }
             .presentationDragIndicator(.visible)
             .task { await refreshUser() }

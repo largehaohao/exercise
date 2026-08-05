@@ -7,6 +7,15 @@ import { useModal } from '../lib/useModal'
 import { ModalPortal } from './ModalPortal'
 import { ConfirmDialog } from './ConfirmDialog'
 import {
+  downloadSnapshot,
+  hasMeaningfulData,
+  parseSnapshot,
+  readAnonymousSnapshot,
+  restoreSnapshot,
+} from '../sync/backup'
+import { exportSnapshot } from '../sync/snapshot'
+import type { TrainingSnapshotData } from '../sync/types'
+import {
   resolveConflictOverwriteCloud,
   resolveConflictUseCloud,
   runSync,
@@ -27,16 +36,25 @@ export function AccountPanel(props: {
   const [message, setMessage] = useState<string | undefined>()
   const [error, setError] = useState<string | undefined>()
   const [conflict, setConflict] = useState(false)
-  const [pendingOverwrite, setPendingOverwrite] = useState(false)
+  const [pendingConflictAction, setPendingConflictAction] = useState<
+    'use-cloud' | 'overwrite-cloud' | null
+  >(null)
+  const [anonymousSnapshot, setAnonymousSnapshot] =
+    useState<TrainingSnapshotData | null>(null)
+  const [migrationPending, setMigrationPending] = useState(false)
 
   useEffect(() => {
     if (!props.open) return
     setError(undefined)
     setMessage(undefined)
     setConflict(false)
+    setMigrationPending(false)
     const token = getStoredToken()
     if (!token) {
       setUser(null)
+      void readAnonymousSnapshot()
+        .then((snapshot) => setAnonymousSnapshot(snapshot))
+        .catch(() => setAnonymousSnapshot(null))
       return
     }
     let cancelled = false
@@ -67,6 +85,7 @@ export function AccountPanel(props: {
       setError('两次输入的密码不一致')
       return
     }
+    const localSnapshot = await readAnonymousSnapshot().catch(() => null)
     setBusy(true)
     try {
       const res =
@@ -76,6 +95,12 @@ export function AccountPanel(props: {
       setUser(res.user)
       setPassword('')
       setConfirmation('')
+      if (localSnapshot && hasMeaningfulData(localSnapshot)) {
+        setAnonymousSnapshot(localSnapshot)
+        setMigrationPending(true)
+        setMessage('登录成功。请选择如何处理当前本地训练数据。')
+        return
+      }
       setMessage('登录成功，正在同步…')
       const outcome = await doSync()
       // Signing in is done — get out of the way rather than making the user
@@ -140,6 +165,66 @@ export function AccountPanel(props: {
     }
   }
 
+  async function keepAccountData() {
+    setMigrationPending(false)
+    setMessage('保留账号数据，正在同步…')
+    await doSync()
+  }
+
+  async function migrateAnonymousData() {
+    if (!anonymousSnapshot) return
+    setBusy(true)
+    setError(undefined)
+    try {
+      await restoreSnapshot(getDb(), anonymousSnapshot)
+      setMigrationPending(false)
+      await resolveConflictOverwriteCloud(getDb())
+      props.onDataChanged?.()
+      setMessage('已迁移本地数据并上传到云端')
+    } catch (err) {
+      setError(err instanceof Error ? err.message : '迁移失败')
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  async function exportCurrentData() {
+    try {
+      downloadSnapshot(await exportSnapshot(getDb()))
+      setMessage('已导出本机备份')
+    } catch (err) {
+      setError(err instanceof Error ? err.message : '导出失败')
+    }
+  }
+
+  async function importBackup(file: File) {
+    setBusy(true)
+    setError(undefined)
+    try {
+      const data = parseSnapshot(await file.text())
+      await restoreSnapshot(getDb(), data)
+      setAnonymousSnapshot(data)
+      props.onDataChanged?.()
+      setMessage('已恢复备份')
+    } catch (err) {
+      setError(err instanceof Error ? err.message : '导入失败')
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  function requestConflictAction(action: 'use-cloud' | 'overwrite-cloud') {
+    if (busy) return
+    setPendingConflictAction(action)
+  }
+
+  function confirmConflictAction() {
+    const action = pendingConflictAction
+    setPendingConflictAction(null)
+    if (action === 'use-cloud') void useCloud()
+    if (action === 'overwrite-cloud') void overwriteCloud()
+  }
+
   async function overwriteCloud() {
     setBusy(true)
     setError(undefined)
@@ -182,49 +267,98 @@ export function AccountPanel(props: {
         <div className="modal-body">
           {user ? (
             <div className="account-logged-in">
-              <p>
-                已登录：<strong>{user.username}</strong>
-              </p>
-              <p className="muted">
-                本地优先：离线可继续使用；同步会按更新时间做整库覆盖。
-              </p>
-              {conflict ? (
-                <div className="account-conflict">
-                  <button type="button" disabled={busy} onClick={useCloud}>
-                    使用云端
-                  </button>
-                  <button
-                    type="button"
-                    className="secondary-btn"
-                    disabled={busy}
-                    onClick={() => setPendingOverwrite(true)}
-                  >
-                    覆盖云端
-                  </button>
+              {migrationPending && anonymousSnapshot ? (
+                <div className="account-migration">
+                  <p>
+                    检测到本机已有 {anonymousSnapshot.sessionItems.length} 项训练记录。
+                  </p>
+                  <p className="muted">
+                    账号数据和本机数据是两套空间，请先选择保留哪一份。
+                  </p>
+                  <div className="account-conflict">
+                    <button type="button" disabled={busy} onClick={keepAccountData}>
+                      保留账号数据
+                    </button>
+                    <button
+                      type="button"
+                      className="secondary-btn"
+                      disabled={busy}
+                      onClick={migrateAnonymousData}
+                    >
+                      迁移本机数据
+                    </button>
+                  </div>
                 </div>
               ) : (
-                <div className="account-actions">
-                  <button type="button" disabled={busy} onClick={doSync}>
-                    {busy ? '同步中…' : '立即同步'}
-                  </button>
-                  <button
-                    type="button"
-                    className="secondary-btn"
-                    disabled={busy}
-                    onClick={handleLogout}
-                  >
-                    退出登录
-                  </button>
-                </div>
+                <>
+                  <p>
+                    已登录：<strong>{user.username}</strong>
+                  </p>
+                  <p className="muted">
+                    本地优先：离线可继续使用；同步会按更新时间整库覆盖。
+                  </p>
+                  {conflict ? (
+                    <div className="account-conflict">
+                      <button
+                        type="button"
+                        disabled={busy}
+                        onClick={() => requestConflictAction('use-cloud')}
+                      >
+                        保留云端（替换本机）
+                      </button>
+                      <button
+                        type="button"
+                        className="secondary-btn"
+                        disabled={busy}
+                        onClick={() => requestConflictAction('overwrite-cloud')}
+                      >
+                        保留本机（覆盖云端）
+                      </button>
+                    </div>
+                  ) : (
+                    <div className="account-actions">
+                      <button type="button" disabled={busy} onClick={doSync}>
+                        {busy ? '同步中…' : '立即同步'}
+                      </button>
+                      <button
+                        type="button"
+                        className="secondary-btn"
+                        disabled={busy}
+                        onClick={handleLogout}
+                      >
+                        退出登录
+                      </button>
+                    </div>
+                  )}
+                </>
               )}
             </div>
           ) : (
-            <form className="account-form" onSubmit={handleAuth}>
-              <div className="account-mode-tabs" role="tablist">
+            <form
+              className="account-form"
+              onSubmit={handleAuth}
+              role="tabpanel"
+              id="account-panel-form"
+              aria-labelledby={`account-tab-${mode}`}
+            >
+              <div
+                className="account-mode-tabs"
+                role="tablist"
+                aria-label="账号操作"
+                onKeyDown={(event) => {
+                  if (event.key === 'ArrowLeft' || event.key === 'ArrowRight') {
+                    event.preventDefault()
+                    setMode(mode === 'login' ? 'register' : 'login')
+                  }
+                }}
+              >
                 <button
                   type="button"
                   role="tab"
+                  id="account-tab-login"
+                  aria-controls="account-panel-form"
                   aria-selected={mode === 'login'}
+                  tabIndex={mode === 'login' ? 0 : -1}
                   className={mode === 'login' ? 'active' : undefined}
                   onClick={() => setMode('login')}
                 >
@@ -233,7 +367,10 @@ export function AccountPanel(props: {
                 <button
                   type="button"
                   role="tab"
+                  id="account-tab-register"
+                  aria-controls="account-panel-form"
                   aria-selected={mode === 'register'}
+                  tabIndex={mode === 'register' ? 0 : -1}
                   className={mode === 'register' ? 'active' : undefined}
                   onClick={() => setMode('register')}
                 >
@@ -281,23 +418,46 @@ export function AccountPanel(props: {
               </button>
             </form>
           )}
+          <div className="account-backup-actions">
+            <button type="button" className="ghost-btn" disabled={busy} onClick={exportCurrentData}>
+              导出本机备份
+            </button>
+            <label className="file-button ghost-btn">
+              导入备份
+              <input
+                type="file"
+                accept="application/json,.json"
+                disabled={busy}
+                onChange={(event) => {
+                  const file = event.target.files?.[0]
+                  event.target.value = ''
+                  if (file) void importBackup(file)
+                }}
+              />
+            </label>
+          </div>
           {error ? <p className="account-error">{error}</p> : null}
           {message ? <p className="account-message">{message}</p> : null}
         </div>
       </div>
 
-      {/* The only destructive, non-undoable action in the app: it discards
-          whatever another device pushed. It gets an explicit gate. */}
+      {/* Both sync conflict directions replace one side's snapshot, so each
+          gets an explicit gate before the irreversible write. */}
       <ConfirmDialog
-        open={pendingOverwrite}
-        title="覆盖云端数据"
-        message="将用本地数据覆盖云端。云端上由其他设备保存的训练记录会被永久替换，此操作不可恢复。"
-        confirmLabel="覆盖云端"
-        onConfirm={() => {
-          setPendingOverwrite(false)
-          void overwriteCloud()
-        }}
-        onCancel={() => setPendingOverwrite(false)}
+        open={pendingConflictAction != null}
+        title={
+          pendingConflictAction === 'use-cloud'
+            ? '替换本机数据'
+            : '覆盖云端数据'
+        }
+        message={
+          pendingConflictAction === 'use-cloud'
+            ? '将用云端快照替换本机的分类、动作、训练记录和模板。本机未同步的内容会被移除。'
+            : '将用本机快照覆盖云端。其他设备保存的训练记录会被替换，此操作不可恢复。'
+        }
+        confirmLabel={pendingConflictAction === 'use-cloud' ? '替换本机' : '覆盖云端'}
+        onConfirm={confirmConflictAction}
+        onCancel={() => setPendingConflictAction(null)}
       />
     </div>
     </ModalPortal>

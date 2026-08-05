@@ -24,6 +24,7 @@ export function LibraryView(props: {
   const [exercises, setExercises] = useState<Exercise[]>([])
   const [tick, setTick] = useState(0)
   const [section, setSection] = useState<SectionId>('exercises')
+  const [mobileCategoryManagerOpen, setMobileCategoryManagerOpen] = useState(false)
 
   const refresh = useCallback(() => setTick((t) => t + 1), [])
 
@@ -75,15 +76,11 @@ export function LibraryView(props: {
     <div className="library-view">
       <header className="page-header">
         <div>
-          <p className="eyebrow">EXERCISE LIBRARY</p>
+          <p className="eyebrow">动作库</p>
           <h1>动作库</h1>
           <p className="page-description">
             按分类沉淀动作，让每日训练的安排更快、更一致。
           </p>
-        </div>
-        <div className="page-summary">
-          <strong>{categories.length}</strong>
-          <span>个动作分类</span>
         </div>
       </header>
       <div
@@ -118,29 +115,61 @@ export function LibraryView(props: {
         ))}
       </div>
       {section === 'exercises' ? (
-        <div
-          className="library-layout"
-          role="tabpanel"
-          id="library-panel-exercises"
-          aria-labelledby="library-tab-exercises"
-        >
-          <CategoryPanel
-            db={db}
-            categories={categories}
-            selectedId={selectedId}
-            mutatingDisabled={props.mutatingDisabled}
-            onSelect={setSelectedId}
-            onChanged={refresh}
-          />
-          <ExercisePanel
-            db={db}
-            categoryId={selectedId}
-            categoryName={selected?.name ?? null}
-            exercises={exercises}
-            mutatingDisabled={props.mutatingDisabled}
-            onChanged={refresh}
-          />
-        </div>
+        <>
+          <div className="mobile-category-picker">
+            <label>
+              当前分类
+              <select
+                value={selectedId ?? ''}
+                onChange={(event) => setSelectedId(Number(event.target.value))}
+              >
+                {categories.map((category) => (
+                  <option key={category.id} value={category.id}>
+                    {[category.emoji, category.name].filter(Boolean).join(' ')}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <button
+              type="button"
+              className="mobile-category-manager-toggle"
+              onClick={() => setMobileCategoryManagerOpen((open) => !open)}
+            >
+              {mobileCategoryManagerOpen ? '收起分类管理' : '管理分类'}
+            </button>
+          </div>
+          <div
+            className="library-layout"
+            role="tabpanel"
+            id="library-panel-exercises"
+            aria-labelledby="library-tab-exercises"
+          >
+            <div
+              className={
+                mobileCategoryManagerOpen
+                  ? 'mobile-category-manager open'
+                  : 'mobile-category-manager'
+              }
+            >
+              <CategoryPanel
+                db={db}
+                categories={categories}
+                selectedId={selectedId}
+                mutatingDisabled={props.mutatingDisabled}
+                onSelect={setSelectedId}
+                onChanged={refresh}
+              />
+            </div>
+            <ExercisePanel
+              db={db}
+              categoryId={selectedId}
+              categoryName={selected?.name ?? null}
+              exercises={exercises}
+              mutatingDisabled={props.mutatingDisabled}
+              onChanged={refresh}
+            />
+          </div>
+        </>
       ) : (
         <div
           role="tabpanel"

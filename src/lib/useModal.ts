@@ -42,11 +42,16 @@ function unlockBackground() {
 export function useModal(open: boolean, onClose: () => void) {
   const ref = useRef<HTMLDivElement | null>(null)
   const onCloseRef = useRef(onClose)
+  const restoreFocusRef = useRef<HTMLElement | null>(null)
   onCloseRef.current = onClose
 
   useEffect(() => {
     if (!open) return
 
+    restoreFocusRef.current =
+      document.activeElement instanceof HTMLElement
+        ? document.activeElement
+        : null
     const el = ref.current
     if (el) {
       const first = el.querySelector<HTMLElement>(FOCUSABLE)
@@ -90,6 +95,8 @@ export function useModal(open: boolean, onClose: () => void) {
       if (i >= 0) modalStack.splice(i, 1)
       unlockBackground()
       document.removeEventListener('keydown', onKeyDown)
+      restoreFocusRef.current?.focus()
+      restoreFocusRef.current = null
     }
   }, [open])
 

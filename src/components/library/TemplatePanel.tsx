@@ -220,7 +220,7 @@ export function TemplatePanel(props: {
       <aside className="library-categories">
         <div className="library-panel-header">
           <div>
-            <p className="panel-kicker">TEMPLATES</p>
+            <p className="panel-kicker">训练模板</p>
             <h2>模板</h2>
           </div>
           <button
@@ -268,7 +268,7 @@ export function TemplatePanel(props: {
             <div className="library-panel-header">
               <div>
                 <p className="panel-kicker">
-                  {editing?.id == null ? 'NEW' : 'EDIT'}
+                  {editing?.id == null ? '新建' : '编辑'}
                 </p>
                 <h2>{editing?.id == null ? '新建模板' : '编辑模板'}</h2>
               </div>
@@ -291,13 +291,46 @@ export function TemplatePanel(props: {
               className="library-sections template-category-sections"
               role="tablist"
               aria-label="动作分类"
+              onKeyDown={(event) => {
+                if (
+                  event.key !== 'ArrowLeft' &&
+                  event.key !== 'ArrowRight' &&
+                  event.key !== 'Home' &&
+                  event.key !== 'End'
+                )
+                  return
+                event.preventDefault()
+                if (categories.length === 0) return
+                const currentIndex = Math.max(
+                  0,
+                  categories.findIndex((category) => category.id === categoryId),
+                )
+                const nextIndex =
+                  event.key === 'Home'
+                    ? 0
+                    : event.key === 'End'
+                      ? categories.length - 1
+                      : (currentIndex +
+                          (event.key === 'ArrowRight' ? 1 : -1) +
+                          categories.length) %
+                        categories.length
+                const next = categories[nextIndex]
+                setCategoryId(next.id!)
+                event.currentTarget
+                  .querySelector<HTMLButtonElement>(
+                    `#template-category-tab-${next.id}`,
+                  )
+                  ?.focus()
+              }}
             >
               {categories.map((category) => (
                 <button
                   key={category.id}
                   type="button"
                   role="tab"
+                  id={`template-category-tab-${category.id}`}
                   aria-selected={categoryId === category.id}
+                  tabIndex={categoryId === category.id ? 0 : -1}
                   onClick={() => setCategoryId(category.id!)}
                 >
                   {[category.emoji, category.name].filter(Boolean).join(' ')}
@@ -463,7 +496,16 @@ export function TemplatePanel(props: {
             <span className="empty-icon" aria-hidden>
               <Icon name="spark" size={18} />
             </span>
+            <h2>还没有训练模板</h2>
             <p>将常用动作组合保存为模板，减少每天重复设置。</p>
+            <button
+              type="button"
+              className="button-primary"
+              disabled={props.mutatingDisabled}
+              onClick={startCreate}
+            >
+              新建第一个模板
+            </button>
           </div>
         ) : (
           <p className="library-hint">选择左侧模板查看详情，或点击「新建模板」。</p>

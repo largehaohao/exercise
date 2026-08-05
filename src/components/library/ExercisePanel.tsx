@@ -128,7 +128,7 @@ export function ExercisePanel(props: {
     <section className="library-exercises">
       <div className="library-panel-header">
         <div>
-          <p className="panel-kicker">EXERCISES</p>
+          <p className="panel-kicker">动作列表</p>
           <h2>{props.categoryName}</h2>
         </div>
         <button

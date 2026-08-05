@@ -96,7 +96,9 @@ describe('AccountPanel auto-close after sign-in', () => {
     await signIn()
 
     await waitFor(() =>
-      expect(screen.getByRole('button', { name: '使用云端' })).toBeTruthy(),
+      expect(
+        screen.getByRole('button', { name: '保留云端（替换本机）' }),
+      ).toBeTruthy(),
     )
     expect(onClose).not.toHaveBeenCalled()
   })
