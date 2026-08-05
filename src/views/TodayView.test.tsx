@@ -33,6 +33,28 @@ describe('TodayView', () => {
     expect(selectedDates).toEqual(['2025-12-31', '2026-01-02'])
   })
 
+  it('links Gdong to localhost:3000', async () => {
+    const db = createDb('test-today-view')
+    await db.open()
+    const session = await sessionsRepo.getOrCreateSession(db, '2026-07-29')
+    const anyEx = await db.exercises.toCollection().first()
+    await sessionsRepo.addExercisesToSession(db, session.id!, [anyEx!.id!])
+
+    render(
+      <TodayView
+        db={db}
+        date="2026-07-29"
+        onDateChange={() => {}}
+        mutatingDisabled={false}
+      />,
+    )
+
+    const link = await screen.findByRole('link', { name: 'Gdong' })
+    expect(link).toHaveAttribute('href', 'http://localhost:3000/')
+    expect(link).toHaveAttribute('target', '_blank')
+    expect(link).toHaveAttribute('rel', 'noopener noreferrer')
+  })
+
   it('shows empty CTAs then completes an item', async () => {
     const user = userEvent.setup()
     const db = createDb('test-today-view')

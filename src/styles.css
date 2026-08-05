@@ -508,6 +508,22 @@ body {
   gap: 0.65rem;
 }
 
+.today-toolbar a.toolbar-link {
+  border: none;
+  background: transparent;
+  color: var(--text-subtle);
+  padding: 0.35rem 0.55rem;
+  font-size: 0.85rem;
+  font-weight: 500;
+  text-decoration: none;
+  border-radius: var(--radius-sm);
+  transition: color 0.15s ease, background 0.15s ease;
+}
+
+.today-toolbar a.toolbar-link:hover {
+  color: var(--accent-ink);
+}
+
 .today-date-control > span {
   color: var(--text-muted);
   font-size: 0.84rem;

@@ -288,6 +288,14 @@ export function TodayView(props: {
               onAdd={() => setAddOpen(true)}
               onCopy={() => setCopyOpen(true)}
             />
+            <a
+              className="toolbar-link"
+              href="http://localhost:3000/"
+              target="_blank"
+              rel="noopener noreferrer"
+            >
+              Gdong
+            </a>
             {selecting ? (
               <>
                 <span className="selection-status">已选 {selectedIds.size} 项</span>
