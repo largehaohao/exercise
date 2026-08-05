@@ -1,35 +1,66 @@
-import { cp, mkdir, writeFile } from 'node:fs/promises'
+import { cp, mkdir, readdir, readFile, writeFile } from 'node:fs/promises'
 
 await mkdir('dist/server', { recursive: true })
 
-await writeFile(
-  'dist/server/index.js',
-  `const worker = {
-  async fetch(request, env) {
-    const response = await env.ASSETS.fetch(request)
-    const acceptsHtml = request.headers.get('accept')?.includes('text/html')
-    if (response.status !== 404 || request.method !== 'GET' || !acceptsHtml) {
-      return response
-    }
+// Sites' static binding is not available to every non-Vinext build. Embed the
+// small Vite output in the Worker so the deployed app remains self-contained.
+const assetPaths = [
+  'index.html',
+  'manifest.webmanifest',
+  'favicon.svg',
+  'sw.js',
+]
+const assetEntries = []
 
-    return env.ASSETS.fetch(
-      new Request(new URL('/index.html', request.url), {
-        method: 'GET',
-        headers: request.headers,
-      }),
-    )
-  },
+for (const file of assetPaths) {
+  const path = `/${file}`
+  const body = JSON.stringify(await readFile(`dist/${file}`, 'utf8'))
+  assetEntries.push(
+    `${JSON.stringify(path)}:{body:${body},type:${JSON.stringify(contentType(path))}}`,
+  )
 }
 
-export default worker
-`,
-)
+for (const file of await readdir('dist/assets')) {
+  const path = `/assets/${file}`
+  const body = JSON.stringify(await readFile(`dist/assets/${file}`, 'utf8'))
+  assetEntries.push(
+    `${JSON.stringify(path)}:{body:${body},type:${JSON.stringify(contentType(path))}}`,
+  )
+}
 
-// Sites mounts the static asset root separately from the Worker entrypoint.
-// Keep a conventional static directory alongside Vite's output so both the
-// Worker and asset binding resolve the same browser files.
+const workerSource = `const assets={${assetEntries.join(',')}}
+const index=assets['/index.html']
+const worker={
+ async fetch(request){
+  const url=new URL(request.url)
+  const asset=assets[url.pathname]
+  if(asset){
+   return new Response(request.method==='HEAD'?null:asset.body,{headers:{'content-type':asset.type, 'cache-control':url.pathname==='/index.html'?'no-cache':'public, max-age=31536000'}})
+  }
+  if(request.method==='GET' && request.headers.get('accept')?.includes('text/html')){
+   return new Response(index.body,{headers:{'content-type':index.type,'cache-control':'no-cache'}})
+  }
+  return new Response('Not found',{status:404})
+ }
+}
+export default worker
+`
+
+await writeFile('dist/server/index.js', workerSource)
+
+// Keep a conventional static directory too; Sites can use it for asset
+// extraction while the Worker above provides a reliable fallback.
 await mkdir('dist/static', { recursive: true })
-for (const file of ['index.html', 'manifest.webmanifest', 'favicon.svg', 'sw.js']) {
+for (const file of assetPaths) {
   await cp(`dist/${file}`, `dist/static/${file}`)
 }
 await cp('dist/assets', 'dist/static/assets', { recursive: true })
+
+function contentType(path) {
+  if (path.endsWith('.html')) return 'text/html; charset=utf-8'
+  if (path.endsWith('.css')) return 'text/css; charset=utf-8'
+  if (path.endsWith('.js')) return 'application/javascript; charset=utf-8'
+  if (path.endsWith('.json') || path.endsWith('.webmanifest')) return 'application/json; charset=utf-8'
+  if (path.endsWith('.svg')) return 'image/svg+xml'
+  return 'application/octet-stream'
+}
