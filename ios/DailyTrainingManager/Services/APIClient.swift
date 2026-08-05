@@ -101,9 +101,8 @@ struct AuthCreds: Codable, Sendable {
 }
 
 enum APIClient {
-    /// Prefer IPv4 loopback — Simulator `localhost` can resolve to ::1 and hang
-    /// when the Go server is only listening on IPv4.
-    nonisolated(unsafe) static var baseURL = URL(string: "http://127.0.0.1:8080")!
+    /// Backend API on the local network. Keep the port aligned with the Go server.
+    nonisolated(unsafe) static var baseURL = URL(string: "http://192.168.1.101:8080")!
 
     private nonisolated static let session: URLSession = {
         let config = URLSessionConfiguration.ephemeral

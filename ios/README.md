@@ -76,7 +76,7 @@ SwiftUI Views
 ## 账号与同步
 
 - Tab「账号」打开登录 / 注册 / 同步
-- 默认 API：`http://127.0.0.1:8080`（见 `Services/APIClient.swift`）
+- 默认 API：`http://192.168.1.101:8080`（见 `Services/APIClient.swift`）
 - 先启动 backend：`cd backend && go run ./cmd/server`
 ## 布局说明
 
