@@ -712,10 +712,9 @@ body {
   margin-top: 0.2rem;
 }
 
-/* Caps the measure on wide screens: past this the name and its note/delete
-   controls drift apart into dead space instead of reading as one row. */
+/* Keep the populated list aligned with the date toolbar and empty state above. */
 .session-list.sortable {
-  max-width: 60rem;
+  width: 100%;
   background: var(--surface);
   border: 1px solid var(--border);
   border-radius: var(--radius);
