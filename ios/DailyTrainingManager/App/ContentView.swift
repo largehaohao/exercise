@@ -57,7 +57,7 @@ struct ContentView: View {
                 showAccount = true
             }
         }
-        .overlay(alignment: .top) {
+        .safeAreaInset(edge: .top, spacing: 0) {
             VStack(spacing: 0) {
                 DatabaseErrorBanner()
                 if let text = syncStatusText {
@@ -133,10 +133,8 @@ struct ContentView: View {
 
     private var syncStatusText: String? {
         switch appState.syncStatus {
-        case .offline:
+        case .offline, .idle:
             return nil
-        case .idle:
-            return "已同步"
         case .syncing:
             return "同步中…"
         case .conflict:

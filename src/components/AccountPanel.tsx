@@ -308,7 +308,7 @@ export function AccountPanel(props: {
       >
         <div className="modal-header">
           <h2 id="account-title">账号与同步</h2>
-          <button type="button" className="ghost-btn" onClick={props.onClose}>
+          <button type="button" className="modal-close" onClick={props.onClose}>
             关闭
           </button>
         </div>
@@ -339,12 +339,15 @@ export function AccountPanel(props: {
                 </div>
               ) : (
                 <>
-                  <p>
-                    已登录：<strong>{user.username}</strong>
-                  </p>
-                  <p className="muted">
-                    本地优先：离线可继续使用；同步会按更新时间整库覆盖。
-                  </p>
+                  <div className="account-identity">
+                    <span className="account-avatar" aria-hidden>
+                      {user.username.slice(0, 1)}
+                    </span>
+                    <div className="account-identity-copy">
+                      <p className="account-username">{user.username}</p>
+                      <p className="muted">离线可用 · 同步按更新时间整库覆盖</p>
+                    </div>
+                  </div>
                   {conflict ? (
                     <div className="account-conflict">
                       <button
@@ -364,19 +367,14 @@ export function AccountPanel(props: {
                       </button>
                     </div>
                   ) : (
-                    <div className="account-actions">
-                      <button type="button" disabled={busy} onClick={doSync}>
-                        {busy ? '同步中…' : '立即同步'}
-                      </button>
-                      <button
-                        type="button"
-                        className="secondary-btn"
-                        disabled={busy}
-                        onClick={handleLogout}
-                      >
-                        退出登录
-                      </button>
-                    </div>
+                    <button
+                      type="button"
+                      className="button-primary account-sync-btn"
+                      disabled={busy}
+                      onClick={() => void doSync()}
+                    >
+                      {busy ? '同步中…' : '立即同步'}
+                    </button>
                   )}
                 </>
               )}
@@ -466,26 +464,44 @@ export function AccountPanel(props: {
               </button>
             </form>
           )}
-          <div className="account-backup-actions">
-            <button type="button" className="ghost-btn" disabled={busy} onClick={exportCurrentData}>
-              导出本机备份
-            </button>
-            <label className="file-button ghost-btn">
-              导入备份
-              <input
-                type="file"
-                accept="application/json,.json"
+          <section className="account-backup" aria-label="本机备份">
+            <p className="account-section-label">本机备份</p>
+            <div className="account-backup-actions">
+              <button
+                type="button"
+                className="secondary-btn"
                 disabled={busy}
-                onChange={(event) => {
-                  const file = event.target.files?.[0]
-                  event.target.value = ''
-                  if (file) setPendingImportFile(file)
-                }}
-              />
-            </label>
-          </div>
+                onClick={exportCurrentData}
+              >
+                导出备份
+              </button>
+              <label className="file-button secondary-btn">
+                导入备份
+                <input
+                  type="file"
+                  accept="application/json,.json"
+                  disabled={busy}
+                  onChange={(event) => {
+                    const file = event.target.files?.[0]
+                    event.target.value = ''
+                    if (file) setPendingImportFile(file)
+                  }}
+                />
+              </label>
+            </div>
+          </section>
           {error ? <p className="account-error">{error}</p> : null}
           {message ? <p className="account-message">{message}</p> : null}
+          {user ? (
+            <button
+              type="button"
+              className="account-logout"
+              disabled={busy}
+              onClick={handleLogout}
+            >
+              退出登录
+            </button>
+          ) : null}
         </div>
       </div>
 
