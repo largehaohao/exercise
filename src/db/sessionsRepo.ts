@@ -1,4 +1,5 @@
 import type { TrainingDB } from './database'
+import { withSyncBumpSuppressed } from './database'
 import type { Session, SessionItem } from './types'
 
 export async function getOrCreateSession(
@@ -8,11 +9,16 @@ export async function getOrCreateSession(
   const existing = await db.sessions.where('date').equals(date).first()
   if (existing) return existing
   const now = Date.now()
-  const id = await db.transaction('rw', db.sessions, async () => {
-    const raced = await db.sessions.where('date').equals(date).first()
-    if (raced) return raced.id!
-    return db.sessions.add({ date, createdAt: now, updatedAt: now })
-  })
+  // Opening Today creates an empty row so the UI has a session id. That is
+  // not a user edit — bumping the sync clock here makes a second device
+  // look newer than the cloud and push a seed catalog over real data.
+  const id = await withSyncBumpSuppressed(() =>
+    db.transaction('rw', db.sessions, async () => {
+      const raced = await db.sessions.where('date').equals(date).first()
+      if (raced) return raced.id!
+      return db.sessions.add({ date, createdAt: now, updatedAt: now })
+    }),
+  )
   return (await db.sessions.get(id))!
 }
 

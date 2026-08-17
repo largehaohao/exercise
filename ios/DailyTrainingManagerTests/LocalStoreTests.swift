@@ -16,9 +16,6 @@ final class APIClientURLTests: XCTestCase {
 
     func testBlankPlistFallsBack() {
         let url = APIClient.resolveBaseURL(infoValue: "  ")
-        XCTAssertTrue(
-            url.absoluteString.contains("localhost")
-                || url.absoluteString.contains("vercel.app")
-        )
+        XCTAssertEqual(url.absoluteString, "https://daily-training-manager.vercel.app")
     }
 }

@@ -63,6 +63,39 @@ final class SeedOrderingTests: XCTestCase {
         XCTAssertEqual(try SyncClock.get(context: context), 0)
     }
 
+    /// TodayView.reload() calls getOrCreate on appear. Bumping the clock for
+    /// that empty placeholder makes a freshly signed-in device look newer
+    /// than the cloud and push a seed catalog over the other client's data.
+    func testOpeningTodayDoesNotAdvanceTheSyncClock() throws {
+        let container = try ModelContainerFactory.make(inMemory: true)
+        let context = container.mainContext
+        _ = try SessionsRepository.getOrCreate(context: context, date: "2026-08-17")
+        XCTAssertEqual(try SyncClock.get(context: context), 0)
+        XCTAssertEqual(
+            SyncService.plan(
+                localUpdatedAt: try SyncClock.get(context: context),
+                remoteUpdatedAt: 1_000,
+                remoteHasData: true
+            ),
+            .pull(remoteUpdatedAt: 1_000)
+        )
+    }
+
+    func testAddingExercisesAdvancesTheSyncClock() throws {
+        let container = try ModelContainerFactory.make(inMemory: true)
+        let context = container.mainContext
+        let session = try SessionsRepository.getOrCreate(context: context, date: "2026-08-17")
+        XCTAssertEqual(try SyncClock.get(context: context), 0)
+        let category = try XCTUnwrap(try CategoriesRepository.list(context: context).first)
+        let exercise = try XCTUnwrap(ExercisesRepository.listByCategory(category: category).first)
+        _ = try SessionsRepository.addExercises(
+            context: context,
+            session: session,
+            exercises: [exercise]
+        )
+        XCTAssertGreaterThan(try SyncClock.get(context: context), 0)
+    }
+
     func testSeedingIsIdempotentOnAHealthyStore() throws {
         let container = try ModelContainerFactory.make(inMemory: true)
         let context = container.mainContext

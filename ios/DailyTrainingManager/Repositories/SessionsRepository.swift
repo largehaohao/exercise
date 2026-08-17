@@ -20,7 +20,10 @@ enum SessionsRepository {
         }
         let session = TrainingSession(date: date)
         context.insert(session)
-        try SyncClock.save(context: context)
+        // Persist the placeholder without bumping syncUpdatedAt. Opening
+        // Today is not a user edit; a clock bump here makes a freshly
+        // signed-in device push a seed catalog over the cloud copy.
+        try context.save()
         return session
     }
 

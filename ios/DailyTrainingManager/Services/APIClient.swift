@@ -118,11 +118,7 @@ enum APIClient {
         if !trimmed.isEmpty, let url = URL(string: trimmed) {
             return url
         }
-        #if DEBUG
-        return URL(string: "http://localhost:8080")!
-        #else
         return URL(string: "https://daily-training-manager.vercel.app")!
-        #endif
     }
 
     private nonisolated static let session: URLSession = {
