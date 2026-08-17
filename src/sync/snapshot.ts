@@ -1,4 +1,5 @@
 import { withSyncBumpSuppressed, type TrainingDB } from '../db/database'
+import { LIBRARY_FROM_SNAPSHOT, SEED_FLAG } from '../db/seed'
 import type { TrainingSnapshotData } from './types'
 
 const META_UPDATED_AT = 'syncUpdatedAt'
@@ -67,6 +68,8 @@ export async function importSnapshot(
           await db.sessionItems.bulkAdd(data.sessionItems)
         if (data.templates.length) await db.templates.bulkAdd(data.templates)
         await db.meta.put({ key: META_UPDATED_AT, value: String(updatedAt) })
+        await db.meta.put({ key: SEED_FLAG, value: '1' })
+        await db.meta.put({ key: LIBRARY_FROM_SNAPSHOT, value: '1' })
       },
     )
   })

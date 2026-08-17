@@ -61,7 +61,11 @@ enum SyncService {
                     body: PutSyncBody(updatedAt: localAt, data: data, force: false)
                 )
                 try Task.checkCancellation()
-                try SyncClock.set(context: context, updatedAt: saved.updatedAt)
+                let current = try SyncClock.get(context: context)
+                try SyncClock.set(
+                    context: context,
+                    updatedAt: max(saved.updatedAt, current)
+                )
                 try context.save()
                 return .pushed
             } catch APIError.conflict(let snapshot) {

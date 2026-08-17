@@ -199,6 +199,8 @@ enum SnapshotCodec {
             }
 
             try SyncClock.set(context: context, updatedAt: updatedAt)
+            upsertMeta(context: context, key: SeedService.seedFlag, value: "1")
+            upsertMeta(context: context, key: SeedService.snapshotFlag, value: "1")
             try context.save()
         }
     }
@@ -218,6 +220,17 @@ enum SnapshotCodec {
         }
         for category in try context.fetch(FetchDescriptor<Category>()) {
             context.delete(category)
+        }
+    }
+
+    private static func upsertMeta(context: ModelContext, key: String, value: String) {
+        let descriptor = FetchDescriptor<AppMeta>(
+            predicate: #Predicate { $0.key == key }
+        )
+        if let row = try? context.fetch(descriptor).first {
+            row.value = value
+        } else {
+            context.insert(AppMeta(key: key, value: value))
         }
     }
 }

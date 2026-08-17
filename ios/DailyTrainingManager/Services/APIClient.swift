@@ -12,6 +12,13 @@ enum APIError: LocalizedError, Sendable {
         case .conflict: return "云端数据较新"
         }
     }
+
+    var isUnauthorized: Bool {
+        if case .http(let status, _) = self {
+            return status == 401 || status == 403
+        }
+        return false
+    }
 }
 
 struct CloudUserDTO: Codable, Hashable, Sendable {
@@ -101,8 +108,22 @@ struct AuthCreds: Codable, Sendable {
 }
 
 enum APIClient {
-    /// Backend API on the local network. Keep the port aligned with the Go server.
-    nonisolated(unsafe) static var baseURL = URL(string: "http://192.168.1.101:8080")!
+    /// Backend API. Override with Info.plist `APIBaseURL` when needed.
+    static var baseURL: URL { resolveBaseURL() }
+
+    static func resolveBaseURL(
+        infoValue: String? = Bundle.main.object(forInfoDictionaryKey: "APIBaseURL") as? String
+    ) -> URL {
+        let trimmed = infoValue?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        if !trimmed.isEmpty, let url = URL(string: trimmed) {
+            return url
+        }
+        #if DEBUG
+        return URL(string: "http://localhost:8080")!
+        #else
+        return URL(string: "https://daily-training-manager.vercel.app")!
+        #endif
+    }
 
     private nonisolated static let session: URLSession = {
         let config = URLSessionConfiguration.ephemeral

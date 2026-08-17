@@ -9,6 +9,7 @@ enum AuthService {
             authed: false
         )
         try KeychainStore.saveToken(res.token)
+        LocalStore.claim(userId: res.user.id)
         return res.user
     }
 
@@ -20,6 +21,7 @@ enum AuthService {
             authed: false
         )
         try KeychainStore.saveToken(res.token)
+        LocalStore.claim(userId: res.user.id)
         return res.user
     }
 
@@ -30,6 +32,7 @@ enum AuthService {
 
     static func logout() {
         KeychainStore.clearToken()
+        LocalStore.release()
     }
 
     static var isLoggedIn: Bool {

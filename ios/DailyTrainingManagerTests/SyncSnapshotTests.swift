@@ -42,4 +42,24 @@ final class SyncSnapshotTests: XCTestCase {
         let original = try CategoriesRepository.list(context: context).map(\.name)
         XCTAssertEqual(names, original)
     }
+
+    func testImportMarksLibraryAsSnapshotSoSeedWillNotResurrectDeletes() throws {
+        let exported = try SnapshotCodec.export(context: context)
+        let withoutAnkle = TrainingDataDTO(
+            categories: exported.categories.filter { $0.name != "脚踝" },
+            exercises: exported.exercises.filter { dto in
+                guard let category = exported.categories.first(where: { $0.id == dto.categoryId }) else {
+                    return true
+                }
+                return category.name != "脚踝"
+            },
+            sessions: exported.sessions,
+            sessionItems: exported.sessionItems,
+            templates: exported.templates
+        )
+        try SnapshotCodec.importSnapshot(context: context, data: withoutAnkle, updatedAt: 50)
+        try SeedService.seedIfNeeded(context: context)
+        let names = try CategoriesRepository.list(context: context).map(\.name)
+        XCTAssertFalse(names.contains("脚踝"))
+    }
 }

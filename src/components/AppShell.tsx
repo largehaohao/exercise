@@ -29,29 +29,50 @@ function syncText(state: SyncState): string | null {
 
 /** Surfaces sync state in the shell so it is not hidden behind the account
  *  panel — users otherwise had no way to tell local from synced. */
-function SyncStatus(props: { state: SyncState }) {
+function SyncStatus(props: {
+  state: SyncState
+  onOpenAccount?: () => void
+}) {
   const text = syncText(props.state)
   if (!text) return null
   const tone =
     props.state.status === 'error' || props.state.status === 'conflict'
       ? 'warn'
       : 'ok'
+  const interactive =
+    Boolean(props.onOpenAccount) &&
+    (props.state.status === 'conflict' || props.state.status === 'error')
   return (
     <p
-      className={`sync-status sync-status-${tone}`}
-      role="status"
-      // The underlying reason stays available without putting a raw network
-      // error in front of someone mid-workout.
+      className={`sync-status sync-status-${tone}${interactive ? ' sync-status-action' : ''}`}
+      role={interactive ? undefined : 'status'}
       title={
         props.state.status === 'error'
           ? `${props.state.message}（更改已保存在本机，联网后会自动上传）`
-          : undefined
+          : props.state.status === 'conflict'
+            ? '打开账号面板以选择保留云端或本机'
+            : undefined
       }
     >
-      <span className="sync-status-icon" aria-hidden="true">
-        <Icon name="cloud" size={13} />
-      </span>
-      <span className="sync-status-text">{text}</span>
+      {interactive ? (
+        <button
+          type="button"
+          className="sync-status-button"
+          onClick={props.onOpenAccount}
+        >
+          <span className="sync-status-icon" aria-hidden="true">
+            <Icon name="cloud" size={13} />
+          </span>
+          <span className="sync-status-text">{text}</span>
+        </button>
+      ) : (
+        <>
+          <span className="sync-status-icon" aria-hidden="true">
+            <Icon name="cloud" size={13} />
+          </span>
+          <span className="sync-status-text">{text}</span>
+        </>
+      )}
     </p>
   )
 }
@@ -104,7 +125,12 @@ export function AppShell(props: {
       <main className="main">
         {props.onOpenAccount ? (
           <div className="main-header">
-            {props.syncState ? <SyncStatus state={props.syncState} /> : null}
+            {props.syncState ? (
+              <SyncStatus
+                state={props.syncState}
+                onOpenAccount={props.onOpenAccount}
+              />
+            ) : null}
             <button
               type="button"
               className="account-button"

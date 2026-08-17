@@ -18,6 +18,7 @@ struct AccountView: View {
     @State private var workTask: Task<Void, Never>?
 
     var onDataChanged: (() -> Void)?
+    var onStoreReload: (() -> Void)?
 
     enum AuthMode {
         case login, register
@@ -66,6 +67,7 @@ struct AccountView: View {
                                 self.user = nil
                                 busy = false
                                 message = "已退出登录（本地数据仍保留）"
+                                onStoreReload?()
                             }
                         }
                     }
@@ -115,15 +117,17 @@ struct AccountView: View {
                 ),
                 titleVisibility: .visible
             ) {
-                Button("替换本机数据", role: .destructive) {
-                    guard pendingConflictAction == .useCloud else { return }
-                    pendingConflictAction = nil
-                    startWork { await useCloud() }
+                if pendingConflictAction == .useCloud {
+                    Button("替换本机数据", role: .destructive) {
+                        pendingConflictAction = nil
+                        startWork { await useCloud() }
+                    }
                 }
-                Button("覆盖云端数据", role: .destructive) {
-                    guard pendingConflictAction == .overwriteCloud else { return }
-                    pendingConflictAction = nil
-                    startWork { await overwriteCloud() }
+                if pendingConflictAction == .overwriteCloud {
+                    Button("覆盖云端数据", role: .destructive) {
+                        pendingConflictAction = nil
+                        startWork { await overwriteCloud() }
+                    }
                 }
                 Button("取消", role: .cancel) { pendingConflictAction = nil }
             } message: {
@@ -167,8 +171,13 @@ struct AccountView: View {
             user = try await AuthService.me()
         } catch {
             if error is CancellationError { return }
-            AuthService.logout()
-            user = nil
+            if (error as? APIError)?.isUnauthorized == true {
+                AuthService.logout()
+                user = nil
+                onStoreReload?()
+                return
+            }
+            self.error = error.localizedDescription
         }
     }
 
@@ -197,8 +206,8 @@ struct AccountView: View {
             user = loggedIn
             password = ""
             confirmation = ""
-            message = "登录成功，正在同步…"
-            await syncNow(managingBusy: false)
+            isPresented = false
+            onStoreReload?()
         } catch is CancellationError {
             message = "已取消"
         } catch {
@@ -260,6 +269,7 @@ struct AccountView: View {
             try Task.checkCancellation()
             conflict = false
             message = "已用本地数据覆盖云端"
+            onDataChanged?()
         } catch is CancellationError {
             message = "已取消"
         } catch {

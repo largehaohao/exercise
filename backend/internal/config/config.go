@@ -1,8 +1,11 @@
 package config
 
 import (
+	"fmt"
 	"os"
 )
+
+const DevJWTSecret = "dev-secret-change-me"
 
 type Config struct {
 	Port             string
@@ -15,7 +18,7 @@ type Config struct {
 func Load() Config {
 	return Config{
 		Port:             getenv("PORT", "8080"),
-		JWTSecret:        getenv("JWT_SECRET", "dev-secret-change-me"),
+		JWTSecret:        getenv("JWT_SECRET", DevJWTSecret),
 		DBPath:           getenv("DB_PATH", "data/training.db"),
 		TursoDatabaseURL: os.Getenv("TURSO_DATABASE_URL"),
 		TursoAuthToken:   os.Getenv("TURSO_AUTH_TOKEN"),
@@ -24,6 +27,20 @@ func Load() Config {
 
 func (c Config) UseTurso() bool {
 	return c.TursoDatabaseURL != ""
+}
+
+func (c Config) RequiresSecureJWT() bool {
+	if os.Getenv("VERCEL") != "" {
+		return true
+	}
+	return c.UseTurso()
+}
+
+func (c Config) Validate() error {
+	if c.JWTSecret == DevJWTSecret && c.RequiresSecureJWT() {
+		return fmt.Errorf("JWT_SECRET must be set in production")
+	}
+	return nil
 }
 
 func getenv(key, fallback string) string {

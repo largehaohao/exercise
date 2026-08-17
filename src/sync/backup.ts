@@ -1,6 +1,7 @@
 import { ANON_DB_NAME } from '../db/scopedDb'
 import { createDb, type TrainingDB } from '../db/database'
 import { exportSnapshot, importSnapshot } from './snapshot'
+import { SEED_CATALOG } from '../db/seed-catalog'
 import type { TrainingSnapshotData } from './types'
 
 const SNAPSHOT_KEYS = [
@@ -11,9 +12,23 @@ const SNAPSHOT_KEYS = [
   'templates',
 ] as const
 
+function seedExerciseCount(): number {
+  return SEED_CATALOG.reduce(
+    (n, cat) =>
+      n + Object.values(cat.groups).reduce((m, names) => m + names.length, 0),
+    0,
+  )
+}
+
 /** A backup is meaningful when it contains user-created training content. */
 export function hasMeaningfulData(data: TrainingSnapshotData): boolean {
-  return data.sessionItems.length > 0 || data.templates.length > 0
+  if (data.sessionItems.length > 0 || data.templates.length > 0) return true
+  if (data.categories.length === 0 && data.exercises.length === 0) return false
+  const seedNames = new Set(SEED_CATALOG.map((c) => c.name))
+  if (data.categories.some((c) => !seedNames.has(c.name))) return true
+  if (data.categories.length !== SEED_CATALOG.length) return true
+  if (data.exercises.length !== seedExerciseCount()) return true
+  return false
 }
 
 export async function readAnonymousSnapshot(): Promise<TrainingSnapshotData> {

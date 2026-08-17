@@ -14,6 +14,9 @@ import (
 
 func main() {
 	cfg := config.Load()
+	if err := cfg.Validate(); err != nil {
+		log.Fatalf("config: %v", err)
+	}
 	sqlDB, err := db.Open(cfg)
 	if err != nil {
 		log.Fatalf("database: %v", err)

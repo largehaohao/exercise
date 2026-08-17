@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react'
+import { useEffect, useState } from 'react'
 import {
   DndContext,
   closestCenter,
@@ -96,9 +97,14 @@ export function SortableSessionList(props: {
     }
     return Array.from(byGroup.values()).flat()
   }
-  const displayItems = Array.from(byCategory.values())
+  const clustered = Array.from(byCategory.values())
     .map(clusterByGroup)
     .flat()
+  const [optimistic, setOptimistic] = useState<SessionItem[] | null>(null)
+  useEffect(() => {
+    setOptimistic(null)
+  }, [props.items])
+  const displayItems = optimistic ?? clustered
   const ids = displayItems.map((i) => i.id!)
 
   function handleDragEnd(event: DragEndEvent) {
@@ -108,8 +114,10 @@ export function SortableSessionList(props: {
     const oldIndex = ids.indexOf(Number(active.id))
     const newIndex = ids.indexOf(Number(over.id))
     if (oldIndex < 0 || newIndex < 0) return
-    const next = arrayMove(ids, oldIndex, newIndex)
-    props.onReorder(next)
+    const nextIds = arrayMove(ids, oldIndex, newIndex)
+    const byId = new Map(displayItems.map((item) => [item.id!, item]))
+    setOptimistic(nextIds.map((id) => byId.get(id)!).filter(Boolean))
+    props.onReorder(nextIds)
   }
 
   const rows: ReactNode[] = []

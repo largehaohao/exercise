@@ -1,10 +1,11 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <Scheme
-   LastUpgradeVersion = "1600"
+   LastUpgradeVersion = "1430"
    version = "1.7">
    <BuildAction
       parallelizeBuildables = "YES"
-      buildImplicitDependencies = "YES">
+      buildImplicitDependencies = "YES"
+      runPostActionsOnFailure = "NO">
       <BuildActionEntries>
          <BuildActionEntry
             buildForTesting = "YES"
@@ -14,9 +15,23 @@
             buildForAnalyzing = "YES">
             <BuildableReference
                BuildableIdentifier = "primary"
-               BlueprintIdentifier = "6492675238F54D848DB1F59A"
+               BlueprintIdentifier = "365B65747BED13C4A0820855"
                BuildableName = "DailyTrainingManager.app"
                BlueprintName = "DailyTrainingManager"
+               ReferencedContainer = "container:DailyTrainingManager.xcodeproj">
+            </BuildableReference>
+         </BuildActionEntry>
+         <BuildActionEntry
+            buildForTesting = "YES"
+            buildForRunning = "NO"
+            buildForProfiling = "NO"
+            buildForArchiving = "NO"
+            buildForAnalyzing = "NO">
+            <BuildableReference
+               BuildableIdentifier = "primary"
+               BlueprintIdentifier = "17C9BE9F784FF261465F8BE9"
+               BuildableName = "DailyTrainingManagerTests.xctest"
+               BlueprintName = "DailyTrainingManagerTests"
                ReferencedContainer = "container:DailyTrainingManager.xcodeproj">
             </BuildableReference>
          </BuildActionEntry>
@@ -26,20 +41,32 @@
       buildConfiguration = "Debug"
       selectedDebuggerIdentifier = "Xcode.DebuggerFoundation.Debugger.LLDB"
       selectedLauncherIdentifier = "Xcode.DebuggerFoundation.Launcher.LLDB"
-      shouldUseLaunchSchemeArgsEnv = "YES">
-   <Testables>
-      <TestableReference
-         skipped = "NO"
-         parallelizable = "YES">
+      shouldUseLaunchSchemeArgsEnv = "YES"
+      onlyGenerateCoverageForSpecifiedTargets = "NO">
+      <MacroExpansion>
          <BuildableReference
             BuildableIdentifier = "primary"
-            BlueprintIdentifier = "3BE8E9EF8CF2DD611C647146"
-            BuildableName = "DailyTrainingManagerTests.xctest"
-            BlueprintName = "DailyTrainingManagerTests"
+            BlueprintIdentifier = "365B65747BED13C4A0820855"
+            BuildableName = "DailyTrainingManager.app"
+            BlueprintName = "DailyTrainingManager"
             ReferencedContainer = "container:DailyTrainingManager.xcodeproj">
          </BuildableReference>
-      </TestableReference>
-   </Testables>
+      </MacroExpansion>
+      <Testables>
+         <TestableReference
+            skipped = "NO"
+            parallelizable = "NO">
+            <BuildableReference
+               BuildableIdentifier = "primary"
+               BlueprintIdentifier = "17C9BE9F784FF261465F8BE9"
+               BuildableName = "DailyTrainingManagerTests.xctest"
+               BlueprintName = "DailyTrainingManagerTests"
+               ReferencedContainer = "container:DailyTrainingManager.xcodeproj">
+            </BuildableReference>
+         </TestableReference>
+      </Testables>
+      <CommandLineArguments>
+      </CommandLineArguments>
    </TestAction>
    <LaunchAction
       buildConfiguration = "Debug"
@@ -55,11 +82,35 @@
          runnableDebuggingMode = "0">
          <BuildableReference
             BuildableIdentifier = "primary"
-            BlueprintIdentifier = "6492675238F54D848DB1F59A"
+            BlueprintIdentifier = "365B65747BED13C4A0820855"
             BuildableName = "DailyTrainingManager.app"
             BlueprintName = "DailyTrainingManager"
             ReferencedContainer = "container:DailyTrainingManager.xcodeproj">
          </BuildableReference>
       </BuildableProductRunnable>
    </LaunchAction>
+   <ProfileAction
+      buildConfiguration = "Release"
+      shouldUseLaunchSchemeArgsEnv = "YES"
+      savedToolIdentifier = ""
+      useCustomWorkingDirectory = "NO"
+      debugDocumentVersioning = "YES">
+      <BuildableProductRunnable
+         runnableDebuggingMode = "0">
+         <BuildableReference
+            BuildableIdentifier = "primary"
+            BlueprintIdentifier = "365B65747BED13C4A0820855"
+            BuildableName = "DailyTrainingManager.app"
+            BlueprintName = "DailyTrainingManager"
+            ReferencedContainer = "container:DailyTrainingManager.xcodeproj">
+         </BuildableReference>
+      </BuildableProductRunnable>
+   </ProfileAction>
+   <AnalyzeAction
+      buildConfiguration = "Debug">
+   </AnalyzeAction>
+   <ArchiveAction
+      buildConfiguration = "Release"
+      revealArchiveInOrganizer = "YES">
+   </ArchiveAction>
 </Scheme>

@@ -41,19 +41,16 @@ func (s *Store) CreateUser(username, password string) (User, error) {
 		return User{}, fmt.Errorf("hash password: %w", err)
 	}
 	now := time.Now().UnixMilli()
-	res, err := s.db.Exec(
-		`INSERT INTO users (username, password_hash, created_at) VALUES (?, ?, ?)`,
+	var id int64
+	err = s.db.QueryRow(
+		`INSERT INTO users (username, password_hash, created_at) VALUES (?, ?, ?) RETURNING id`,
 		username, string(hash), now,
-	)
+	).Scan(&id)
 	if err != nil {
 		if strings.Contains(strings.ToLower(err.Error()), "unique") {
 			return User{}, ErrUserExists
 		}
 		return User{}, fmt.Errorf("insert user: %w", err)
-	}
-	id, err := res.LastInsertId()
-	if err != nil {
-		return User{}, err
 	}
 	return User{ID: id, Username: username, CreatedAt: now}, nil
 }

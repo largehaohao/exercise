@@ -7,7 +7,7 @@ import { useMutation } from '../../lib/errors'
 import { useModal } from '../../lib/useModal'
 import { ModalPortal } from '../ModalPortal'
 import { formatPercent } from '../../lib/format'
-import { formatYmdRelative } from '../../lib/dates'
+import { formatYmdRelative, formatYmdShort } from '../../lib/dates'
 
 type Tab = 'copy' | 'apply' | 'save'
 type Mode = 'overwrite' | 'append'
@@ -100,9 +100,11 @@ export function CopyTemplateModal(props: {
             mode,
           ),
         '复制训练日',
-        '已复制该训练日',
+        (value) =>
+          value.added > 0 ? '已复制该训练日' : '所选日期没有可复制的动作',
       )
       if (!res.ok) return
+      if (res.value.added === 0) return
       props.onApplied()
       props.onClose()
       return
@@ -347,7 +349,11 @@ export function CopyTemplateModal(props: {
           {tab === 'save' ? (
             <button
               type="button"
-              disabled={props.mutatingDisabled || !templateName.trim()}
+              disabled={
+                props.mutatingDisabled ||
+                !templateName.trim() ||
+                !props.hasItems
+              }
               onClick={handleSave}
             >
               保存
@@ -370,7 +376,7 @@ export function CopyTemplateModal(props: {
       <ConfirmDialog
         open={confirmOverwrite}
         title="覆盖确认"
-        message="将覆盖今日清单，是否继续？"
+        message={`将覆盖${formatYmdShort(props.date)}的清单，是否继续？`}
         confirmLabel="覆盖"
         onConfirm={() => {
           if (pendingAction) void handleCopyOrApply(pendingAction)

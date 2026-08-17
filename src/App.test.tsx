@@ -52,7 +52,7 @@ describe('App shell', () => {
     expect(screen.getByRole('heading', { name: '历史统计' })).toBeInTheDocument()
   })
 
-  it('resets to today when navigating to 今日 after opening a past date', async () => {
+  it('keeps a past date when returning from 动作库, and resets only on a second 今日 click', async () => {
     const user = userEvent.setup()
     render(<App />)
     expect(await screen.findByTestId('selected-date')).toHaveTextContent('2026-07-29')
@@ -62,6 +62,9 @@ describe('App shell', () => {
     expect(screen.getByTestId('selected-date')).toHaveTextContent('2020-01-15')
 
     await user.click(screen.getByRole('button', { name: '动作库' }))
+    await user.click(screen.getByRole('button', { name: '今日' }))
+    expect(screen.getByTestId('selected-date')).toHaveTextContent('2020-01-15')
+
     await user.click(screen.getByRole('button', { name: '今日' }))
     expect(screen.getByTestId('selected-date')).toHaveTextContent('2026-07-29')
   })

@@ -8,7 +8,7 @@ import { getDb, type TrainingDB } from '../db/database'
 import type { Session, SessionItem } from '../db/types'
 import * as sessionsRepo from '../db/sessionsRepo'
 import { useMutation } from '../lib/errors'
-import { formatYmdShort, shiftYmd, todayYmd } from '../lib/dates'
+import { formatYmdShort, isYmd, shiftYmd, todayYmd } from '../lib/dates'
 
 /** The two entry points into building a session. Rendered both in the empty
  *  state and in the toolbar, so they stay identical in label and order. */
@@ -36,6 +36,12 @@ function SessionCtas(props: {
       </button>
     </>
   )
+}
+
+function showGdongLink(): boolean {
+  if (typeof window === 'undefined') return false
+  const host = window.location.hostname
+  return host === 'localhost' || host === '127.0.0.1'
 }
 
 export function TodayView(props: {
@@ -126,7 +132,7 @@ export function TodayView(props: {
       () => sessionsRepo.setItemNote(db, id, note),
       '保存备注',
     )
-    if (!res.ok) return
+    if (!res.ok) throw new Error('保存备注失败')
     refresh()
   }
 
@@ -269,7 +275,10 @@ export function TodayView(props: {
             <input
               type="date"
               value={props.date}
-              onChange={(e) => props.onDateChange(e.target.value)}
+              onChange={(e) => {
+                if (!isYmd(e.target.value)) return
+                props.onDateChange(e.target.value)
+              }}
               aria-label="训练日期"
             />
             <button
@@ -288,6 +297,7 @@ export function TodayView(props: {
               onAdd={() => setAddOpen(true)}
               onCopy={() => setCopyOpen(true)}
             />
+            {showGdongLink() ? (
             <a
               className="toolbar-link"
               href="http://localhost:3000/"
@@ -296,6 +306,7 @@ export function TodayView(props: {
             >
               Gdong
             </a>
+            ) : null}
             {selecting ? (
               <>
                 <span className="selection-status">已选 {selectedIds.size} 项</span>

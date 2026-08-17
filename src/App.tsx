@@ -25,7 +25,9 @@ export default function App() {
   // app and remounts the views against the new store.
   const [dbName, setDbName] = useState(activeDbName)
   const mutatingDisabled = Boolean(dbError)
-  const autoSync = useAutoSync(dataEpoch, dbName)
+  const autoSync = useAutoSync(dataEpoch, dbName, () =>
+    setDataEpoch((n) => n + 1),
+  )
 
   const refreshCloudUser = useCallback(async () => {
     if (!getStoredToken()) {
@@ -74,7 +76,7 @@ export default function App() {
       <AppShell
         view={view}
         onNavigate={(next) => {
-          if (next === 'today') setSelectedDate(todayYmd())
+          if (next === 'today' && view === 'today') setSelectedDate(todayYmd())
           setView(next)
         }}
         banner={dbError}
@@ -115,6 +117,7 @@ export default function App() {
       </AppShell>
       <AccountPanel
         open={accountOpen}
+        syncConflict={autoSync.state.status === 'conflict'}
         onClose={() => {
           setAccountOpen(false)
           // Signing in or out inside the panel swaps the active database.

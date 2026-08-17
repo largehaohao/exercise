@@ -63,4 +63,23 @@ describe('export/import snapshot', () => {
     )
     await other.delete()
   })
+
+  it('does not resurrect seed categories deleted in a pulled snapshot', async () => {
+    const snap = await exportSnapshot(db)
+    const withoutAnkle = {
+      ...snap,
+      categories: snap.categories.filter((c) => c.name !== '脚踝'),
+      exercises: snap.exercises.filter((e) => {
+        const cat = snap.categories.find((c) => c.id === e.categoryId)
+        return cat?.name !== '脚踝'
+      }),
+    }
+
+    await importSnapshot(db, withoutAnkle, 50_000)
+    const { seedIfEmpty } = await import('../db/seed')
+    const repaired = await seedIfEmpty(db)
+    expect(repaired.seeded).toBe(false)
+    const names = (await db.categories.toArray()).map((c) => c.name)
+    expect(names).not.toContain('脚踝')
+  })
 })

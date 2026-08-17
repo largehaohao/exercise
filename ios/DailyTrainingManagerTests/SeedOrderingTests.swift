@@ -34,14 +34,11 @@ final class SeedOrderingTests: XCTestCase {
         }
     }
 
-    /// Reproduces the device symptom: a store carrying the "already seeded"
-    /// flag but no categories (e.g. a first launch that failed partway) left
-    /// the library permanently empty, so every picker sheet rendered blank.
-    func testReseedsWhenFlagIsSetButCatalogIsEmpty() throws {
+    /// An empty flagged library is a deliberate wipe, not a broken seed.
+    func testDoesNotReseedAfterTheUserClearsTheLibrary() throws {
         let container = try ModelContainerFactory.make(inMemory: true)
         let context = container.mainContext
 
-        // Wipe the catalog but keep the seeded flag, as the broken store had.
         for exercise in try context.fetch(FetchDescriptor<Exercise>()) {
             context.delete(exercise)
         }
@@ -50,17 +47,20 @@ final class SeedOrderingTests: XCTestCase {
         }
         try context.save()
         XCTAssertTrue(try CategoriesRepository.list(context: context).isEmpty)
-        XCTAssertFalse(
-            try context.fetch(FetchDescriptor<AppMeta>()).isEmpty,
-            "precondition: seeded flag should still be present"
-        )
 
         try SeedService.seedIfNeeded(context: context)
 
-        let categories = try CategoriesRepository.list(context: context)
-        XCTAssertEqual(categories.count, 8, "library was not repaired")
-        XCTAssertTrue(categories.contains { $0.name == "脚踝" })
-        XCTAssertGreaterThan(try context.fetch(FetchDescriptor<Exercise>()).count, 50)
+        XCTAssertTrue(
+            try CategoriesRepository.list(context: context).isEmpty,
+            "wiped library must not grow back"
+        )
+        XCTAssertEqual(try context.fetch(FetchDescriptor<Exercise>()).count, 0)
+    }
+
+    func testSeedingDoesNotAdvanceTheSyncClock() throws {
+        let container = try ModelContainerFactory.make(inMemory: true)
+        let context = container.mainContext
+        XCTAssertEqual(try SyncClock.get(context: context), 0)
     }
 
     func testSeedingIsIdempotentOnAHealthyStore() throws {

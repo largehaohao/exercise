@@ -62,6 +62,9 @@ struct HistoryView: View {
             .navigationTitle("历史统计")
         }
         .onAppear(perform: reload)
+        .onReceive(NotificationCenter.default.publisher(for: SyncClock.didChange)) { _ in
+            reload()
+        }
         .confirmDialog(
             title: "删除训练记录",
             message: "删除 \(pendingDelete?.session.date ?? "") 的训练记录？此操作不可恢复。",

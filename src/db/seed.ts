@@ -1,7 +1,10 @@
 import type { TrainingDB } from './database'
 import { SEED_CATALOG } from './seed-catalog'
 
-const SEED_FLAG = 'catalog-seeded'
+export const SEED_FLAG = 'catalog-seeded'
+/** Set when the library came from a cloud/backup snapshot, so seed repair
+ *  must not re-insert categories the user (or another device) deleted. */
+export const LIBRARY_FROM_SNAPSHOT = 'library-from-snapshot'
 
 /**
  * Writes the preset catalog on first run, and repairs a seed that never
@@ -20,7 +23,12 @@ export async function seedIfEmpty(
 ): Promise<{ seeded: boolean }> {
   return db.transaction('rw', db.categories, db.exercises, db.meta, async () => {
     const flagged = await db.meta.get(SEED_FLAG)
+    const fromSnapshot = await db.meta.get(LIBRARY_FROM_SNAPSHOT)
     const existing = await db.categories.toArray()
+
+    if (fromSnapshot) {
+      return { seeded: false }
+    }
 
     if (flagged) {
       // Nothing left at all: the user cleared the library on purpose.

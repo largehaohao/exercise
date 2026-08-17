@@ -20,7 +20,7 @@ func TestRegisterLoginAndToken(t *testing.T) {
 
 	user, err := store.CreateUser("alice", "secret12")
 	require.NoError(t, err)
-	require.Equal(t, "alice", user.Username)
+	require.Greater(t, user.ID, int64(0))
 
 	_, err = store.CreateUser("Alice", "otherpass")
 	require.ErrorIs(t, err, auth.ErrUserExists)

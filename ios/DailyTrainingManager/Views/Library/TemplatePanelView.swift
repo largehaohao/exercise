@@ -24,6 +24,9 @@ struct TemplatePanelView: View {
             }
         }
         .onAppear(perform: reload)
+        .onReceive(NotificationCenter.default.publisher(for: SyncClock.didChange)) { _ in
+            reload()
+        }
         .sheet(item: $editing) { mode in
             NavigationStack {
                 TemplateEditorView(

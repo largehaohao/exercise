@@ -37,7 +37,8 @@ export async function runSync(db: TrainingDB): Promise<RunSyncResult> {
   if (!result.ok) {
     return { status: 'conflict', remoteUpdatedAt: result.snapshot.updatedAt }
   }
-  await setLocalUpdatedAt(db, result.snapshot.updatedAt)
+  const current = await getLocalUpdatedAt(db)
+  await setLocalUpdatedAt(db, Math.max(result.snapshot.updatedAt, current))
   return { status: 'pushed' }
 }
 

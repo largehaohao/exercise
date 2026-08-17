@@ -3,6 +3,7 @@ import SwiftData
 
 enum SyncClock {
     static let key = "syncUpdatedAt"
+    static let didChange = Notification.Name("dailyTrainingLocalDataDidChange")
     private static var suppressCount = 0
 
     static func withSuppressed(_ body: () throws -> Void) rethrows {
@@ -47,6 +48,7 @@ enum SyncClock {
             } else {
                 context.insert(AppMeta(key: key, value: now))
             }
+            NotificationCenter.default.post(name: didChange, object: nil)
         } catch {
             // Best-effort clock bump; mutation itself should still succeed.
         }

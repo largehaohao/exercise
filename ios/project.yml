@@ -43,3 +43,12 @@ targets:
       PRODUCT_BUNDLE_IDENTIFIER: com.dailytraining.managerTests
       GENERATE_INFOPLIST_FILE: YES
       TEST_HOST: "$(BUILT_PRODUCTS_DIR)/DailyTrainingManager.app/$(BUNDLE_EXECUTABLE_FOLDER_PATH)/DailyTrainingManager"
+schemes:
+  DailyTrainingManager:
+    build:
+      targets:
+        DailyTrainingManager: all
+        DailyTrainingManagerTests: [test]
+    test:
+      targets:
+        - DailyTrainingManagerTests

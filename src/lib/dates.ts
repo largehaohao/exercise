@@ -5,6 +5,17 @@ export function todayYmd(d = new Date()): string {
   return `${y}-${m}-${day}`
 }
 
+export function isYmd(value: string): boolean {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return false
+  const [year, month, day] = value.split('-').map(Number)
+  const date = new Date(year, month - 1, day)
+  return (
+    date.getFullYear() === year &&
+    date.getMonth() === month - 1 &&
+    date.getDate() === day
+  )
+}
+
 /** Returns a calendar date offset by `days`, without relying on UTC parsing. */
 export function shiftYmd(ymd: string, days: number): string {
   const [year, month, day] = ymd.split('-').map(Number)

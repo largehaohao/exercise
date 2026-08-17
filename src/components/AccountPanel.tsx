@@ -1,8 +1,9 @@
 import { useEffect, useState, type FormEvent } from 'react'
 import type { CloudUser } from '../api/auth'
 import * as cloudAuth from '../api/auth'
-import { getStoredToken } from '../api/client'
+import { ApiError, getStoredToken } from '../api/client'
 import { ensureDbReady, getDb } from '../db/database'
+import { activeUserId } from '../db/scopedDb'
 import { useModal } from '../lib/useModal'
 import { ModalPortal } from './ModalPortal'
 import { ConfirmDialog } from './ConfirmDialog'
@@ -21,10 +22,31 @@ import {
   runSync,
 } from '../sync/runSync'
 
+function migrationDoneKey(userId: number): string {
+  return `daily-training-migration-done-${userId}`
+}
+
+function markMigrationDone(userId: number): void {
+  try {
+    localStorage.setItem(migrationDoneKey(userId), '1')
+  } catch {
+    // ignore quota / private mode
+  }
+}
+
+function isMigrationDone(userId: number): boolean {
+  try {
+    return localStorage.getItem(migrationDoneKey(userId)) === '1'
+  } catch {
+    return false
+  }
+}
+
 export function AccountPanel(props: {
   open: boolean
   onClose: () => void
   onDataChanged?: () => void
+  syncConflict?: boolean
 }) {
   const modalRef = useModal(props.open, props.onClose)
   const [user, setUser] = useState<CloudUser | null>(null)
@@ -39,6 +61,7 @@ export function AccountPanel(props: {
   const [pendingConflictAction, setPendingConflictAction] = useState<
     'use-cloud' | 'overwrite-cloud' | null
   >(null)
+  const [pendingImportFile, setPendingImportFile] = useState<File | null>(null)
   const [anonymousSnapshot, setAnonymousSnapshot] =
     useState<TrainingSnapshotData | null>(null)
   const [migrationPending, setMigrationPending] = useState(false)
@@ -47,7 +70,7 @@ export function AccountPanel(props: {
     if (!props.open) return
     setError(undefined)
     setMessage(undefined)
-    setConflict(false)
+    setConflict(Boolean(props.syncConflict))
     setMigrationPending(false)
     const token = getStoredToken()
     if (!token) {
@@ -61,16 +84,33 @@ export function AccountPanel(props: {
     ;(async () => {
       try {
         const me = await cloudAuth.fetchMe()
-        if (!cancelled) setUser(me)
-      } catch {
-        cloudAuth.logout()
-        if (!cancelled) setUser(null)
+        if (cancelled) return
+        setUser(me)
+        const snapshot = await readAnonymousSnapshot().catch(() => null)
+        if (
+          snapshot &&
+          hasMeaningfulData(snapshot) &&
+          !isMigrationDone(me.id)
+        ) {
+          setAnonymousSnapshot(snapshot)
+          setMigrationPending(true)
+        }
+      } catch (err) {
+        if (err instanceof ApiError && (err.status === 401 || err.status === 403)) {
+          cloudAuth.logout()
+          if (!cancelled) setUser(null)
+          return
+        }
+        if (!cancelled) {
+          setUser((prev) => prev ?? { id: -1, username: '已登录', createdAt: 0 })
+          setError('无法连接服务器，本地数据仍可用')
+        }
       }
     })()
     return () => {
       cancelled = true
     }
-  }, [props.open])
+  }, [props.open, props.syncConflict])
 
   async function handleAuth(event: FormEvent) {
     event.preventDefault()
@@ -166,6 +206,8 @@ export function AccountPanel(props: {
   }
 
   async function keepAccountData() {
+    const id = user?.id ?? activeUserId()
+    if (id != null && id > 0) markMigrationDone(id)
     setMigrationPending(false)
     setMessage('保留账号数据，正在同步…')
     await doSync()
@@ -177,6 +219,8 @@ export function AccountPanel(props: {
     setError(undefined)
     try {
       await restoreSnapshot(getDb(), anonymousSnapshot)
+      const id = user?.id ?? activeUserId()
+      if (id != null && id > 0) markMigrationDone(id)
       setMigrationPending(false)
       await resolveConflictOverwriteCloud(getDb())
       props.onDataChanged?.()
@@ -197,7 +241,10 @@ export function AccountPanel(props: {
     }
   }
 
-  async function importBackup(file: File) {
+  async function confirmImportBackup() {
+    const file = pendingImportFile
+    setPendingImportFile(null)
+    if (!file) return
     setBusy(true)
     setError(undefined)
     try {
@@ -232,6 +279,7 @@ export function AccountPanel(props: {
       await resolveConflictOverwriteCloud(getDb())
       setConflict(false)
       setMessage('已用本地数据覆盖云端')
+      props.onDataChanged?.()
     } catch (err) {
       setError(err instanceof Error ? err.message : '上传失败')
     } finally {
@@ -431,7 +479,7 @@ export function AccountPanel(props: {
                 onChange={(event) => {
                   const file = event.target.files?.[0]
                   event.target.value = ''
-                  if (file) void importBackup(file)
+                  if (file) setPendingImportFile(file)
                 }}
               />
             </label>
@@ -458,6 +506,14 @@ export function AccountPanel(props: {
         confirmLabel={pendingConflictAction === 'use-cloud' ? '替换本机' : '覆盖云端'}
         onConfirm={confirmConflictAction}
         onCancel={() => setPendingConflictAction(null)}
+      />
+      <ConfirmDialog
+        open={pendingImportFile != null}
+        title="导入备份"
+        message="将用该备份替换本机的分类、动作、训练记录和模板。当前本机数据会被覆盖，此操作不可恢复。"
+        confirmLabel="导入并覆盖"
+        onConfirm={() => void confirmImportBackup()}
+        onCancel={() => setPendingImportFile(null)}
       />
     </div>
     </ModalPortal>

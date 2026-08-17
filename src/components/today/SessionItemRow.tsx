@@ -24,6 +24,10 @@ export function SessionItemRow(props: {
   const { item } = props
   const [noteDraft, setNoteDraft] = useState(item.note ?? '')
   const committed = useRef(item.note ?? '')
+  const draftRef = useRef(noteDraft)
+  draftRef.current = noteDraft
+  const onNoteChangeRef = useRef(props.onNoteChange)
+  onNoteChangeRef.current = props.onNoteChange
 
   useEffect(() => {
     const next = item.note ?? ''
@@ -35,8 +39,13 @@ export function SessionItemRow(props: {
 
   async function commitNote(value: string) {
     if (value === committed.current) return
+    const previous = committed.current
     committed.current = value
-    await props.onNoteChange(value)
+    try {
+      await onNoteChangeRef.current(value)
+    } catch {
+      committed.current = previous
+    }
   }
 
   useEffect(() => {
@@ -46,6 +55,15 @@ export function SessionItemRow(props: {
     }, NOTE_DEBOUNCE_MS)
     return () => window.clearTimeout(t)
   }, [noteDraft])
+
+  useEffect(() => {
+    return () => {
+      const value = draftRef.current
+      if (value === committed.current) return
+      committed.current = value
+      void onNoteChangeRef.current(value)
+    }
+  }, [])
 
   function handleRowClick(e: MouseEvent<HTMLLIElement>) {
     if (props.mutatingDisabled) return

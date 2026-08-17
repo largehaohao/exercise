@@ -2,6 +2,7 @@ import { describe, it, expect } from 'vitest'
 import {
   formatYmdLong,
   formatYmdRelative,
+  isYmd,
   shiftYmd,
   todayYmd,
 } from './dates'
@@ -9,6 +10,15 @@ import {
 describe('todayYmd', () => {
   it('returns YYYY-MM-DD', () => {
     expect(todayYmd()).toMatch(/^\d{4}-\d{2}-\d{2}$/)
+  })
+})
+
+describe('isYmd', () => {
+  it('accepts calendar dates and rejects empty or impossible values', () => {
+    expect(isYmd('2026-08-17')).toBe(true)
+    expect(isYmd('')).toBe(false)
+    expect(isYmd('2026-13-01')).toBe(false)
+    expect(isYmd('not-a-date')).toBe(false)
   })
 })
 

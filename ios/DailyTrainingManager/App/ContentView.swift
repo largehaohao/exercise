@@ -2,10 +2,15 @@ import SwiftData
 import SwiftUI
 
 struct ContentView: View {
+    @Environment(\.modelContext) private var modelContext
+    @Environment(\.scenePhase) private var scenePhase
+    @Environment(AppState.self) private var appState
+
     @State private var selectedTab: AppTab = .today
     @State private var selectedDate = DateFormatting.todayYmd()
     @State private var showAccount = false
     @State private var dataEpoch = 0
+    @State private var autoSync = AutoSyncService()
 
     var body: some View {
         Group {
@@ -40,10 +45,6 @@ struct ContentView: View {
                 }
                 .tag(AppTab.history)
 
-                // Not a destination: selecting it opens the account sheet and
-                // hands selection straight back to the previous tab. A tab is
-                // the most reachable spot for it on a phone, and the other
-                // tabs' toolbars are already full.
                 Color.clear
                     .tabItem {
                         Label("账号", systemImage: "person.crop.circle")
@@ -57,10 +58,91 @@ struct ContentView: View {
             }
         }
         .overlay(alignment: .top) {
-            DatabaseErrorBanner()
+            VStack(spacing: 0) {
+                DatabaseErrorBanner()
+                if let text = syncStatusText {
+                    Text(text)
+                        .font(.caption)
+                        .foregroundStyle(syncStatusIsWarning ? .orange : .secondary)
+                        .padding(.vertical, 6)
+                        .frame(maxWidth: .infinity)
+                        .background(.regularMaterial)
+                        .onTapGesture {
+                            if appState.syncStatus == .conflict || isSyncError {
+                                showAccount = true
+                            }
+                        }
+                }
+            }
         }
         .sheet(isPresented: $showAccount) {
-            AccountView(isPresented: $showAccount, onDataChanged: { dataEpoch += 1 })
+            AccountView(
+                isPresented: $showAccount,
+                onDataChanged: {
+                    autoSync.clearHold()
+                    dataEpoch += 1
+                },
+                onStoreReload: { appState.reloadStore() }
+            )
+        }
+        .task {
+            await autoSync.run(
+                context: modelContext,
+                appState: appState,
+                ignoreHold: true,
+                onPulled: { dataEpoch += 1 }
+            )
+        }
+        .onChange(of: appState.storeGeneration) { _, _ in
+            Task {
+                await autoSync.run(
+                    context: modelContext,
+                    appState: appState,
+                    ignoreHold: true,
+                    onPulled: { dataEpoch += 1 }
+                )
+            }
+        }
+        .onChange(of: scenePhase) { _, phase in
+            guard phase == .active else { return }
+            Task {
+                await autoSync.run(
+                    context: modelContext,
+                    appState: appState,
+                    onPulled: { dataEpoch += 1 }
+                )
+            }
+        }
+        .onReceive(NotificationCenter.default.publisher(for: SyncClock.didChange)) { _ in
+            autoSync.schedule(
+                context: modelContext,
+                appState: appState,
+                onPulled: { dataEpoch += 1 }
+            )
+        }
+    }
+
+    private var isSyncError: Bool {
+        if case .error = appState.syncStatus { return true }
+        return false
+    }
+
+    private var syncStatusIsWarning: Bool {
+        appState.syncStatus == .conflict || isSyncError
+    }
+
+    private var syncStatusText: String? {
+        switch appState.syncStatus {
+        case .offline:
+            return nil
+        case .idle:
+            return "已同步"
+        case .syncing:
+            return "同步中…"
+        case .conflict:
+            return "有冲突待处理"
+        case .error:
+            return "待同步 · 本地已保存"
         }
     }
 }

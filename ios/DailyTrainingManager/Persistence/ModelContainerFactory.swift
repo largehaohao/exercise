@@ -18,18 +18,23 @@ enum ModelContainerFactory {
         let config: ModelConfiguration
         if let url {
             config = ModelConfiguration(schema: schema, url: url)
+        } else if inMemory {
+            config = ModelConfiguration(schema: schema, isStoredInMemoryOnly: true)
+        } else if LocalStore.activeUserId != nil {
+            config = ModelConfiguration(schema: schema, url: LocalStore.storeURL())
         } else {
-            config = ModelConfiguration(schema: schema, isStoredInMemoryOnly: inMemory)
+            config = ModelConfiguration(schema: schema)
         }
         let container = try ModelContainer(for: schema, configurations: [config])
 
         // Seed and normalize on the context the views actually observe, so
         // SwiftUI sees the inserts instead of a detached context's changes.
         let context = container.mainContext
-        try SeedService.seedIfNeeded(context: context)
-        // Backfills uuids for rows created before the attribute existed.
-        try StableIdentifierBackfill.run(context: context)
-        try CategoriesNormalizer.normalize(context: context)
+        try SyncClock.withSuppressed {
+            try SeedService.seedIfNeeded(context: context)
+            try StableIdentifierBackfill.run(context: context)
+            try CategoriesNormalizer.normalize(context: context)
+        }
         return container
     }
 }

@@ -5,24 +5,24 @@ struct LibraryView: View {
     @State private var section: LibrarySection = .exercises
 
     var body: some View {
-        NavigationStack {
-            VStack(spacing: 0) {
-                Picker("内容", selection: $section) {
-                    ForEach(LibrarySection.allCases) { item in
-                        Text(item.label).tag(item)
-                    }
-                }
-                .pickerStyle(.segmented)
-                .padding()
-
-                switch section {
-                case .exercises:
-                    ExerciseLibraryView()
-                case .templates:
-                    TemplatePanelView()
+        VStack(spacing: 0) {
+            Picker("内容", selection: $section) {
+                ForEach(LibrarySection.allCases) { item in
+                    Text(item.label).tag(item)
                 }
             }
-            .navigationTitle("动作库")
+            .pickerStyle(.segmented)
+            .padding()
+
+            switch section {
+            case .exercises:
+                NavigationStack {
+                    ExerciseLibraryView()
+                        .navigationTitle("动作库")
+                }
+            case .templates:
+                TemplatePanelView()
+            }
         }
     }
 }

@@ -5,18 +5,21 @@ import SwiftUI
 @MainActor
 struct DailyTrainingManagerApp: App {
     @State private var appState = AppState.shared
-    private let container: ModelContainer
+    @State private var container: ModelContainer
 
     init() {
-        // Container setup seeds on mainContext and publishes failures to
-        // AppState, so it must run on the main actor.
-        container = MainActor.assumeIsolated { DatabaseBootstrap.makeContainer() }
+        let made = MainActor.assumeIsolated { DatabaseBootstrap.makeContainer() }
+        _container = State(initialValue: made)
+        _appState = State(initialValue: AppState.shared)
     }
 
     var body: some Scene {
         WindowGroup {
             ContentView()
                 .environment(appState)
+                .onChange(of: appState.storeGeneration) { _, _ in
+                    container = DatabaseBootstrap.makeContainer()
+                }
         }
         .modelContainer(container)
     }
