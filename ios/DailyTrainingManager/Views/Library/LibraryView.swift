@@ -16,7 +16,7 @@ struct LibraryView: View {
 
             switch section {
             case .exercises:
-                NavigationStack {
+        NavigationStack {
                     ExerciseLibraryView()
                         .navigationTitle("动作库")
                 }

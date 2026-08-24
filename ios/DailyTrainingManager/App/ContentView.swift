@@ -57,16 +57,17 @@ struct ContentView: View {
                 showAccount = true
             }
         }
-        .safeAreaInset(edge: .top, spacing: 0) {
-            VStack(spacing: 0) {
-                DatabaseErrorBanner()
-                if let text = syncStatusText {
-                    Text(text)
-                        .font(.caption)
-                        .foregroundStyle(syncStatusIsWarning ? .orange : .secondary)
-                        .padding(.vertical, 6)
-                        .frame(maxWidth: .infinity)
-                        .background(.regularMaterial)
+            .safeAreaInset(edge: .top, spacing: 0) {
+                VStack(spacing: 0) {
+                    DatabaseErrorBanner()
+                    if let text = syncStatusText {
+                        Text(text)
+                            .font(.caption)
+                            .fontWeight(.medium)
+                            .foregroundStyle(syncStatusIsWarning ? AppTheme.warm : AppTheme.teal)
+                            .padding(.vertical, 8)
+                            .frame(maxWidth: .infinity)
+                            .background(syncStatusIsWarning ? AppTheme.warmSoft : AppTheme.tealSoft)
                         .onTapGesture {
                             if appState.syncStatus == .conflict || isSyncError {
                                 showAccount = true

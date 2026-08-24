@@ -102,7 +102,7 @@ export function AppShell(props: {
           </span>
           <div>
             <div className="app-title">每日训练</div>
-            <div className="app-subtitle">TRAINING LOG</div>
+          <div className="app-subtitle">训练记录</div>
           </div>
         </div>
         <nav aria-label="主导航">

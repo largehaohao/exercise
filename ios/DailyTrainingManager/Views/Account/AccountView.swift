@@ -104,6 +104,7 @@ struct AccountView: View {
                 }
             }
             .navigationTitle("账号与同步")
+            .tint(AppTheme.teal)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
                     Button("关闭") { forceClose() }

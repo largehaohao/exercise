@@ -75,6 +75,7 @@ struct TodayView: View {
                         }
                     }
                     .listStyle(.insetGrouped)
+                    .scrollContentBackground(.hidden)
                 }
             }
             // Keeps rows readable on iPad/landscape instead of stretching a
@@ -82,6 +83,7 @@ struct TodayView: View {
             .frame(maxWidth: 700)
             .frame(maxWidth: .infinity)
             .navigationTitle("今日训练")
+            .tint(AppTheme.teal)
             .toolbar {
                 ToolbarItem(placement: .topBarLeading) {
                     HStack(spacing: 8) {

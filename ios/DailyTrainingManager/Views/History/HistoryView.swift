@@ -60,6 +60,7 @@ struct HistoryView: View {
                 .frame(maxWidth: .infinity)
             }
             .navigationTitle("历史统计")
+            .tint(AppTheme.teal)
         }
         .onAppear(perform: reload)
         .onReceive(NotificationCenter.default.publisher(for: SyncClock.didChange)) { _ in
