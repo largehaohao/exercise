@@ -42,4 +42,51 @@ final class AuthServiceProfileTests: XCTestCase {
         XCTAssertEqual(me.avatarUrl, "/api/v1/auth/avatars/\(me.id)")
         XCTAssertEqual(me.phone, phone)
     }
+
+    func testAccountIdentityAccessibilityLabelUsesDisplayName() {
+        let usernameFallback = CloudUserDTO(
+            id: 1,
+            username: "largehaohaohao",
+            nickname: nil,
+            avatarUrl: nil,
+            phone: nil,
+            createdAt: 0
+        )
+        let nicknameOverride = CloudUserDTO(
+            id: 2,
+            username: "largehaohaohao",
+            nickname: "练习者",
+            avatarUrl: nil,
+            phone: nil,
+            createdAt: 0
+        )
+
+        XCTAssertEqual(
+            AccountIdentityPresentation.accessibilityLabel(for: usernameFallback),
+            "账号，largehaohaohao"
+        )
+        XCTAssertEqual(
+            AccountIdentityPresentation.accessibilityLabel(for: nicknameOverride),
+            "账号，练习者"
+        )
+    }
+
+    func testLoginScreenPresentationKeepsPrimaryActionCopy() {
+        XCTAssertEqual(AccountLoginPresentation.title, "欢迎回来")
+        XCTAssertEqual(AccountLoginPresentation.subtitle, "登录后同步你的训练进度")
+        XCTAssertEqual(AccountLoginPresentation.primaryActionTitle(for: .login), "登录并同步")
+        XCTAssertEqual(AccountLoginPresentation.primaryActionTitle(for: .register), "注册并同步")
+        XCTAssertEqual(
+            AccountLoginPresentation.primaryActionTitle(for: .register, method: .sms),
+            "登录并同步"
+        )
+        XCTAssertEqual(AccountLoginPresentation.modePrompt(for: .login), "还没有账号？")
+        XCTAssertEqual(AccountLoginPresentation.modeToggleTitle(for: .register), "登录")
+        XCTAssertEqual(AccountLoginPresentation.localDataNote, "本地数据仍会保留")
+    }
+
+    func testAccountSessionStartsLoadingBeforeResolvingExistingLogin() {
+        XCTAssertEqual(AccountSessionPresentation.initialState(isLoggedIn: true), .loading)
+        XCTAssertEqual(AccountSessionPresentation.initialState(isLoggedIn: false), .loggedOut)
+    }
 }
