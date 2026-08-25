@@ -18,7 +18,6 @@ type Config struct {
 	AliyunAccessKeySecret string
 	AliyunSMSSignName     string
 	AliyunSMSTemplateCode string
-	AvatarDir             string
 }
 
 func Load() Config {
@@ -33,7 +32,6 @@ func Load() Config {
 		AliyunAccessKeySecret: os.Getenv("ALIYUN_ACCESS_KEY_SECRET"),
 		AliyunSMSSignName:     os.Getenv("ALIYUN_SMS_SIGN_NAME"),
 		AliyunSMSTemplateCode: os.Getenv("ALIYUN_SMS_TEMPLATE_CODE"),
-		AvatarDir:             getenv("AVATAR_DIR", "data/avatars"),
 	}
 }
 

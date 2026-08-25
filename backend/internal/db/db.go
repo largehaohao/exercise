@@ -87,6 +87,8 @@ CREATE TABLE IF NOT EXISTS users (
   phone TEXT,
   nickname TEXT,
   avatar_url TEXT,
+  avatar_data BLOB,
+  avatar_content_type TEXT,
   created_at INTEGER NOT NULL
 );
 
@@ -121,6 +123,8 @@ func migrateLegacyUsers(db *sql.DB) error {
 	_, _ = db.Exec(`ALTER TABLE users ADD COLUMN phone TEXT`)
 	_, _ = db.Exec(`ALTER TABLE users ADD COLUMN nickname TEXT`)
 	_, _ = db.Exec(`ALTER TABLE users ADD COLUMN avatar_url TEXT`)
+	_, _ = db.Exec(`ALTER TABLE users ADD COLUMN avatar_data BLOB`)
+	_, _ = db.Exec(`ALTER TABLE users ADD COLUMN avatar_content_type TEXT`)
 	_, _ = db.Exec(`CREATE UNIQUE INDEX IF NOT EXISTS idx_users_phone ON users(phone) WHERE phone IS NOT NULL`)
 	return nil
 }

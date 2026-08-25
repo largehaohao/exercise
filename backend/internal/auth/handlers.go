@@ -10,13 +10,12 @@ import (
 )
 
 type Handlers struct {
-	store       *Store
-	tokens      *TokenManager
-	avatarStore *AvatarStore
+	store  *Store
+	tokens *TokenManager
 }
 
-func NewHandlers(store *Store, tokens *TokenManager, avatarStore *AvatarStore) *Handlers {
-	return &Handlers{store: store, tokens: tokens, avatarStore: avatarStore}
+func NewHandlers(store *Store, tokens *TokenManager) *Handlers {
+	return &Handlers{store: store, tokens: tokens}
 }
 
 type credsRequest struct {
@@ -93,22 +92,13 @@ func (h *Handlers) UpdateProfile(c *gin.Context) {
 }
 
 func (h *Handlers) UploadAvatar(c *gin.Context) {
-	if h.avatarStore == nil {
-		c.JSON(http.StatusInternalServerError, gin.H{"error": "avatar storage unavailable"})
-		return
-	}
 	file, err := c.FormFile("avatar")
 	if err != nil {
 		c.JSON(http.StatusBadRequest, gin.H{"error": "avatar file required"})
 		return
 	}
 	userID := c.GetInt64("userID")
-	avatarURL, err := h.avatarStore.Save(userID, file)
-	if err != nil {
-		writeAuthError(c, err)
-		return
-	}
-	user, err := h.store.SetAvatarURL(userID, avatarURL)
+	user, err := h.store.SaveAvatar(userID, file)
 	if err != nil {
 		writeAuthError(c, err)
 		return
@@ -117,23 +107,18 @@ func (h *Handlers) UploadAvatar(c *gin.Context) {
 }
 
 func (h *Handlers) ServeAvatar(c *gin.Context) {
-	if h.avatarStore == nil {
-		c.Status(http.StatusNotFound)
-		return
-	}
 	var userID int64
 	if _, err := fmt.Sscan(c.Param("userId"), &userID); err != nil || userID <= 0 {
 		c.JSON(http.StatusBadRequest, gin.H{"error": "invalid user id"})
 		return
 	}
-	path, contentType, err := h.avatarStore.Open(userID)
+	data, contentType, err := h.store.GetAvatar(userID)
 	if err != nil {
 		c.Status(http.StatusNotFound)
 		return
 	}
 	c.Header("Cache-Control", "public, max-age=3600")
-	c.Header("Content-Type", contentType)
-	c.File(path)
+	c.Data(http.StatusOK, contentType, data)
 }
 
 func (h *Handlers) Middleware() gin.HandlerFunc {

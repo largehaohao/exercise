@@ -17,14 +17,6 @@ type User struct {
 	CreatedAt int64   `json:"createdAt"`
 }
 
-func (s *Store) SetAvatarURL(userID int64, avatarURL string) (User, error) {
-	_, err := s.db.Exec(`UPDATE users SET avatar_url = ? WHERE id = ?`, avatarURL, userID)
-	if err != nil {
-		return User{}, fmt.Errorf("set avatar url: %w", err)
-	}
-	return s.GetByID(userID)
-}
-
 func (u User) DisplayName() string {
 	return DisplayName(derefString(u.Nickname), u.Username)
 }

@@ -23,6 +23,9 @@ Aliyun SMS authentication credentials below.
 | `ALIYUN_SMS_SIGN_NAME` | aliyun | System-provided sign name from 号码认证 |
 | `ALIYUN_SMS_TEMPLATE_CODE` | aliyun | System-provided template code |
 
+Uploaded avatars are stored in the database (`users.avatar_data`) alongside
+training snapshots, so they persist on Turso/Vercel without a writable disk.
+
 On Vercel (or any host without durable disk), set `TURSO_DATABASE_URL` and
 `TURSO_AUTH_TOKEN` to use a Turso/libSQL remote database instead of a local file.
 
@@ -36,6 +39,8 @@ On Vercel (or any host without durable disk), set `TURSO_DATABASE_URL` and
 | POST | `/api/v1/auth/sms/verify` | no | `{phone,code}` → `{token,user}` |
 | GET | `/api/v1/auth/me` | Bearer | current user |
 | PUT | `/api/v1/auth/profile` | Bearer | `{nickname?,avatarUrl?}` → `{user}` |
+| POST | `/api/v1/auth/profile/avatar` | Bearer | multipart `avatar` → `{user}` |
+| GET | `/api/v1/auth/avatars/:userId` | no | avatar image bytes |
 | GET | `/api/v1/sync` | Bearer | `{updatedAt,data}` (`data` null if empty) |
 | PUT | `/api/v1/sync` | Bearer | `{updatedAt,data,force?}` LWW; `409` if server newer |
 

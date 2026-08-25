@@ -27,11 +27,7 @@ func main() {
 	authStore := auth.NewStore(sqlDB)
 	smsCodeStore := auth.NewSmsCodeStore(sqlDB)
 	tokens := auth.NewTokenManager(cfg.JWTSecret)
-	avatarStore, err := auth.NewAvatarStore(cfg.AvatarDir)
-	if err != nil {
-		log.Fatalf("avatar store: %v", err)
-	}
-	authHandlers := auth.NewHandlers(authStore, tokens, avatarStore)
+	authHandlers := auth.NewHandlers(authStore, tokens)
 	smsProvider, err := sms.NewProvider(cfg)
 	if err != nil {
 		log.Fatalf("sms provider: %v", err)
