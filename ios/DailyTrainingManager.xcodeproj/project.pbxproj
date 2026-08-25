@@ -23,11 +23,14 @@
 		5396D87BFCA0E9CFC34C09EF /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 49EF1061571771051186ABCD /* Assets.xcassets */; };
 		54F53990F1A0EDF79AA1E658 /* SyncService.swift in Sources */ = {isa = PBXBuildFile; fileRef = E32F739868E1574D5B1B9DEB /* SyncService.swift */; };
 		594452142759B006FB93266C /* DateFormatting.swift in Sources */ = {isa = PBXBuildFile; fileRef = FA17F4E0FD856E0CE287F80F /* DateFormatting.swift */; };
+		D4E5F60718293A4B5C6D7E8 /* PhoneFormatting.swift in Sources */ = {isa = PBXBuildFile; fileRef = C3D4E5F60718293A4B5C6D7 /* PhoneFormatting.swift */; };
 		5CA1630612E487D8F6B82499 /* SeedCatalog.json in Resources */ = {isa = PBXBuildFile; fileRef = D4687DB38CFB682F89B04F93 /* SeedCatalog.json */; };
 		5DB4A4608A1B1AC11010F569 /* TodayView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 31B6619D8ACE1FCC24EA0E1B /* TodayView.swift */; };
 		689A528DFA582147D05E3BC4 /* AccountView.swift in Sources */ = {isa = PBXBuildFile; fileRef = CACD77E7ECD57C308716826D /* AccountView.swift */; };
 		728E0CCEB6B5DF03249A92C3 /* SchemaMigrations.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7E165A06D7A8741FDE7C6A21 /* SchemaMigrations.swift */; };
 		7798E7580E277E14402AB80D /* LocalStoreTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 00FCCBC8FC400FDF0F88566B /* LocalStoreTests.swift */; };
+		C3A91F2E8B4D6E1A0F5C7D9 /* AuthServiceSmsTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = B2A81E1D7C3F5D0E9E4B6C8 /* AuthServiceSmsTests.swift */; };
+		E5F60718293A4B5C6D7E8F9 /* AuthServiceProfileTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = F60718293A4B5C6D7E8F901 /* AuthServiceProfileTests.swift */; };
 		7A0C04F687E857AEDDDC0658 /* SessionsRepository.swift in Sources */ = {isa = PBXBuildFile; fileRef = A668F8DDB8511CA9888CC6A0 /* SessionsRepository.swift */; };
 		7E279DE15029EC8D9C4B5BE7 /* TemplatePersistenceTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 78372DE2AF389E4A808BA474 /* TemplatePersistenceTests.swift */; };
 		8165A7BF78016A06D560028E /* AppState.swift in Sources */ = {isa = PBXBuildFile; fileRef = 805A36982B44951576D124BE /* AppState.swift */; };
@@ -71,6 +74,8 @@
 /* Begin PBXFileReference section */
 		00CC804BA72F4AF89CC443FD /* DailyTrainingManagerApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DailyTrainingManagerApp.swift; sourceTree = "<group>"; };
 		00FCCBC8FC400FDF0F88566B /* LocalStoreTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LocalStoreTests.swift; sourceTree = "<group>"; };
+		B2A81E1D7C3F5D0E9E4B6C8 /* AuthServiceSmsTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AuthServiceSmsTests.swift; sourceTree = "<group>"; };
+		F60718293A4B5C6D7E8F901 /* AuthServiceProfileTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AuthServiceProfileTests.swift; sourceTree = "<group>"; };
 		02F1A0EFFE753B472B160384 /* LibraryView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LibraryView.swift; sourceTree = "<group>"; };
 		10DB6CF6D687249A284713C3 /* DatabaseErrorBanner.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DatabaseErrorBanner.swift; sourceTree = "<group>"; };
 		128A6C2EDABC60462DF529F3 /* APIClient.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = APIClient.swift; sourceTree = "<group>"; };
@@ -120,6 +125,7 @@
 		F3E35AB85FFF654C77B946D6 /* CopyTemplateSheet.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CopyTemplateSheet.swift; sourceTree = "<group>"; };
 		F74191806DB3BD0B901337D7 /* DateFormattingTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DateFormattingTests.swift; sourceTree = "<group>"; };
 		FA17F4E0FD856E0CE287F80F /* DateFormatting.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DateFormatting.swift; sourceTree = "<group>"; };
+		C3D4E5F60718293A4B5C6D7 /* PhoneFormatting.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PhoneFormatting.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXGroup section */
@@ -245,6 +251,7 @@
 			isa = PBXGroup;
 			children = (
 				FA17F4E0FD856E0CE287F80F /* DateFormatting.swift */,
+				C3D4E5F60718293A4B5C6D7 /* PhoneFormatting.swift */,
 			);
 			path = Utilities;
 			sourceTree = "<group>";
@@ -255,6 +262,8 @@
 				F74191806DB3BD0B901337D7 /* DateFormattingTests.swift */,
 				1A795704090F2B759129FC5E /* IdentifierStabilityTests.swift */,
 				00FCCBC8FC400FDF0F88566B /* LocalStoreTests.swift */,
+				B2A81E1D7C3F5D0E9E4B6C8 /* AuthServiceSmsTests.swift */,
+				F60718293A4B5C6D7E8F901 /* AuthServiceProfileTests.swift */,
 				B49C384CF1A89E22D0C37AAB /* MigrationTests.swift */,
 				6EE4DB773A438D3E91BABEFF /* RepositoryHardeningTests.swift */,
 				E2126DE3A12EFF81CF1450BF /* RepositoryTests.swift */,
@@ -418,6 +427,7 @@
 				E2A26A3E10641F56883EB762 /* DailyTrainingManagerApp.swift in Sources */,
 				BF947EE67E8A2B0572EDE123 /* DatabaseErrorBanner.swift in Sources */,
 				594452142759B006FB93266C /* DateFormatting.swift in Sources */,
+				D4E5F60718293A4B5C6D7E8 /* PhoneFormatting.swift in Sources */,
 				ABC3B9F44FCD1C6173A084F4 /* Exercise.swift in Sources */,
 				8184AD01F421F0FCD0D1D1A3 /* ExerciseEditSheet.swift in Sources */,
 				1B453A6FEC64FE4863BAE3FD /* ExercisesRepository.swift in Sources */,
@@ -451,6 +461,8 @@
 				BD0B503E4B15625D98858AED /* DateFormattingTests.swift in Sources */,
 				A77FCDC876F85685B0210B3A /* IdentifierStabilityTests.swift in Sources */,
 				7798E7580E277E14402AB80D /* LocalStoreTests.swift in Sources */,
+				C3A91F2E8B4D6E1A0F5C7D9 /* AuthServiceSmsTests.swift in Sources */,
+				E5F60718293A4B5C6D7E8F9 /* AuthServiceProfileTests.swift in Sources */,
 				23F5E5FD6782DAF34F6E9BAC /* MigrationTests.swift in Sources */,
 				DCFA3F80670DC773F9DFEDA1 /* RepositoryHardeningTests.swift in Sources */,
 				FEFED22C125FB20861E3FD9F /* RepositoryTests.swift in Sources */,

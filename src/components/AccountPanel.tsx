@@ -4,7 +4,9 @@ import * as cloudAuth from '../api/auth'
 import { ApiError, getStoredToken } from '../api/client'
 import { ensureDbReady, getDb } from '../db/database'
 import { activeUserId } from '../db/scopedDb'
+import { normalizePhone } from '../lib/phone'
 import { useModal } from '../lib/useModal'
+import { Icon } from './Icon'
 import { ModalPortal } from './ModalPortal'
 import { ConfirmDialog } from './ConfirmDialog'
 import {
@@ -46,14 +48,19 @@ export function AccountPanel(props: {
   open: boolean
   onClose: () => void
   onDataChanged?: () => void
+  onUserUpdated?: (user: CloudUser) => void
   syncConflict?: boolean
 }) {
   const modalRef = useModal(props.open, props.onClose)
   const [user, setUser] = useState<CloudUser | null>(null)
+  const [authMethod, setAuthMethod] = useState<'password' | 'sms'>('password')
   const [mode, setMode] = useState<'login' | 'register'>('login')
   const [username, setUsername] = useState('')
   const [password, setPassword] = useState('')
   const [confirmation, setConfirmation] = useState('')
+  const [phone, setPhone] = useState('')
+  const [smsCode, setSmsCode] = useState('')
+  const [smsCooldown, setSmsCooldown] = useState(0)
   const [busy, setBusy] = useState(false)
   const [message, setMessage] = useState<string | undefined>()
   const [error, setError] = useState<string | undefined>()
@@ -65,6 +72,9 @@ export function AccountPanel(props: {
   const [anonymousSnapshot, setAnonymousSnapshot] =
     useState<TrainingSnapshotData | null>(null)
   const [migrationPending, setMigrationPending] = useState(false)
+  const [profileNickname, setProfileNickname] = useState('')
+  const [profileEditing, setProfileEditing] = useState(false)
+  const [avatarVersion, setAvatarVersion] = useState(0)
 
   useEffect(() => {
     if (!props.open) return
@@ -86,6 +96,8 @@ export function AccountPanel(props: {
         const me = await cloudAuth.fetchMe()
         if (cancelled) return
         setUser(me)
+        setProfileNickname(me.nickname ?? '')
+        setAvatarVersion((v) => v + 1)
         const snapshot = await readAnonymousSnapshot().catch(() => null)
         if (
           snapshot &&
@@ -112,6 +124,31 @@ export function AccountPanel(props: {
     }
   }, [props.open, props.syncConflict])
 
+  useEffect(() => {
+    if (smsCooldown <= 0) return
+    const timer = window.setInterval(() => {
+      setSmsCooldown((prev) => (prev <= 1 ? 0 : prev - 1))
+    }, 1000)
+    return () => window.clearInterval(timer)
+  }, [smsCooldown])
+
+  async function completeSignIn(res: { user: CloudUser }) {
+    const localSnapshot = await readAnonymousSnapshot().catch(() => null)
+    setUser(res.user)
+    setPassword('')
+    setConfirmation('')
+    setSmsCode('')
+    if (localSnapshot && hasMeaningfulData(localSnapshot)) {
+      setAnonymousSnapshot(localSnapshot)
+      setMigrationPending(true)
+      setMessage('登录成功。请选择如何处理当前本地训练数据。')
+      return
+    }
+    setMessage('登录成功，正在同步…')
+    const outcome = await doSync()
+    if (outcome !== 'conflict') props.onClose()
+  }
+
   async function handleAuth(event: FormEvent) {
     event.preventDefault()
     if (busy) return
@@ -125,29 +162,58 @@ export function AccountPanel(props: {
       setError('两次输入的密码不一致')
       return
     }
-    const localSnapshot = await readAnonymousSnapshot().catch(() => null)
     setBusy(true)
     try {
       const res =
         mode === 'register'
           ? await cloudAuth.register(username, password)
           : await cloudAuth.login(username, password)
-      setUser(res.user)
-      setPassword('')
-      setConfirmation('')
-      if (localSnapshot && hasMeaningfulData(localSnapshot)) {
-        setAnonymousSnapshot(localSnapshot)
-        setMigrationPending(true)
-        setMessage('登录成功。请选择如何处理当前本地训练数据。')
-        return
-      }
-      setMessage('登录成功，正在同步…')
-      const outcome = await doSync()
-      // Signing in is done — get out of the way rather than making the user
-      // dismiss the panel. Only a conflict keeps it open, because that needs
-      // a decision. A failed sync does not: the account is signed in, the app
-      // works offline, and the shell already shows the pending state.
-      if (outcome !== 'conflict') props.onClose()
+      await completeSignIn(res)
+    } catch (err) {
+      setError(err instanceof Error ? err.message : '登录失败')
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  async function handleSendSmsCode() {
+    if (busy || smsCooldown > 0) return
+    setError(undefined)
+    setMessage(undefined)
+    if (!normalizePhone(phone)) {
+      setError('请输入有效的手机号')
+      return
+    }
+    setBusy(true)
+    try {
+      const res = await cloudAuth.sendSmsCode(normalizePhone(phone)!)
+      setSmsCooldown(res.cooldownSeconds)
+      setMessage('验证码已发送')
+    } catch (err) {
+      setError(err instanceof Error ? err.message : '发送失败')
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  async function handleSmsAuth(event: FormEvent) {
+    event.preventDefault()
+    if (busy) return
+    setError(undefined)
+    setMessage(undefined)
+    const normalized = normalizePhone(phone)
+    if (!normalized) {
+      setError('请输入有效的手机号')
+      return
+    }
+    if (!/^\d{6}$/.test(smsCode.trim())) {
+      setError('请输入 6 位验证码')
+      return
+    }
+    setBusy(true)
+    try {
+      const res = await cloudAuth.loginWithSms(normalized, smsCode.trim())
+      await completeSignIn(res)
     } catch (err) {
       setError(err instanceof Error ? err.message : '登录失败')
     } finally {
@@ -290,7 +356,64 @@ export function AccountPanel(props: {
   function handleLogout() {
     cloudAuth.logout()
     setUser(null)
+    setProfileEditing(false)
     setMessage('已退出登录（本地数据仍保留）')
+  }
+
+  async function saveProfile() {
+    if (busy || !user) return
+    setBusy(true)
+    setError(undefined)
+    setMessage(undefined)
+    try {
+      const updated = await cloudAuth.updateProfile({
+        nickname: profileNickname.trim(),
+      })
+      setUser(updated)
+      setProfileNickname(updated.nickname ?? '')
+      setProfileEditing(false)
+      props.onUserUpdated?.(updated)
+      setMessage('资料已保存')
+    } catch (err) {
+      setError(err instanceof Error ? err.message : '保存失败')
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  async function handleAvatarUpload(file: File) {
+    if (busy || !user) return
+    setBusy(true)
+    setError(undefined)
+    setMessage(undefined)
+    try {
+      const updated = await cloudAuth.uploadAvatar(file)
+      setUser(updated)
+      setAvatarVersion((v) => v + 1)
+      props.onUserUpdated?.(updated)
+      setMessage('头像已更新')
+    } catch (err) {
+      setError(err instanceof Error ? err.message : '头像上传失败')
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  function renderAvatar(sizeClass = 'account-avatar') {
+    const src = user
+      ? cloudAuth.resolveAvatarUrl(user.avatarUrl, avatarVersion)
+      : undefined
+    if (src) {
+      return (
+        <img className={`${sizeClass} account-avatar-image`} src={src} alt="" />
+      )
+    }
+    if (!user) return null
+    return (
+      <span className={sizeClass} aria-hidden>
+        {cloudAuth.displayName(user).slice(0, 1)}
+      </span>
+    )
   }
 
   if (!props.open) return null
@@ -307,9 +430,18 @@ export function AccountPanel(props: {
         ref={modalRef}
       >
         <div className="modal-header">
-          <h2 id="account-title">账号与同步</h2>
-          <button type="button" className="modal-close" onClick={props.onClose}>
-            关闭
+          <div>
+            <p className="account-header-kicker">TRAINING CLOUD</p>
+            <h2 id="account-title">账号与同步</h2>
+            <p className="modal-subtitle">安全保存训练记录，并在不同设备间保持同步</p>
+          </div>
+          <button
+            type="button"
+            className="modal-close"
+            aria-label="关闭"
+            onClick={props.onClose}
+          >
+            <span aria-hidden>×</span>
           </button>
         </div>
         <div className="modal-body">
@@ -339,14 +471,67 @@ export function AccountPanel(props: {
                 </div>
               ) : (
                 <>
-                  <div className="account-identity">
-                    <span className="account-avatar" aria-hidden>
-                      {user.username.slice(0, 1)}
-                    </span>
-                    <div className="account-identity-copy">
-                      <p className="account-username">{user.username}</p>
-                      <p className="muted">离线可用 · 同步按更新时间整库覆盖</p>
+                  <div className="account-profile-card">
+                    <div className="account-profile-row">
+                      <label
+                        className="account-avatar-upload"
+                        title={profileEditing ? '更换头像' : undefined}
+                      >
+                        {renderAvatar()}
+                        {profileEditing ? (
+                          <input
+                            type="file"
+                            accept="image/jpeg,image/png,image/webp"
+                            disabled={busy}
+                            onChange={(event) => {
+                              const file = event.target.files?.[0]
+                              event.target.value = ''
+                              if (file) void handleAvatarUpload(file)
+                            }}
+                          />
+                        ) : null}
+                      </label>
+                      <p className="account-profile-name">
+                        {cloudAuth.displayName(user)}
+                      </p>
+                      <button
+                        type="button"
+                        className="account-profile-settings"
+                        disabled={busy}
+                        aria-label={profileEditing ? '取消编辑' : '编辑资料'}
+                        onClick={() => setProfileEditing((v) => !v)}
+                      >
+                        <Icon name="settings" size={20} />
+                      </button>
                     </div>
+                    {profileEditing ? (
+                      <div className="account-profile-form">
+                        <label>
+                          昵称
+                          <input
+                            value={profileNickname}
+                            onChange={(e) => setProfileNickname(e.target.value)}
+                            placeholder="2-32 个字符"
+                            maxLength={32}
+                          />
+                        </label>
+                        <p className="muted account-profile-hint">
+                          点击头像可从本机选择 JPEG、PNG 或 WebP 图片（最大 2MB）
+                        </p>
+                        <button
+                          type="button"
+                          disabled={busy}
+                          onClick={() => void saveProfile()}
+                        >
+                          {busy ? '保存中…' : '保存资料'}
+                        </button>
+                      </div>
+                    ) : (
+                      <p className="muted account-profile-meta">
+                        {user.phone ? `手机 ${user.phone}` : user.username}
+                        {' · '}离线可用 · 同步按更新时间整库覆盖
+                      </p>
+                    )}
                   </div>
                   {conflict ? (
                     <div className="account-conflict">
@@ -379,48 +564,146 @@ export function AccountPanel(props: {
                 </>
               )}
             </div>
+          ) : authMethod === 'sms' ? (
+            <form
+              className="account-form"
+              onSubmit={handleSmsAuth}
+              role="tabpanel"
+              id="account-panel-form"
+              aria-labelledby="account-tab-sms"
+            >
+              <div className="account-form-heading">
+                <div>
+                  <h3>验证码登录</h3>
+                  <p>无需记住密码，使用手机号快速登录</p>
+                </div>
+              </div>
+              <div
+                className="account-mode-tabs"
+                role="tablist"
+                aria-label="登录方式"
+              >
+                <button
+                  type="button"
+                  role="tab"
+                  id="account-tab-password"
+                  aria-controls="account-panel-form"
+                  aria-selected={false}
+                  tabIndex={-1}
+                  onClick={() => setAuthMethod('password')}
+                >
+                  密码登录
+                </button>
+                <button
+                  type="button"
+                  role="tab"
+                  id="account-tab-sms"
+                  aria-controls="account-panel-form"
+                  aria-selected
+                  tabIndex={0}
+                  className="active"
+                >
+                  短信登录
+                </button>
+              </div>
+              <label>
+                手机号
+                <input
+                  value={phone}
+                  onChange={(e) => setPhone(e.target.value)}
+                  placeholder="请输入手机号"
+                  autoComplete="tel"
+                  inputMode="tel"
+                  required
+                />
+              </label>
+              <label>
+                验证码
+                <div className="account-sms-row">
+                  <input
+                    value={smsCode}
+                    onChange={(e) => setSmsCode(e.target.value)}
+                    placeholder="6 位验证码"
+                    autoComplete="one-time-code"
+                    inputMode="numeric"
+                    pattern="\d{6}"
+                    required
+                    maxLength={6}
+                  />
+                  <button
+                    type="button"
+                    className="secondary-btn"
+                    disabled={busy || smsCooldown > 0}
+                    onClick={() => void handleSendSmsCode()}
+                  >
+                    {smsCooldown > 0 ? `${smsCooldown}s` : '获取验证码'}
+                  </button>
+                </div>
+              </label>
+              <button
+                type="submit"
+                className="button-primary account-submit"
+                disabled={busy}
+              >
+                {busy ? '请稍候…' : '登录并同步'}
+              </button>
+            </form>
           ) : (
             <form
               className="account-form"
               onSubmit={handleAuth}
               role="tabpanel"
               id="account-panel-form"
-              aria-labelledby={`account-tab-${mode}`}
+              aria-labelledby="account-form-title"
             >
+              <div className="account-form-heading">
+                <div>
+                  <h3 id="account-form-title">
+                    {mode === 'register' ? '创建新账号' : '欢迎回来'}
+                  </h3>
+                  <p>
+                    {mode === 'register'
+                      ? '注册后即可自动备份训练数据'
+                      : '登录后继续你的训练计划'}
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  className="account-mode-switch"
+                  onClick={() =>
+                    setMode(mode === 'login' ? 'register' : 'login')
+                  }
+                >
+                  {mode === 'login' ? '创建账号' : '返回登录'}
+                </button>
+              </div>
               <div
                 className="account-mode-tabs"
                 role="tablist"
-                aria-label="账号操作"
-                onKeyDown={(event) => {
-                  if (event.key === 'ArrowLeft' || event.key === 'ArrowRight') {
-                    event.preventDefault()
-                    setMode(mode === 'login' ? 'register' : 'login')
-                  }
-                }}
+                aria-label="登录方式"
               >
                 <button
                   type="button"
                   role="tab"
-                  id="account-tab-login"
+                  id="account-tab-password"
                   aria-controls="account-panel-form"
-                  aria-selected={mode === 'login'}
-                  tabIndex={mode === 'login' ? 0 : -1}
-                  className={mode === 'login' ? 'active' : undefined}
-                  onClick={() => setMode('login')}
+                  aria-selected
+                  tabIndex={0}
+                  className="active"
+                  onClick={() => setAuthMethod('password')}
                 >
-                  登录
+                  密码登录
                 </button>
                 <button
                   type="button"
                   role="tab"
-                  id="account-tab-register"
+                  id="account-tab-sms"
                   aria-controls="account-panel-form"
-                  aria-selected={mode === 'register'}
-                  tabIndex={mode === 'register' ? 0 : -1}
-                  className={mode === 'register' ? 'active' : undefined}
-                  onClick={() => setMode('register')}
+                  aria-selected={false}
+                  tabIndex={-1}
+                  onClick={() => setAuthMethod('sms')}
                 >
-                  注册
+                  短信登录
                 </button>
               </div>
               <label>
@@ -428,6 +711,7 @@ export function AccountPanel(props: {
                 <input
                   value={username}
                   onChange={(e) => setUsername(e.target.value)}
+                  placeholder="请输入用户名"
                   autoComplete="username"
                   required
                   minLength={2}
@@ -439,6 +723,7 @@ export function AccountPanel(props: {
                   type="password"
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
+                  placeholder="至少 6 位密码"
                   autoComplete={
                     mode === 'register' ? 'new-password' : 'current-password'
                   }
@@ -453,19 +738,27 @@ export function AccountPanel(props: {
                     type="password"
                     value={confirmation}
                     onChange={(e) => setConfirmation(e.target.value)}
+                    placeholder="再次输入密码"
                     autoComplete="new-password"
                     required
                     minLength={6}
                   />
                 </label>
               ) : null}
-              <button type="submit" disabled={busy}>
+              <button
+                type="submit"
+                className="button-primary account-submit"
+                disabled={busy}
+              >
                 {busy ? '请稍候…' : mode === 'register' ? '注册并同步' : '登录并同步'}
               </button>
             </form>
           )}
-          <section className="account-backup" aria-label="本机备份">
-            <p className="account-section-label">本机备份</p>
+          <details className="account-backup">
+            <summary>
+              <span>本机备份</span>
+              <small>导入或导出 JSON 文件</small>
+            </summary>
             <div className="account-backup-actions">
               <button
                 type="button"
@@ -489,7 +782,7 @@ export function AccountPanel(props: {
                 />
               </label>
             </div>
-          </section>
+          </details>
           {error ? <p className="account-error">{error}</p> : null}
           {message ? <p className="account-message">{message}</p> : null}
           {user ? (

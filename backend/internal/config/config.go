@@ -13,6 +13,12 @@ type Config struct {
 	DBPath           string
 	TursoDatabaseURL string
 	TursoAuthToken   string
+	SMSProvider      string
+	AliyunAccessKeyID     string
+	AliyunAccessKeySecret string
+	AliyunSMSSignName     string
+	AliyunSMSTemplateCode string
+	AvatarDir             string
 }
 
 func Load() Config {
@@ -22,6 +28,12 @@ func Load() Config {
 		DBPath:           getenv("DB_PATH", "data/training.db"),
 		TursoDatabaseURL: os.Getenv("TURSO_DATABASE_URL"),
 		TursoAuthToken:   os.Getenv("TURSO_AUTH_TOKEN"),
+		SMSProvider:      getenv("SMS_PROVIDER", "mock"),
+		AliyunAccessKeyID:     os.Getenv("ALIYUN_ACCESS_KEY_ID"),
+		AliyunAccessKeySecret: os.Getenv("ALIYUN_ACCESS_KEY_SECRET"),
+		AliyunSMSSignName:     os.Getenv("ALIYUN_SMS_SIGN_NAME"),
+		AliyunSMSTemplateCode: os.Getenv("ALIYUN_SMS_TEMPLATE_CODE"),
+		AvatarDir:             getenv("AVATAR_DIR", "data/avatars"),
 	}
 }
 

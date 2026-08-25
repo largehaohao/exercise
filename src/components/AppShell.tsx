@@ -88,6 +88,7 @@ export function AppShell(props: {
   onNavigate: (view: ViewId) => void
   banner?: string
   accountLabel?: string
+  accountAvatarUrl?: string
   onOpenAccount?: () => void
   syncState?: SyncState
   children: ReactNode
@@ -140,7 +141,15 @@ export function AppShell(props: {
               aria-label={props.accountLabel ?? '账号与同步'}
             >
               <span className="nav-avatar" aria-hidden="true">
-                <Icon name="user" size={15} />
+                {props.accountAvatarUrl ? (
+                  <img
+                    className="nav-avatar-image"
+                    src={props.accountAvatarUrl}
+                    alt=""
+                  />
+                ) : (
+                  <Icon name="user" size={15} />
+                )}
               </span>
               <span className="account-button-label">
                 {props.accountLabel ?? '账号与同步'}

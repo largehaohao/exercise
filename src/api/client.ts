@@ -70,3 +70,41 @@ export async function apiFetch<T>(
   }
   return body as T
 }
+
+export async function apiUpload<T>(
+  path: string,
+  field: string,
+  file: File,
+): Promise<T> {
+  const form = new FormData()
+  form.append(field, file)
+  const headers = new Headers()
+  const token = getStoredToken()
+  if (token) headers.set('Authorization', `Bearer ${token}`)
+
+  const res = await fetch(`${apiBaseUrl()}${path}`, {
+    method: 'POST',
+    headers,
+    body: form,
+  })
+  const text = await res.text()
+  let body: unknown = null
+  if (text) {
+    try {
+      body = JSON.parse(text) as unknown
+    } catch {
+      body = text
+    }
+  }
+  if (!res.ok) {
+    const message =
+      typeof body === 'object' &&
+      body !== null &&
+      'error' in body &&
+      typeof (body as { error: unknown }).error === 'string'
+        ? (body as { error: string }).error
+        : `请求失败 (${res.status})`
+    throw new ApiError(message, res.status, body)
+  }
+  return body as T
+}

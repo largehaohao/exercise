@@ -322,6 +322,13 @@ body {
   border-radius: 50%;
   background: var(--accent-soft);
   color: var(--accent-ink);
+  overflow: hidden;
+}
+
+.nav-avatar-image {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
 }
 
 .nav-item {
@@ -2453,29 +2460,107 @@ button.linkish:hover:not(:disabled) {
 
 /* Cloud account + sync panel */
 .account-modal {
-  max-width: 400px;
+  max-width: 440px;
+  border-color: color-mix(in srgb, var(--accent) 14%, var(--border));
+  border-radius: 26px;
+  box-shadow: 0 28px 80px rgba(9, 35, 31, 0.22);
+}
+
+.account-modal .modal-header {
+  align-items: flex-start;
+  flex-wrap: nowrap;
+  padding: 1.55rem 1.75rem 1.15rem;
+  border-bottom: 0;
+  background:
+    radial-gradient(28rem 12rem at 0% 0%, var(--accent-wash-strong), transparent 70%),
+    var(--surface);
+}
+
+.account-modal .modal-body {
+  padding: 1rem 1.75rem 1.5rem;
+}
+
+.account-header-kicker {
+  margin: 0 0 0.3rem;
+  color: var(--accent-ink);
+  font-size: 0.68rem;
+  font-weight: 750;
+  letter-spacing: 0.14em;
+}
+
+.account-modal .modal-subtitle {
+  margin-top: 0.28rem;
+  max-width: 18rem;
+  line-height: 1.45;
 }
 
 .modal-close {
-  border: none;
-  background: transparent;
+  display: grid;
+  flex: 0 0 auto;
+  place-items: center;
+  width: 2.25rem;
+  height: 2.25rem;
+  border: 1px solid transparent;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--surface-muted) 78%, transparent);
   color: var(--text-muted);
-  padding: 0.35rem 0.55rem;
-  font-size: 0.88rem;
-  font-weight: 500;
+  padding: 0;
+  font-size: 1.35rem;
+  font-weight: 400;
+  line-height: 1;
 }
 
 .modal-close:hover:not(:disabled) {
-  background: var(--surface-muted);
+  background: var(--accent-soft);
   color: var(--text);
-  border-color: transparent;
+  border-color: color-mix(in srgb, var(--accent) 22%, var(--border));
 }
 
 .account-form,
 .account-logged-in {
   display: flex;
   flex-direction: column;
+  gap: 0.9rem;
+}
+
+.account-form-heading {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
   gap: 1rem;
+}
+
+.account-form-heading h3 {
+  margin: 0;
+  font-size: 1.28rem;
+  font-weight: 720;
+  letter-spacing: -0.03em;
+  line-height: 1.2;
+}
+
+.account-form-heading p {
+  margin: 0.28rem 0 0;
+  color: var(--text-muted);
+  font-size: 0.83rem;
+}
+
+.account-mode-switch {
+  flex: 0 0 auto;
+  min-height: 2rem;
+  padding: 0.2rem 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  color: var(--accent-ink);
+  font-size: 0.82rem;
+  font-weight: 650;
+}
+
+.account-mode-switch:hover:not(:disabled) {
+  border-color: transparent;
+  background: transparent;
+  color: var(--accent-hover);
+  transform: none;
 }
 
 .account-identity {
@@ -2486,6 +2571,75 @@ button.linkish:hover:not(:disabled) {
   border: 1px solid var(--border);
   border-radius: var(--radius);
   background: var(--accent-wash);
+}
+
+.account-profile-card {
+  padding: 1rem;
+  border: 1px solid color-mix(in srgb, var(--accent) 14%, var(--border));
+  border-radius: 18px;
+  background: var(--accent-wash);
+}
+
+.account-profile-row {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+}
+
+.account-profile-name {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+  font-size: 1.05rem;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.account-profile-settings {
+  display: grid;
+  place-items: center;
+  width: 2.25rem;
+  height: 2.25rem;
+  padding: 0;
+  border: none;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--text-muted);
+  flex-shrink: 0;
+}
+
+.account-profile-settings:hover:not(:disabled) {
+  background: rgba(0, 0, 0, 0.05);
+  color: var(--text);
+}
+
+.account-profile-meta,
+.account-profile-hint {
+  margin: 0.55rem 0 0;
+  font-size: 0.85rem;
+}
+
+.account-avatar-upload {
+  position: relative;
+  display: inline-flex;
+  flex-shrink: 0;
+  cursor: default;
+}
+
+.account-avatar-upload input[type='file'] {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+
+.account-profile-card .account-profile-form {
+  margin-top: 0.85rem;
+  padding-top: 0.85rem;
+  border-top: 1px solid var(--border);
 }
 
 .account-avatar {
@@ -2515,47 +2669,138 @@ button.linkish:hover:not(:disabled) {
 
 .account-sync-btn {
   width: 100%;
-  min-height: var(--tap-target);
-  font-weight: 600;
+  min-height: 3rem;
+  border-radius: 13px;
+  font-weight: 650;
 }
 
 .account-form label {
   display: flex;
   flex-direction: column;
-  gap: 0.35rem;
-  font-size: 0.9rem;
-  color: var(--text-muted);
+  gap: 0.38rem;
+  color: var(--text);
+  font-size: 0.82rem;
+  font-weight: 620;
 }
 
 .account-form input {
   font: inherit;
-  padding: 0.65rem 0.75rem;
+  min-height: 3rem;
+  padding: 0.72rem 0.85rem;
   border: 1px solid var(--border);
-  border-radius: var(--radius-sm);
-  background: var(--surface);
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--surface) 85%, var(--surface-muted));
   color: var(--text);
+  font-size: 0.92rem;
+  font-weight: 450;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease, background 0.15s ease;
+}
+
+.account-form input::placeholder {
+  color: var(--text-subtle);
+  font-weight: 400;
+}
+
+.account-form input:focus {
+  outline: 0;
+  border-color: color-mix(in srgb, var(--accent) 62%, var(--border));
+  background: var(--surface);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 12%, transparent);
+}
+
+.account-avatar-image {
+  object-fit: cover;
+  background: var(--surface-muted);
+}
+
+.account-profile {
+  margin-top: 1rem;
+}
+
+.account-profile-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+
+.account-profile-form {
+  display: flex;
+  flex-direction: column;
+  gap: 0.65rem;
+  margin-top: 0.65rem;
+}
+
+.account-profile-form label {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
 }
 
 .account-mode-tabs {
   display: flex;
-  gap: 0.35rem;
-  padding: 0.2rem;
-  border-radius: var(--radius-sm);
-  background: var(--surface-muted);
-  border: 1px solid var(--border);
+  gap: 0.25rem;
+  padding: 0.25rem;
+  border: 1px solid color-mix(in srgb, var(--border) 84%, transparent);
+  border-radius: 13px;
+  background: color-mix(in srgb, var(--surface-muted) 82%, var(--surface));
 }
 
 .account-mode-tabs button {
   flex: 1;
+  min-height: 2.55rem;
+  padding: 0.4rem 0.7rem;
+  border-radius: 9px;
   background: transparent;
   color: var(--text-muted);
   border: none;
+  font-size: 0.84rem;
+  font-weight: 580;
+  transform: none;
 }
 
 .account-mode-tabs button.active {
   background: var(--surface);
-  color: var(--text);
-  box-shadow: var(--shadow-sm);
+  color: var(--accent-ink);
+  box-shadow: 0 1px 2px rgba(9, 35, 31, 0.08), 0 5px 15px rgba(9, 35, 31, 0.06);
+}
+
+.account-mode-tabs button:hover:not(:disabled) {
+  border-color: transparent;
+  background: color-mix(in srgb, var(--surface) 70%, transparent);
+  transform: none;
+}
+
+.account-mode-tabs button.active:hover:not(:disabled) {
+  background: var(--surface);
+}
+
+.account-sms-row {
+  display: flex;
+  gap: 0.5rem;
+  align-items: center;
+}
+
+.account-sms-row input {
+  flex: 1;
+  min-width: 0;
+}
+
+.account-sms-row .secondary-btn {
+  flex-shrink: 0;
+  min-height: 3rem;
+  border-radius: 12px;
+  white-space: nowrap;
+}
+
+.account-submit {
+  width: 100%;
+  min-height: 3.15rem;
+  margin-top: 0.1rem;
+  border-radius: 13px;
+  font-size: 0.94rem;
+  font-weight: 680;
+  letter-spacing: 0.01em;
 }
 
 .account-actions,
@@ -2572,28 +2817,69 @@ button.linkish:hover:not(:disabled) {
 
 .account-backup {
   margin-top: 1.15rem;
-  padding-top: 1rem;
-  border-top: 1px solid var(--border);
+  border: 1px solid color-mix(in srgb, var(--border) 82%, transparent);
+  border-radius: 14px;
+  background: color-mix(in srgb, var(--surface-muted) 54%, transparent);
+  overflow: hidden;
 }
 
-.account-section-label {
-  margin: 0 0 0.55rem;
-  font-size: 0.75rem;
+.account-backup summary {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 0.12rem;
+  padding: 0.8rem 2.4rem 0.8rem 0.9rem;
+  cursor: pointer;
+  list-style: none;
+  color: var(--text-muted);
+  font-size: 0.82rem;
   font-weight: 650;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
+}
+
+.account-backup summary::-webkit-details-marker {
+  display: none;
+}
+
+.account-backup summary::after {
+  content: '+';
+  position: absolute;
+  top: 50%;
+  right: 0.9rem;
   color: var(--text-subtle);
+  font-size: 1.05rem;
+  font-weight: 400;
+  transform: translateY(-50%);
+}
+
+.account-backup[open] summary::after {
+  content: '−';
+}
+
+.account-backup summary:hover {
+  background: color-mix(in srgb, var(--surface-muted) 78%, transparent);
+}
+
+.account-backup summary small {
+  color: var(--text-subtle);
+  font-size: 0.72rem;
+  font-weight: 450;
+}
+
+.account-backup[open] summary {
+  border-bottom: 1px solid var(--border);
 }
 
 .account-backup-actions {
   display: grid;
   grid-template-columns: 1fr 1fr;
   gap: 0.55rem;
+  padding: 0.75rem;
 }
 
 .account-backup-actions > * {
   width: 100%;
-  min-height: var(--tap-target);
+  min-height: 2.65rem;
+  border-radius: 10px;
   justify-content: center;
 }
 
@@ -2617,7 +2903,7 @@ button.linkish:hover:not(:disabled) {
 
 .account-logout {
   width: 100%;
-  margin-top: 0.85rem;
+  margin-top: 0.65rem;
   border: none;
   background: transparent;
   color: var(--danger);
@@ -2633,13 +2919,39 @@ button.linkish:hover:not(:disabled) {
 .account-error {
   color: var(--danger);
   margin: 0.75rem 0 0;
-  font-size: 0.9rem;
+  padding: 0.68rem 0.8rem;
+  border-radius: 10px;
+  background: var(--danger-soft);
+  font-size: 0.83rem;
 }
 
 .account-message {
   color: var(--accent-ink);
   margin: 0.75rem 0 0;
-  font-size: 0.9rem;
+  padding: 0.68rem 0.8rem;
+  border-radius: 10px;
+  background: var(--accent-wash);
+  font-size: 0.83rem;
+}
+
+@media (max-width: 480px) {
+  .account-modal {
+    border-radius: 22px;
+  }
+
+  .account-modal .modal-header,
+  .account-modal .modal-body {
+    padding-left: 1.15rem;
+    padding-right: 1.15rem;
+  }
+
+  .account-form-heading {
+    gap: 0.65rem;
+  }
+
+  .account-form-heading h3 {
+    font-size: 1.18rem;
+  }
 }
 
 .muted {

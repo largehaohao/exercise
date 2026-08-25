@@ -24,7 +24,21 @@ enum APIError: LocalizedError, Sendable {
 struct CloudUserDTO: Codable, Hashable, Sendable {
     let id: Int64
     let username: String
+    let nickname: String?
+    let avatarUrl: String?
+    let phone: String?
     let createdAt: Int64
+
+    var displayName: String {
+        let trimmed = nickname?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        if !trimmed.isEmpty { return trimmed }
+        return username
+    }
+}
+
+struct ProfileUpdateBody: Codable, Sendable {
+    let nickname: String?
+    let avatarUrl: String?
 }
 
 struct AuthResponseDTO: Codable, Sendable {
@@ -107,13 +121,36 @@ struct AuthCreds: Codable, Sendable {
     let password: String
 }
 
+struct SmsSendBody: Codable, Sendable {
+    let phone: String
+}
+
+struct SmsSendResponse: Codable, Sendable {
+    let cooldownSeconds: Int
+}
+
+struct SmsVerifyBody: Codable, Sendable {
+    let phone: String
+    let code: String
+}
+
 enum APIClient {
     /// Backend API. Override with Info.plist `APIBaseURL` when needed.
     static var baseURL: URL { resolveBaseURL() }
 
+    #if DEBUG
+    /// Test-only override for integration tests against a local backend.
+    static var debugBaseURLOverride: URL?
+    #endif
+
     static func resolveBaseURL(
         infoValue: String? = Bundle.main.object(forInfoDictionaryKey: "APIBaseURL") as? String
     ) -> URL {
+        #if DEBUG
+        if let override = debugBaseURLOverride {
+            return override
+        }
+        #endif
         let trimmed = infoValue?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
         if !trimmed.isEmpty, let url = URL(string: trimmed) {
             return url
@@ -129,6 +166,37 @@ enum APIClient {
         config.requestCachePolicy = .reloadIgnoringLocalCacheData
         return URLSession(configuration: config)
     }()
+
+    static func resolveAssetURL(_ raw: String?) -> URL? {
+        guard let raw else { return nil }
+        let trimmed = raw.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty else { return nil }
+        if trimmed.hasPrefix("http://") || trimmed.hasPrefix("https://") {
+            return URL(string: trimmed)
+        }
+        let path = trimmed.hasPrefix("/") ? String(trimmed.dropFirst()) : trimmed
+        return makeURL(baseURL: baseURL, path: path)
+    }
+
+    static func uploadAvatar(imageData: Data, filename: String, mimeType: String) async throws -> CloudUserDTO {
+        let boundary = "Boundary-\(UUID().uuidString)"
+        var body = Data()
+        body.append("--\(boundary)\r\n".data(using: .utf8)!)
+        body.append("Content-Disposition: form-data; name=\"avatar\"; filename=\"\(filename)\"\r\n".data(using: .utf8)!)
+        body.append("Content-Type: \(mimeType)\r\n\r\n".data(using: .utf8)!)
+        body.append(imageData)
+        body.append("\r\n--\(boundary)--\r\n".data(using: .utf8)!)
+
+        let res: MeResponseDTO = try await execute(
+            path: "api/v1/auth/profile/avatar",
+            method: "POST",
+            bodyData: body,
+            authed: true,
+            timeoutSeconds: 20,
+            contentType: "multipart/form-data; boundary=\(boundary)"
+        )
+        return res.user
+    }
 
     static func request<T: Decodable & Sendable>(
         path: String,
@@ -167,12 +235,14 @@ enum APIClient {
         method: String,
         bodyData: Data?,
         authed: Bool,
-        timeoutSeconds: Double
+        timeoutSeconds: Double,
+        contentType: String = "application/json"
     ) async throws -> T {
         let pathCopy = path
         let methodCopy = method
         let authedCopy = authed
         let bodyCopy = bodyData
+        let contentTypeCopy = contentType
         let base = baseURL
 
         return try await withThrowingTaskGroup(of: T.self) { group in
@@ -182,7 +252,8 @@ enum APIClient {
                     path: pathCopy,
                     method: methodCopy,
                     bodyData: bodyCopy,
-                    authed: authedCopy
+                    authed: authedCopy,
+                    contentType: contentTypeCopy
                 )
             }
             group.addTask {
@@ -202,7 +273,8 @@ enum APIClient {
         path: String,
         method: String,
         bodyData: Data?,
-        authed: Bool
+        authed: Bool,
+        contentType: String
     ) async throws -> T {
         guard let url = makeURL(baseURL: baseURL, path: path) else {
             throw APIError.message("无效 API 地址")
@@ -210,7 +282,7 @@ enum APIClient {
         var request = URLRequest(url: url)
         request.httpMethod = method
         request.timeoutInterval = 8
-        request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        request.setValue(contentType, forHTTPHeaderField: "Content-Type")
         if authed, let token = KeychainStore.loadToken() {
             request.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
         }

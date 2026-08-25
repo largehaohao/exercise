@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
-import { fetchMe, type CloudUser } from './api/auth'
+import { displayName, fetchMe, resolveAvatarUrl, type CloudUser } from './api/auth'
 import { getStoredToken } from './api/client'
 import { AccountPanel } from './components/AccountPanel'
 import { AppShell, type ViewId } from './components/AppShell'
@@ -20,6 +20,7 @@ export default function App() {
   const [dbError, setDbError] = useState<string | undefined>()
   const [accountOpen, setAccountOpen] = useState(false)
   const [cloudUser, setCloudUser] = useState<CloudUser | null>(null)
+  const [avatarVersion, setAvatarVersion] = useState(0)
   const [dataEpoch, setDataEpoch] = useState(0)
   // Identifies which user's database is live; changing it re-initialises the
   // app and remounts the views against the new store.
@@ -81,7 +82,12 @@ export default function App() {
         }}
         banner={dbError}
         accountLabel={
-          cloudUser ? `账号 · ${cloudUser.username}` : '账号与同步'
+          cloudUser ? `账号 · ${displayName(cloudUser)}` : '账号与同步'
+        }
+        accountAvatarUrl={
+          cloudUser
+            ? resolveAvatarUrl(cloudUser.avatarUrl, avatarVersion)
+            : undefined
         }
         onOpenAccount={() => setAccountOpen(true)}
         syncState={autoSync.state}
@@ -123,6 +129,10 @@ export default function App() {
           // Signing in or out inside the panel swaps the active database.
           setDbName(activeDbName())
           void refreshCloudUser()
+        }}
+        onUserUpdated={(user) => {
+          setCloudUser(user)
+          setAvatarVersion((v) => v + 1)
         }}
         onDataChanged={() => setDataEpoch((n) => n + 1)}
       />

@@ -15,13 +15,8 @@ var (
 	ErrInvalidCreds    = errors.New("invalid username or password")
 	ErrUserNotFound    = errors.New("user not found")
 	ErrValidation      = errors.New("validation failed")
+	ErrPhoneExists     = errors.New("phone already registered")
 )
-
-type User struct {
-	ID        int64  `json:"id"`
-	Username  string `json:"username"`
-	CreatedAt int64  `json:"createdAt"`
-}
 
 type Store struct {
 	db *sql.DB
@@ -52,7 +47,7 @@ func (s *Store) CreateUser(username, password string) (User, error) {
 		}
 		return User{}, fmt.Errorf("insert user: %w", err)
 	}
-	return User{ID: id, Username: username, CreatedAt: now}, nil
+	return s.GetByID(id)
 }
 
 func (s *Store) Authenticate(username, password string) (User, error) {
@@ -60,37 +55,49 @@ func (s *Store) Authenticate(username, password string) (User, error) {
 	if username == "" || password == "" {
 		return User{}, ErrInvalidCreds
 	}
-	var u User
+	var id int64
 	var hash string
 	err := s.db.QueryRow(
-		`SELECT id, username, password_hash, created_at FROM users WHERE username = ? COLLATE NOCASE`,
+		`SELECT id, password_hash FROM users WHERE username = ? COLLATE NOCASE`,
 		username,
-	).Scan(&u.ID, &u.Username, &hash, &u.CreatedAt)
+	).Scan(&id, &hash)
 	if errors.Is(err, sql.ErrNoRows) {
 		return User{}, ErrInvalidCreds
 	}
 	if err != nil {
 		return User{}, fmt.Errorf("query user: %w", err)
+	}
+	if hash == "" {
+		return User{}, ErrInvalidCreds
 	}
 	if bcrypt.CompareHashAndPassword([]byte(hash), []byte(password)) != nil {
 		return User{}, ErrInvalidCreds
 	}
-	return u, nil
+	return s.GetByID(id)
 }
 
-func (s *Store) GetByID(id int64) (User, error) {
-	var u User
+func (s *Store) FindOrCreateByPhone(phone string) (User, error) {
+	if u, err := s.GetByPhone(phone); err == nil {
+		return u, nil
+	} else if !errors.Is(err, ErrUserNotFound) {
+		return User{}, err
+	}
+
+	username := MaskPhone(phone)
+	now := time.Now().UnixMilli()
+	var id int64
 	err := s.db.QueryRow(
-		`SELECT id, username, created_at FROM users WHERE id = ?`,
-		id,
-	).Scan(&u.ID, &u.Username, &u.CreatedAt)
-	if errors.Is(err, sql.ErrNoRows) {
-		return User{}, ErrUserNotFound
-	}
+		`INSERT INTO users (username, password_hash, phone, created_at) VALUES (?, '', ?, ?) RETURNING id`,
+		username, phone, now,
+	).Scan(&id)
 	if err != nil {
-		return User{}, fmt.Errorf("query user: %w", err)
+		if strings.Contains(strings.ToLower(err.Error()), "unique") {
+			// Race: another request created the user.
+			return s.GetByPhone(phone)
+		}
+		return User{}, fmt.Errorf("insert phone user: %w", err)
 	}
-	return u, nil
+	return s.GetByID(id)
 }
 
 func validateCredentials(username, password string) error {

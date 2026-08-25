@@ -9,6 +9,7 @@ import (
 	"github.com/zhanghao/daily-training/backend/internal/auth"
 	"github.com/zhanghao/daily-training/backend/internal/config"
 	"github.com/zhanghao/daily-training/backend/internal/db"
+	"github.com/zhanghao/daily-training/backend/internal/sms"
 	"github.com/zhanghao/daily-training/backend/internal/sync"
 )
 
@@ -24,8 +25,18 @@ func main() {
 	defer sqlDB.Close()
 
 	authStore := auth.NewStore(sqlDB)
+	smsCodeStore := auth.NewSmsCodeStore(sqlDB)
 	tokens := auth.NewTokenManager(cfg.JWTSecret)
-	authHandlers := auth.NewHandlers(authStore, tokens)
+	avatarStore, err := auth.NewAvatarStore(cfg.AvatarDir)
+	if err != nil {
+		log.Fatalf("avatar store: %v", err)
+	}
+	authHandlers := auth.NewHandlers(authStore, tokens, avatarStore)
+	smsProvider, err := sms.NewProvider(cfg)
+	if err != nil {
+		log.Fatalf("sms provider: %v", err)
+	}
+	smsHandlers := auth.NewSmsHandlers(authStore, smsCodeStore, tokens, smsProvider)
 	syncHandlers := sync.NewHandlers(sync.NewStore(sqlDB))
 
 	r := gin.Default()
@@ -57,11 +68,16 @@ func main() {
 	{
 		v1.POST("/auth/register", authHandlers.Register)
 		v1.POST("/auth/login", authHandlers.Login)
+		v1.POST("/auth/sms/send", smsHandlers.Send)
+		v1.POST("/auth/sms/verify", smsHandlers.Verify)
+		v1.GET("/auth/avatars/:userId", authHandlers.ServeAvatar)
 
 		authed := v1.Group("/")
 		authed.Use(authHandlers.Middleware())
 		{
 			authed.GET("/auth/me", authHandlers.Me)
+			authed.PUT("/auth/profile", authHandlers.UpdateProfile)
+			authed.POST("/auth/profile/avatar", authHandlers.UploadAvatar)
 			authed.GET("/sync", syncHandlers.Get)
 			authed.PUT("/sync", syncHandlers.Put)
 		}

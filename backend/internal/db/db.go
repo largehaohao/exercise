@@ -83,7 +83,10 @@ func migrate(db *sql.DB) error {
 CREATE TABLE IF NOT EXISTS users (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
   username TEXT NOT NULL UNIQUE COLLATE NOCASE,
-  password_hash TEXT NOT NULL,
+  password_hash TEXT,
+  phone TEXT,
+  nickname TEXT,
+  avatar_url TEXT,
   created_at INTEGER NOT NULL
 );
 
@@ -93,10 +96,32 @@ CREATE TABLE IF NOT EXISTS training_snapshots (
   updated_at INTEGER NOT NULL,
   FOREIGN KEY(user_id) REFERENCES users(id) ON DELETE CASCADE
 );
+
+CREATE TABLE IF NOT EXISTS sms_codes (
+  phone TEXT PRIMARY KEY,
+  code_hash TEXT,
+  expires_at INTEGER NOT NULL,
+  attempts INTEGER NOT NULL DEFAULT 0,
+  last_sent_at INTEGER NOT NULL,
+  daily_sent_count INTEGER NOT NULL DEFAULT 0,
+  daily_sent_date TEXT NOT NULL DEFAULT ''
+);
 `)
 	if err != nil {
 		return fmt.Errorf("migrate: %w", err)
 	}
+	if err := migrateLegacyUsers(db); err != nil {
+		return err
+	}
+	return nil
+}
+
+// migrateLegacyUsers upgrades databases created before SMS login support.
+func migrateLegacyUsers(db *sql.DB) error {
+	_, _ = db.Exec(`ALTER TABLE users ADD COLUMN phone TEXT`)
+	_, _ = db.Exec(`ALTER TABLE users ADD COLUMN nickname TEXT`)
+	_, _ = db.Exec(`ALTER TABLE users ADD COLUMN avatar_url TEXT`)
+	_, _ = db.Exec(`CREATE UNIQUE INDEX IF NOT EXISTS idx_users_phone ON users(phone) WHERE phone IS NOT NULL`)
 	return nil
 }
 

@@ -115,4 +115,52 @@ describe('AccountPanel auto-close after sign-in', () => {
 
     await waitFor(() => expect(onClose).toHaveBeenCalled())
   })
+
+  it('signs in with sms verification', async () => {
+    stubFetch((url, init) => {
+      if (url.includes('/auth/sms/send')) {
+        return json({ cooldownSeconds: 60 })
+      }
+      if (url.includes('/auth/sms/verify')) return json(authOk)
+      if (url.includes('/sync') && init?.method === 'PUT')
+        return json({ updatedAt: Date.now(), data: null })
+      return json({ updatedAt: 0, data: null })
+    })
+
+    const onClose = vi.fn()
+    render(<AccountPanel open onClose={onClose} />)
+    const user = userEvent.setup()
+    await user.click(screen.getByRole('tab', { name: '短信登录' }))
+    await user.type(screen.getByLabelText(/手机号/), '13800138000')
+    await user.click(screen.getByRole('button', { name: '获取验证码' }))
+    await user.type(screen.getByLabelText(/验证码/), '123456')
+    await user.click(screen.getByRole('button', { name: /登录并同步/ }))
+
+    await waitFor(() => expect(onClose).toHaveBeenCalled())
+  })
+
+  it('switches to account creation from the compact form heading', async () => {
+    render(<AccountPanel open onClose={vi.fn()} />)
+    const user = userEvent.setup()
+
+    expect(screen.getByRole('heading', { name: '欢迎回来' })).toBeTruthy()
+    await user.click(screen.getByRole('button', { name: '创建账号' }))
+
+    expect(screen.getByRole('heading', { name: '创建新账号' })).toBeTruthy()
+    expect(screen.getByLabelText(/确认密码/)).toBeTruthy()
+    expect(
+      screen.getByRole('button', { name: '返回登录' }),
+    ).toBeTruthy()
+  })
+
+  it('reveals local backup tools only when requested', async () => {
+    render(<AccountPanel open onClose={vi.fn()} />)
+    const user = userEvent.setup()
+    const disclosure = screen.getByText('本机备份').closest('details')
+
+    expect(disclosure?.open).toBe(false)
+    await user.click(screen.getByText('本机备份'))
+
+    expect(disclosure?.open).toBe(true)
+  })
 })

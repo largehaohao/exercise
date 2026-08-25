@@ -11,6 +11,18 @@ go run ./cmd/server
 
 Defaults: `PORT=8080`, `DB_PATH=data/training.db`, `JWT_SECRET=dev-secret-change-me`.
 
+SMS login defaults to mock mode (`SMS_PROVIDER=mock`), which logs verification codes
+to the server console. For production, set `SMS_PROVIDER=aliyun` and configure the
+Aliyun SMS authentication credentials below.
+
+| Variable | Required | Description |
+|----------|----------|-------------|
+| `SMS_PROVIDER` | no | `mock` (default) or `aliyun` |
+| `ALIYUN_ACCESS_KEY_ID` | aliyun | Alibaba Cloud access key |
+| `ALIYUN_ACCESS_KEY_SECRET` | aliyun | Alibaba Cloud secret |
+| `ALIYUN_SMS_SIGN_NAME` | aliyun | System-provided sign name from 号码认证 |
+| `ALIYUN_SMS_TEMPLATE_CODE` | aliyun | System-provided template code |
+
 On Vercel (or any host without durable disk), set `TURSO_DATABASE_URL` and
 `TURSO_AUTH_TOKEN` to use a Turso/libSQL remote database instead of a local file.
 
@@ -20,7 +32,10 @@ On Vercel (or any host without durable disk), set `TURSO_DATABASE_URL` and
 |--------|------|------|-------------|
 | POST | `/api/v1/auth/register` | no | `{username,password}` → `{token,user}` |
 | POST | `/api/v1/auth/login` | no | `{username,password}` → `{token,user}` |
+| POST | `/api/v1/auth/sms/send` | no | `{phone}` → `{cooldownSeconds}` |
+| POST | `/api/v1/auth/sms/verify` | no | `{phone,code}` → `{token,user}` |
 | GET | `/api/v1/auth/me` | Bearer | current user |
+| PUT | `/api/v1/auth/profile` | Bearer | `{nickname?,avatarUrl?}` → `{user}` |
 | GET | `/api/v1/sync` | Bearer | `{updatedAt,data}` (`data` null if empty) |
 | PUT | `/api/v1/sync` | Bearer | `{updatedAt,data,force?}` LWW; `409` if server newer |
 
