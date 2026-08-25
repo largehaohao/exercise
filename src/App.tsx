@@ -84,6 +84,7 @@ export default function App() {
         accountLabel={
           cloudUser ? `账号 · ${displayName(cloudUser)}` : '账号与同步'
         }
+        accountName={cloudUser ? displayName(cloudUser) : undefined}
         accountAvatarUrl={
           cloudUser
             ? resolveAvatarUrl(cloudUser.avatarUrl, avatarVersion)

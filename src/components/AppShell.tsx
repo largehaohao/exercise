@@ -88,6 +88,7 @@ export function AppShell(props: {
   onNavigate: (view: ViewId) => void
   banner?: string
   accountLabel?: string
+  accountName?: string
   accountAvatarUrl?: string
   onOpenAccount?: () => void
   syncState?: SyncState
@@ -139,6 +140,7 @@ export function AppShell(props: {
               // The label is hidden on narrow screens, so the accessible name
               // has to live on the button itself.
               aria-label={props.accountLabel ?? '账号与同步'}
+              title={props.accountName ?? props.accountLabel ?? '账号与同步'}
             >
               <span className="nav-avatar" aria-hidden="true">
                 {props.accountAvatarUrl ? (
@@ -152,7 +154,7 @@ export function AppShell(props: {
                 )}
               </span>
               <span className="account-button-label">
-                {props.accountLabel ?? '账号与同步'}
+                {props.accountName ?? props.accountLabel ?? '账号与同步'}
               </span>
             </button>
           </div>

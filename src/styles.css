@@ -249,11 +249,15 @@ body {
 }
 
 .account-button {
+  position: relative;
   display: inline-flex;
   align-items: center;
-  gap: 0.5rem;
+  justify-content: center;
+  width: var(--tap-target);
+  min-width: var(--tap-target);
+  height: var(--tap-target);
   min-height: var(--tap-target);
-  padding: 0.4rem 0.85rem 0.4rem 0.4rem;
+  padding: 0.3rem;
   border: 1px solid var(--border);
   border-radius: 999px;
   background: var(--surface);
@@ -269,10 +273,35 @@ body {
 }
 
 .account-button-label {
+  position: absolute;
+  top: calc(100% + 0.5rem);
+  right: 0;
+  z-index: 10;
+  display: block;
+  visibility: hidden;
+  max-width: min(18rem, calc(100vw - 2rem));
+  padding: 0.45rem 0.65rem;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--surface);
+  box-shadow: var(--shadow-md);
+  color: var(--text);
+  font-size: 0.8rem;
+  font-weight: 600;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  max-width: 12rem;
+  opacity: 0;
+  pointer-events: none;
+  transform: translateY(-0.25rem);
+  transition: opacity 0.15s ease, transform 0.15s ease, visibility 0.15s ease;
+}
+
+.account-button:hover:not(:disabled) .account-button-label,
+.account-button:focus-visible .account-button-label {
+  visibility: visible;
+  opacity: 1;
+  transform: translateY(0);
 }
 
 .sync-status {
