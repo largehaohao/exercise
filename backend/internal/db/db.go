@@ -115,7 +115,7 @@ CREATE TABLE IF NOT EXISTS sms_codes (
 	if err := migrateLegacyUsers(db); err != nil {
 		return err
 	}
-	return nil
+	return migrateFeatures(db)
 }
 
 // migrateLegacyUsers upgrades databases created before SMS login support.
