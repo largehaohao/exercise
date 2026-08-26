@@ -42,6 +42,13 @@ describe('App shell', () => {
     vi.clearAllMocks()
   })
 
+  it('opens the WeChat return flow and immediately removes the ticket from the URL', async () => {
+    window.history.replaceState(null, '', '/#wechat_ticket=' + 'a'.repeat(64))
+    render(<App />)
+    expect(await screen.findByText('授权已失效，请重新发起微信登录')).toBeInTheDocument()
+    expect(window.location.hash).toBe('')
+  })
+
   it('switches views from sidebar', async () => {
     const user = userEvent.setup()
     render(<App />)

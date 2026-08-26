@@ -3,6 +3,7 @@ import { resetDb } from '../db/database'
 import { apiBaseUrl, apiFetch, apiUpload, setStoredToken } from './client'
 
 export type CloudUser = {
+  wechatLinked?: boolean
   id: number
   username: string
   nickname?: string | null
@@ -36,6 +37,11 @@ export function resolveAvatarUrl(
 export type AuthResponse = {
   token: string
   user: CloudUser
+}
+
+export function acceptAuthResponse(res: AuthResponse): void {
+  setStoredToken(res.token)
+  adoptUser(res.user.id)
 }
 
 export async function register(

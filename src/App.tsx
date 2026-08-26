@@ -19,6 +19,7 @@ export default function App() {
   const [ready, setReady] = useState(false)
   const [dbError, setDbError] = useState<string | undefined>()
   const [accountOpen, setAccountOpen] = useState(false)
+  const [wechatTicket, setWechatTicket] = useState<string | null>(null)
   const [cloudUser, setCloudUser] = useState<CloudUser | null>(null)
   const [avatarVersion, setAvatarVersion] = useState(0)
   const [dataEpoch, setDataEpoch] = useState(0)
@@ -69,6 +70,14 @@ export default function App() {
   useEffect(() => {
     void refreshCloudUser()
   }, [refreshCloudUser])
+
+  useEffect(() => {
+    const match = /^#wechat_ticket=([a-f0-9]{64})$/.exec(window.location.hash)
+    if (!match) return
+    window.history.replaceState(window.history.state, '', window.location.pathname + window.location.search)
+    setWechatTicket(match[1])
+    setAccountOpen(true)
+  }, [])
 
   if (!ready) return <div className="boot">加载中…</div>
 
@@ -124,9 +133,12 @@ export default function App() {
       </AppShell>
       <AccountPanel
         open={accountOpen}
+        wechatTicket={wechatTicket}
+        onWechatConsumed={() => setWechatTicket(null)}
         syncConflict={autoSync.state.status === 'conflict'}
         onClose={() => {
           setAccountOpen(false)
+          setWechatTicket(null)
           // Signing in or out inside the panel swaps the active database.
           setDbName(activeDbName())
           void refreshCloudUser()

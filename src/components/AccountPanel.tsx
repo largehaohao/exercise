@@ -9,6 +9,9 @@ import { useModal } from '../lib/useModal'
 import { Icon } from './Icon'
 import { ModalPortal } from './ModalPortal'
 import { ConfirmDialog } from './ConfirmDialog'
+import { WechatAccess } from './account/WechatAccess'
+import { WechatReturn } from './account/WechatReturn'
+import { MembershipPanel } from './account/MembershipPanel'
 import {
   downloadSnapshot,
   hasMeaningfulData,
@@ -50,6 +53,8 @@ export function AccountPanel(props: {
   onDataChanged?: () => void
   onUserUpdated?: (user: CloudUser) => void
   syncConflict?: boolean
+  wechatTicket?: string | null
+  onWechatConsumed?: () => void
 }) {
   const modalRef = useModal(props.open, props.onClose)
   const [user, setUser] = useState<CloudUser | null>(null)
@@ -78,6 +83,7 @@ export function AccountPanel(props: {
 
   useEffect(() => {
     if (!props.open) return
+    if (props.wechatTicket) return
     setError(undefined)
     setMessage(undefined)
     setConflict(Boolean(props.syncConflict))
@@ -122,7 +128,7 @@ export function AccountPanel(props: {
     return () => {
       cancelled = true
     }
-  }, [props.open, props.syncConflict])
+  }, [props.open, props.syncConflict, props.wechatTicket])
 
   useEffect(() => {
     if (smsCooldown <= 0) return
@@ -445,6 +451,16 @@ export function AccountPanel(props: {
           </button>
         </div>
         <div className="modal-body">
+          {props.wechatTicket ? <WechatReturn
+            key={props.wechatTicket}
+            ticket={props.wechatTicket}
+            onCancel={() => props.onWechatConsumed?.()}
+            onComplete={(result) => {
+              props.onWechatConsumed?.()
+              if (result.intent === 'login') void completeSignIn(result)
+              else { setUser(result.user); setMessage('微信绑定成功'); props.onUserUpdated?.(result.user) }
+            }}
+          /> : <>
           {user ? (
             <div className="account-logged-in">
               {migrationPending && anonymousSnapshot ? (
@@ -754,6 +770,8 @@ export function AccountPanel(props: {
               </button>
             </form>
           )}
+          <WechatAccess user={user} disabled={busy} />
+          {user && user.id > 0 && !migrationPending && <MembershipPanel userID={user.id} />}
           <details className="account-backup">
             <summary>
               <span>本机备份</span>
@@ -795,6 +813,7 @@ export function AccountPanel(props: {
               退出登录
             </button>
           ) : null}
+          </>}
         </div>
       </div>
 
