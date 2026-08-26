@@ -2,6 +2,13 @@
 
 Go + Gin + SQLite service for account auth and training-data snapshot sync.
 
+WeChat website login/linking, one-off membership orders and WeChat Native Pay are
+available behind disabled-by-default feature flags. Prices are ¥10/month and
+¥200/year; iOS only reads membership state. See
+[WeChat membership operations](../docs/wechat-membership-operations.md) and
+[environment example](.env.example). Credentials and live-sales approval are
+still required; mock tests do not prove production payment readiness.
+
 ## Run
 
 ```bash

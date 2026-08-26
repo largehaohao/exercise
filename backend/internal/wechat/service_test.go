@@ -4,8 +4,11 @@ import (
 	"context"
 	"errors"
 	"github.com/zhanghao/daily-training/backend/internal/auth"
+	"github.com/zhanghao/daily-training/backend/internal/config"
+	"github.com/zhanghao/daily-training/backend/internal/db"
 	"github.com/zhanghao/daily-training/backend/internal/testutil"
 	"net/url"
+	"path/filepath"
 	"strings"
 	"sync"
 	"testing"
@@ -137,5 +140,52 @@ func TestConcurrentExchangeOnlyOneSucceeds(t *testing.T) {
 	}
 	if n != 1 {
 		t.Fatalf("successful exchanges=%d", n)
+	}
+}
+
+func TestStateAndTicketSurviveRestartWithoutAllowingReplay(t *testing.T) {
+	cfg := config.Config{DBPath: filepath.Join(t.TempDir(), "restart.db")}
+	open := func() (*Service, *Store) {
+		t.Helper()
+		d, err := db.Open(cfg)
+		if err != nil {
+			t.Fatal(err)
+		}
+		t.Cleanup(func() { d.Close() })
+		store := NewStore(d, time.Now)
+		return NewService(store, fakeProvider{}, auth.NewTokenManager("test")), store
+	}
+	s, store := open()
+	state := start(t, s, "login", 0)
+	if err := store.db.Close(); err != nil {
+		t.Fatal(err)
+	}
+	s, store = open()
+	v, err := s.Callback(context.Background(), "wechat-restart", state)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := store.db.Close(); err != nil {
+		t.Fatal(err)
+	}
+	s, store = open()
+	r, err := s.Exchange(context.Background(), v, verifier, 0)
+	if err != nil || r.Token == "" {
+		t.Fatalf("restart exchange: %+v %v", r, err)
+	}
+	if err := store.db.Close(); err != nil {
+		t.Fatal(err)
+	}
+	s, _ = open()
+	if _, err := s.Callback(context.Background(), "wechat-restart", state); err == nil {
+		t.Fatal("state replay after restart")
+	}
+	if _, err := s.Exchange(context.Background(), v, verifier, 0); err == nil {
+		t.Fatal("ticket replay after restart")
+	}
+	// A fresh authorization still resolves the same persistent identity.
+	again, err := s.Exchange(context.Background(), ticket(t, s, "login", 0, "wechat-restart"), verifier, 0)
+	if err != nil || again.User.ID != r.User.ID {
+		t.Fatalf("identity after restart: %+v %v", again, err)
 	}
 }

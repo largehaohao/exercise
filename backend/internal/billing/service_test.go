@@ -74,3 +74,19 @@ func TestNotifyChecksMerchantAndLateSuccess(t *testing.T) {
 		t.Fatal("duplicate rejected", err)
 	}
 }
+
+func TestRefreshRetriesUncreatedRemoteOrderUsingSameID(t *testing.T) {
+	s, _ := setup(t)
+	g := &fakeGateway{prepayErr: errors.New("timeout")}
+	svc := NewService(s, g, "merchant", "app", s.now)
+	o, err := svc.Create(context.Background(), 1, "monthly", "retry")
+	if err != nil {
+		t.Fatal(err)
+	}
+	g.prepayErr = nil
+	g.queryErr = ErrNotFound
+	resumed, err := svc.Refresh(context.Background(), 1, o.ID)
+	if err != nil || resumed.ID != o.ID || resumed.Status != "pending" {
+		t.Fatalf("did not resume original order: %+v %v", resumed, err)
+	}
+}

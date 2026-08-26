@@ -10,6 +10,37 @@
 
 **Spec:** `docs/superpowers/specs/2026-08-26-wechat-membership-design.md`（用户已于本轮确认）。
 
+## 执行记录（2026-08-26）
+
+用户明确选择「直接在当前目录新建分支实现」，已在 `/Users/zhanghao/projects/exercise` 创建 `feature/wechat-membership`；git dir/common dir 均为 `.git`。执行基线 `ca3f206`，不另建 worktree、不推送或部署。既有 Xcode UI 状态修改和 `learn` 删除保留在工作区，不纳入功能提交。
+
+任务 1–9 已实现；逐项测试经历先失败再实现的验证，后续补充持久化和竞态回归。提交按相互依赖模块组合，而非每个计划任务各一提交：
+
+| 任务 | 交付提交 | 内容 |
+| --- | --- | --- |
+| 1 | `9bc4886` | 安全配置和迁移 |
+| 2–3 | `ec969ec` | 微信授权、浏览器绑定与账号绑定 |
+| 4–6 | `c6ab1fa` | 订单、官方支付 SDK、原子会员发放及 main 接线 |
+| 7–8 | `c5d58d4` | Web 微信入口和会员中心 |
+| 9 | `2ca8b8c` | iOS 只读展示与测试 |
+| 10 | 本次收尾提交 | 回归、安全复审、故障恢复及接入文档 |
+
+实施细节调整：HTTP 限流/JSON/JWT 辅助集中于 `internal/httpguard`；由 `features.Register` 与模块 `NewHandlers` 组合路由。Gateway 接口位于 billing/types.go，真实支付锁定官方 SDK v0.2.21，仅平台公钥模式，不实现证书自动下载。Web 授权返回采用用户显式点击确认和同步 ref 锁，避免 StrictMode 自动 effect 重复兑换。iOS 使用 generation、用户/token 复核与 task 取消共同防止旧账号结果回写。
+
+支付预下单错误目前保守地保留 `creating`，不区分所有微信业务拒绝与网络未知结果；主动查单后确认或到期终结。该差异经审阅列为 Minor，不会未经验证发放会员。Web 订单中心当前显示最近 20 条，后端支持游标分页，未增加翻页 UI。
+
+任务 10 验证覆盖：完整 HTTP 模拟链路（原账号绑定→微信登录→年单→重复确认→快照不改会员→越权拒绝→到期）；独立 SQL 连接并发续费、重启后重复通知防重；OAuth state/ticket 跨重启持久化且防重放；真实本地 RSA/AES 夹具经过 SDK 验签和解密；预下单响应签名检查；Web 隐藏/恢复单一轮询、旧响应不回退 paid、网络失败复用购买键、离线不保留旧 active。
+
+最新执行证据和限制：
+
+- `cd backend && go test -race ./... -count=1`：全部通过。新增集成测试最初使用不完整快照被现有校验拒绝，补齐五个数组后通过；未修改快照生产行为。
+- Web 默认全量 32 文件、108 项通过；限定 src 最近一次为增加二维码时间测试前的 107 项通过。初始 `learn` 软链接问题未重现，未改测试发现配置。
+- `npm run build`：通过，含 TypeScript 编译、Vite 与现有 Sites worker 准备；没有发布。
+- iOS 非联网 XCTest：49/49 通过，包含新增 6 项；明确排除需真实后端的 AuthServiceProfileTests/AuthServiceSmsTests。最新 xcresult `Test-DailyTrainingManager-2026.08.26_15-35-46-+0800.xcresult`。
+- 独立只读安全/Web/整体验收审阅完成，未遗留 Critical/Important。修复日志查询串泄漏、代理 IP 信任、实际监听地址、Web 轮询竞态与离线状态问题；补二维码截止时间显示。
+- 以临时隔离 SQLite、loopback 8089 实际启动 mock 后端，healthz、capabilities、套餐接口均返回预期（1000/20000 分、mock 标识）。disabled/live 缺凭据关闭及 production mock 拒绝由配置/路由测试验证，未使用真实凭据。
+- 真实微信登录/支付、远端 Turso 与退款操作未联调，生产售卖保持默认关闭。发布与开售前置条件详见 `docs/wechat-membership-operations.md`。
+
 ## Global Constraints
 
 - 月会员人民币 10 元，年会员人民币 200 元。服务端金额分别为 1000 分、20000 分，币种 CNY。
@@ -27,7 +58,7 @@
 ## 已知环境与基线
 
 - 实际仓库 `/Users/zhanghao/projects/exercise`，并非旧会话所指的 `/Users/zhanghao/home/exercise`。
-- 设计提交 `354d9b3`。当前为普通 main checkout，不是 linked worktree；创建独立工作区须先取得用户同意。
+- 设计提交 `354d9b3`。计划制定时为普通 main checkout，不是 linked worktree；后续用户明确选择当前目录新分支，已执行。
 - 开始检查时已有 Xcode `UserInterfaceState.xcuserstate` 修改；检查期间又观察到 `learn` 软链接被删除。两项均非本轮操作，不恢复、不纳入任何提交。
 - `go test ./...` 在 backend 通过。
 - 默认 `npm test -- --reporter=dot` 扫描了受跟踪软链接 `learn -> ../learn/` 中的外部示例，导致一套测试加载失败；应用本身 26 个文件、89 个测试通过。不得把这项已有失败冒充为本次回归，也不得未经说明改动外部示例。
@@ -157,8 +188,8 @@ type AuthResult struct {
 
 **Interfaces:** Config 新增 `Features FeatureConfig`；`FeatureConfig.Validate(c Config) error`、`FeatureConfig.Capabilities() Capabilities`；`migrateFeatures(*sql.DB) error`；测试工具 `testutil.OpenDB(t *testing.T) *sql.DB`。
 
-- [ ] **Step 1:** 确认用户的工作区/执行选择后设置工作区。记录 git dir/common dir、分支和基线；不以已有 main 修改开始功能实现。若用户选择原目录则在原目录工作，不强制隔离。
-- [ ] **Step 2:** 写配置表驱动测试；为迁移写真实临时 SQLite 测试，插入旧用户/快照后执行两次迁移，确认不丢数据、唯一索引生效。
+- [x] **Step 1:** 确认用户的工作区/执行选择后设置工作区。记录 git dir/common dir、分支和基线；不以已有 main 修改开始功能实现。若用户选择原目录则在原目录工作，不强制隔离。
+- [x] **Step 2:** 写配置表驱动测试；为迁移写真实临时 SQLite 测试，插入旧用户/快照后执行两次迁移，确认不丢数据、唯一索引生效。
 
 ```go
 func TestMockDeniedOutsideLocalDevelopment(t *testing.T) {
@@ -172,8 +203,8 @@ func TestMockDeniedOutsideLocalDevelopment(t *testing.T) {
 }
 ```
 
-- [ ] **Step 3:** 运行 `cd backend && go test ./internal/config ./internal/db -count=1`，记录新测试的失败；声明缺失后补最小类型，使红灯落在缺失安全行为上。
-- [ ] **Step 4:** 实现显式 development + AllowMock + loopback + 专用本地 DB 的组合检查；Vercel/Turso 任一存在则禁止 mock；DBPath 必须等于显式 DevelopmentDBPath 且不能是默认训练库路径。能力模式缺省 disabled，密钥不齐关闭对应能力。新增迁移中分别创建身份、授权会话/handoff、订单、grant、会员、短窗限流表及唯一约束。
+- [x] **Step 3:** 运行 `cd backend && go test ./internal/config ./internal/db -count=1`，记录新测试的失败；声明缺失后补最小类型，使红灯落在缺失安全行为上。
+- [x] **Step 4:** 实现显式 development + AllowMock + loopback + 专用本地 DB 的组合检查；Vercel/Turso 任一存在则禁止 mock；DBPath 必须等于显式 DevelopmentDBPath 且不能是默认训练库路径。能力模式缺省 disabled，密钥不齐关闭对应能力。新增迁移中分别创建身份、授权会话/handoff、订单、grant、会员、短窗限流表及唯一约束。
 
 ```sql
 CREATE UNIQUE INDEX IF NOT EXISTS membership_orders_request
@@ -186,7 +217,7 @@ CREATE UNIQUE INDEX IF NOT EXISTS memberships_owner ON memberships(user_id, envi
 
 FeatureConfig 字段为 AppEnv、WechatMode、PaymentMode、AllowMock、ListenHost、DevelopmentDBPath、SalesEnabled、WebOrigin、WechatAppID、WechatSecret、WechatNamespace、WechatCallbackURL、PayAppID、MerchantID、MerchantSerial、MerchantPrivateKey、APIv3Key、PayPublicKeyID、PayPublicKey、PayNotifyURL。只在 config 中解析环境变量；保持原密码/SMS配置行为，不把新开关变为全站启动必需。
 
-- [ ] **Step 5:** 同一测试命令变绿后运行 `go test ./... -count=1`，提交本任务明确路径，消息 `feat: guard WeChat capabilities and migrate membership storage`。
+- [x] **Step 5:** 同一测试命令变绿后运行 `go test ./... -count=1`，提交本任务明确路径，消息 `feat: guard WeChat capabilities and migrate membership storage`。
 
 ### Task 2: 微信 state、handoff 与绑定事务
 
@@ -194,7 +225,7 @@ FeatureConfig 字段为 AppEnv、WechatMode、PaymentMode、AllowMock、ListenHo
 
 **Interfaces:** `NewStore(db *sql.DB, now func() time.Time) *Store`; `NewService(store *Store, provider Provider, tokens *auth.TokenManager) *Service`; `Start(ctx context.Context, intent, challenge string, userID int64) (string,error)` 返回授权 URL；`Callback(ctx context.Context,code,state string) (string,error)` 返回 ticket；`Preview(ctx context.Context,ticket,verifier string,userID int64) (Identity,error)`；`Exchange(ctx context.Context,ticket,verifier string,userID int64) (AuthResult,error)`。
 
-- [ ] **Step 1:** 写固定时间和真实 SQLite 的服务测试。Provider 只替换外部微信调用，内部 state/身份/用户/grant 数据库均不 mock。测试辅助 `beginLogin(t, svc, verifier)` 从 Start 返回 URL 提取 state。
+- [x] **Step 1:** 写固定时间和真实 SQLite 的服务测试。Provider 只替换外部微信调用，内部 state/身份/用户/grant 数据库均不 mock。测试辅助 `beginLogin(t, svc, verifier)` 从 Start 返回 URL 提取 state。
 
 ```go
 func TestTicketCannotBeConsumedByAnotherBrowser(t *testing.T) {
@@ -215,8 +246,8 @@ func TestTicketCannotBeConsumedByAnotherBrowser(t *testing.T) {
 
 `testService`、`beginLogin` 和 fake Provider 只定义在 service_test.go；至少追加 state 过期/复用、错误 code、不匹配 userID、Preview 不消费、bind 不发新账号、已绑定另一个 user 冲突、并发兑换只成功一次。
 
-- [ ] **Step 2:** `cd backend && go test ./internal/wechat -count=1`，确认红灯。
-- [ ] **Step 3:** 通过 crypto/rand 生成 32 字节 state/ticket；DB 只存摘要，state 5 分钟、ticket 60 秒。Callback 先条件更新将 state 占用，再调用 Provider，失败要求重新授权；不在网络请求期间持有 SQL 事务。Exchange 用原子条件消费与身份/用户创建同一事务，最后调用现有 TokenManager。身份 UNIQUE(realm,appid,openid)，新用户名用随机后缀，不从昵称/手机号/unionid 自动合并。
+- [x] **Step 2:** `cd backend && go test ./internal/wechat -count=1`，确认红灯。
+- [x] **Step 3:** 通过 crypto/rand 生成 32 字节 state/ticket；DB 只存摘要，state 5 分钟、ticket 60 秒。Callback 先条件更新将 state 占用，再调用 Provider，失败要求重新授权；不在网络请求期间持有 SQL 事务。Exchange 用原子条件消费与身份/用户创建同一事务，最后调用现有 TokenManager。身份 UNIQUE(realm,appid,openid)，新用户名用随机后缀，不从昵称/手机号/unionid 自动合并。
 
 ```sql
 UPDATE wechat_handoffs SET consumed_at = ?
@@ -225,7 +256,7 @@ WHERE ticket_hash = ? AND challenge = ? AND expires_at > ? AND consumed_at IS NU
 
 RowsAffected 必须为 1 才能创建/关联用户；绑定必须再次检查原用户和 identity 所有权；错误 verifier 不消费有效 ticket。绑定结果不签发新 JWT、不覆盖资料、不切本地库。限流基于数据库时间窗，不能用不可靠进程内 map；用户 IP 经现有可信代理配置取得，不信任任意转发头。
 
-- [ ] **Step 4:** 测试变绿，追加并发和 DB 重启重开测试；运行后端全量测试并提交 `feat: add browser-bound WeChat login and account linking`。
+- [x] **Step 4:** 测试变绿，追加并发和 DB 重启重开测试；运行后端全量测试并提交 `feat: add browser-bound WeChat login and account linking`。
 
 ### Task 3: 官方微信授权 Adapter 与安全 HTTP 路由
 
@@ -233,7 +264,7 @@ RowsAffected 必须为 1 才能创建/关联用户；绑定必须再次检查原
 
 **Interfaces:** `NewOfficialProvider(cfg config.FeatureConfig, client *http.Client) (Provider,error)`；`NewMockProvider(appID string) Provider`；`RegisterWechatRoutes(v1 *gin.RouterGroup, svc *wechat.Service, authHandlers *auth.Handlers, cfg config.FeatureConfig)` in features/routes.go。
 
-- [ ] **Step 1:** 读取官方授权关系文档，固定 userinfo 目标与参数。为 HTTP Adapter 编写可控 RoundTripper 测试，断言请求目的地和参数，不真实请求微信、不输出 secret。
+- [x] **Step 1:** 读取官方授权关系文档，固定 userinfo 目标与参数。为 HTTP Adapter 编写可控 RoundTripper 测试，断言请求目的地和参数，不真实请求微信、不输出 secret。
 
 ```go
 func TestOfficialProviderRejectsWechatJSONError(t *testing.T) {
@@ -251,8 +282,8 @@ func TestOfficialProviderRejectsWechatJSONError(t *testing.T) {
 
 roundTripFunc 实现 `RoundTrip(*http.Request)(*http.Response,error)`；officialTestConfig 使用固定非生产测试值。在 http_test.go 测试未登录绑定 401、preview/exchange 原用户验证、callback 仅重定向固定 WebOrigin、Location 不含 JWT、无效 state 不重定向可控域名、mock 在生产根本没有路由。
 
-- [ ] **Step 2:** 运行 `go test ./internal/wechat ./internal/features -count=1`，先看红灯。
-- [ ] **Step 3:** 用 `net/url` 构造授权地址、固定 8 秒请求超时、禁止重定向到非官方主机、限制上游 body 大小、解析 errcode 并拒绝空 openid 或用户信息身份不一致。mock 只用明确的开发身份，不接受提交一个真实 openid 来冒充账号。新建 `/capabilities` 和 spec 中五个微信端点；开发模拟授权页采用一次性 state/verifier 流程，而非无认证任意登录。
+- [x] **Step 2:** 运行 `go test ./internal/wechat ./internal/features -count=1`，先看红灯。
+- [x] **Step 3:** 用 `net/url` 构造授权地址、固定 8 秒请求超时、禁止重定向到非官方主机、限制上游 body 大小、解析 errcode 并拒绝空 openid 或用户信息身份不一致。mock 只用明确的开发身份，不接受提交一个真实 openid 来冒充账号。新建 `/capabilities` 和 spec 中五个微信端点；开发模拟授权页采用一次性 state/verifier 流程，而非无认证任意登录。
 
 ```go
 q := url.Values{"appid": {cfg.WechatAppID}, "redirect_uri": {cfg.WechatCallbackURL},
@@ -262,7 +293,7 @@ return "https://open.weixin.qq.com/connect/qrconnect?" + q.Encode() + "#wechat_r
 
 main 以可脱敏的 Gin logger 替代默认包含原始 Query 的 logger；只记录 method、path、status、duration。OAuth callback 中任何上游错误不原样返回或记录。给 JSON/body/form 设置合理大小上限。现有 `/auth/me` 增加 wechatLinked 展示字段时只查当前 realm。
 
-- [ ] **Step 4:** 完成真实 Adapter 与 HTTP 测试、后端回归，提交 `feat: connect WeChat OAuth endpoints with safe callbacks`。
+- [x] **Step 4:** 完成真实 Adapter 与 HTTP 测试、后端回归，提交 `feat: connect WeChat OAuth endpoints with safe callbacks`。
 
 ### Task 4: 套餐、订单存储与原子会员发放
 
@@ -270,7 +301,7 @@ main 以可脱敏的 Gin logger 替代默认包含原始 Query 的 logger；只�
 
 **Interfaces:** `Plans() []Plan`；`Extend(base time.Time, months int) time.Time`；`NewStore(db *sql.DB, environment string, now func() time.Time) *Store`；`CreateOrder(ctx context.Context,userID int64,planID,key string)(Order,error)`；`GetOrder(ctx context.Context,userID int64,id string)(Order,error)`；`ListOrders(ctx context.Context,userID int64,before string,limit int)([]Order,error)`；`GetMembership(ctx context.Context,userID int64)(Membership,error)`；`Settle(ctx context.Context,p VerifiedPayment)(Membership,error)`。
 
-- [ ] **Step 1:** 编写月底和闰年边界；示例期望值为人工推导，不调用被测函数计算。
+- [x] **Step 1:** 编写月底和闰年边界；示例期望值为人工推导，不调用被测函数计算。
 
 ```go
 func TestExtendClampsMonthEnd(t *testing.T) {
@@ -282,8 +313,8 @@ func TestExtendClampsMonthEnd(t *testing.T) {
 
 使用真实临时库创建用户/订单，测试同键重试同单号、不同套餐冲突、1000/20000分、越权查不到、mock/live隔离。Settle 测试重复同交易只生成一个 grant、并发不同订单累计时长、已有 active 从 expiresAt 延长、expired 从 now 延长、金额/币种/环境/交易复用失败且没有权益变更。
 
-- [ ] **Step 2:** `go test ./internal/billing -count=1`，记录红灯。
-- [ ] **Step 3:** 实现静态套餐及不可变快照；日期用目标月份最后一天夹取而不是直接 AddDate 归一化。用 SQL 事务原子记录 paid、唯一 grant 和会员新期限；并发遇 SQLITE_BUSY/更新竞争时在短上限内重新读取并重试整个事务，不丢续费。
+- [x] **Step 2:** `go test ./internal/billing -count=1`，记录红灯。
+- [x] **Step 3:** 实现静态套餐及不可变快照；日期用目标月份最后一天夹取而不是直接 AddDate 归一化。用 SQL 事务原子记录 paid、唯一 grant 和会员新期限；并发遇 SQLITE_BUSY/更新竞争时在短上限内重新读取并重试整个事务，不丢续费。
 
 ```go
 targetMonthStart := time.Date(base.Year(), base.Month()+time.Month(months), 1,
@@ -296,7 +327,7 @@ next := time.Date(targetMonthStart.Year(), targetMonthStart.Month(), day,
 
 Settle 必须从订单读取冻结金额/时长，不能把 p.UserID 或客户端月份作为权益依据；交易号、grant和订单状态同时提交，任何错误回滚。GetMembership 在服务端计算 none/active/expired，ExpiresAt 可空；单环境配置只读该环境数据。
 
-- [ ] **Step 4:** `go test -race ./internal/billing -count=1` 和后端全量通过后提交 `feat: implement idempotent membership orders and calendar renewals`。
+- [x] **Step 4:** `go test -race ./internal/billing -count=1` 和后端全量通过后提交 `feat: implement idempotent membership orders and calendar renewals`。
 
 ### Task 5: Native 支付、通知验签及查单补偿
 
@@ -304,7 +335,7 @@ Settle 必须从订单读取冻结金额/时长，不能把 p.UserID 或客户�
 
 **Interfaces:** `NewWechatGateway(cfg config.FeatureConfig)(Gateway,error)`；`NewMockGateway(now func() time.Time) Gateway`；`NewService(store *Store,gateway Gateway,merchantID,appID string,now func() time.Time)*Service`；`Create(ctx context.Context,userID int64,planID,key string)(Order,error)`；`Refresh(ctx context.Context,userID int64,id string)(Order,error)`；`Notify(r *http.Request) error`；`Store.SetPrepay(ctx context.Context,id,codeURL string) error`、`Store.SetStatus(ctx context.Context,id,status string) error`，仅允许合法状态迁移。
 
-- [ ] **Step 1:** 从官方 SDK 的 Native 和 notify 源码确认接口后选择版本，记录模块版本。写真实本地 RSA 签名/AES-GCM 通知夹具（全部测试密钥），经 SDK 验签后再经过本项目商户/订单校验；无签名、坏签名、超时、错误证书ID、错误GCM tag、金额/币种/AppID/MchID错误都不能产生 grant。
+- [x] **Step 1:** 从官方 SDK 的 Native 和 notify 源码确认接口后选择版本，记录模块版本。写真实本地 RSA 签名/AES-GCM 通知夹具（全部测试密钥），经 SDK 验签后再经过本项目商户/订单校验；无签名、坏签名、超时、错误证书ID、错误GCM tag、金额/币种/AppID/MchID错误都不能产生 grant。
 
 ```go
 func TestNotifyWithoutSignatureNeverGrantsMembership(t *testing.T) {
@@ -325,8 +356,8 @@ func TestNotifyWithoutSignatureNeverGrantsMembership(t *testing.T) {
 
 testLiveService 仅在测试文件内构建本地 DB、测试用户、测试 SDK 公钥/私钥，不访问微信网络。另以 fake Gateway 返回确定成功/超时/关闭结果，验证预下单超时保留同号、查询和通知竞态只发一次、迟到成功核实后补发、失败交易不发、刷新限频。
 
-- [ ] **Step 2:** 运行 `go test ./internal/billing -count=1`，确认新行为测试红灯。
-- [ ] **Step 3:** 真实网关委托 SDK 做签名/验签/解密，应用核对订单业务字段。使用独立 PayAppID/MerchantID，15 分钟订单时限；返回 Native code_url 不缓存未经验证的响应。Notify 的 verified result 与 Query 的 verified result 共用同一 service 确认函数和 Store.Settle。
+- [x] **Step 2:** 运行 `go test ./internal/billing -count=1`，确认新行为测试红灯。
+- [x] **Step 3:** 真实网关委托 SDK 做签名/验签/解密，应用核对订单业务字段。使用独立 PayAppID/MerchantID，15 分钟订单时限；返回 Native code_url 不缓存未经验证的响应。Notify 的 verified result 与 Query 的 verified result 共用同一 service 确认函数和 Store.Settle。
 
 ```go
 if p.MerchantID != service.merchantID || p.AppID != service.appID {
@@ -341,7 +372,7 @@ return err
 
 SDK配置禁止 insecure/no-op validator；平台公钥模式支持 key ID，证书模式使用官方管理能力，配置校验失败绝不自动转 mock。mock 网关单独环境，仅接受本地受认证订单的明确模拟完成请求；不在真实通知添加 bypass 参数。测试失败和超时不能通过更换订单号绕过幂等。
 
-- [ ] **Step 4:** 针对成功通知、重复通知、数据库回滚、查询确认、未知结果及真实签名失败运行测试，后端全量通过后提交 `feat: add verified WeChat Native payments and reconciliation`。
+- [x] **Step 4:** 针对成功通知、重复通知、数据库回滚、查询确认、未知结果及真实签名失败运行测试，后端全量通过后提交 `feat: add verified WeChat Native payments and reconciliation`。
 
 ### Task 6: 会员 HTTP 契约与生产禁售保护
 
@@ -349,7 +380,7 @@ SDK配置禁止 insecure/no-op validator；平台公钥模式支持 key ID，证
 
 **Interfaces:** `RegisterBillingRoutes(v1 *gin.RouterGroup,svc *billing.Service,store *billing.Store,authHandlers *auth.Handlers,cfg config.FeatureConfig)`；spec 的计划、会员、订单、refresh 和 notify 路径全部实现。GET 只读 DB，查单必须 POST refresh；ListOrders 固定上限50，默认20。
 
-- [ ] **Step 1:** 使用 httptest + 真实 SQL Store + 注入 Gateway：匿名下单401、他人订单404、未知套餐400、前端amount/userId字段拒绝、disabled/sales=false下单503、列表不串号、通知验签失败不发放、提交前失败响应非成功、重复通知成功。对 mock 路由 production404 编写表驱动测试。
+- [x] **Step 1:** 使用 httptest + 真实 SQL Store + 注入 Gateway：匿名下单401、他人订单404、未知套餐400、前端amount/userId字段拒绝、disabled/sales=false下单503、列表不串号、通知验签失败不发放、提交前失败响应非成功、重复通知成功。对 mock 路由 production404 编写表驱动测试。
 
 ```go
 func TestSalesDisabledCannotCreateOrder(t *testing.T) {
@@ -369,8 +400,8 @@ func TestSalesDisabledCannotCreateOrder(t *testing.T) {
 
 testBillingRouter 在测试文件中使用 testutil.OpenDB 创建用户和 JWT，调用真实 RegisterBillingRoutes；live 网关通过测试替身注入，sales参数只改变服务端配置。
 
-- [ ] **Step 2:** 运行 `go test ./internal/features ./internal/billing -count=1`，确认红灯。
-- [ ] **Step 3:** 限制创建JSON体8KiB、通知体1MiB，使用 Decoder.DisallowUnknownFields，验证幂等键长度/字符、分页上限。后端依据 JWT 获取userID，不从请求体读取。数据库能力禁用仍返回可读套餐与会员状态。返回支付环境和状态，不返回密钥/原始微信响应。
+- [x] **Step 2:** 运行 `go test ./internal/features ./internal/billing -count=1`，确认红灯。
+- [x] **Step 3:** 限制创建JSON体8KiB、通知体1MiB，使用 Decoder.DisallowUnknownFields，验证幂等键长度/字符、分页上限。后端依据 JWT 获取userID，不从请求体读取。数据库能力禁用仍返回可读套餐与会员状态。返回支付环境和状态，不返回密钥/原始微信响应。
 
 ```go
 dec := json.NewDecoder(http.MaxBytesReader(c.Writer, c.Request.Body, 8<<10))
@@ -383,7 +414,7 @@ if err := dec.Decode(&request); err != nil {
 
 保护成功状态：外部响应/DB入库错误返回可重试错误；通知成功返回微信认可的成功状态；严禁未验签提前200。body之后有额外JSON内容也拒绝。使用配置决定loopback监听地址，保留非mock现有端口行为。
 
-- [ ] **Step 4:** `go test -race ./... -count=1`，提交 `feat: expose protected membership and order endpoints`。
+- [x] **Step 4:** `go test -race ./... -count=1`，提交 `feat: expose protected membership and order endpoints`。
 
 ### Task 7: Web 微信登录与账号绑定
 
@@ -404,7 +435,7 @@ type WechatReturnProps = {
 
 仅 `intent === 'login'` 的结果可传给 acceptAuthResponse；绑定结果不含新 token。
 
-- [ ] **Step 1:** 用 fake-indexeddb 和受控 fetch 测试：浏览器 verifier 留在sessionStorage不出现在授权URL；兑换无verifier拒绝；绑定调用不切库；登录调用只在完成验证后切库。UI测试从用户点击到真实模块发请求，勿 mock 掉本地账号切换。
+- [x] **Step 1:** 用 fake-indexeddb 和受控 fetch 测试：浏览器 verifier 留在sessionStorage不出现在授权URL；兑换无verifier拒绝；绑定调用不切库；登录调用只在完成验证后切库。UI测试从用户点击到真实模块发请求，勿 mock 掉本地账号切换。
 
 ```tsx
 it('keeps the current account when WeChat linking is confirmed', async () => {
@@ -422,8 +453,8 @@ it('keeps the current account when WeChat linking is confirmed', async () => {
 
 installBindingResponses 只在测试文件内 stub fetch，分别响应 capability/preview/exchange，并预置当前标签页verifier。补充错误state、ticket过期、用户取消、已有账号提示、账户切换时中止和登录后匿名训练提示测试。
 
-- [ ] **Step 2:** `npm test -- src/api/wechat.test.ts src/components/account --reporter=dot`，确认红灯。
-- [ ] **Step 3:** 用 Web Crypto 生成 verifier/challenge；sessionStorage 记录意图/当前userID并设期限。App 初始化仅识别固定 `#wechat_ticket=` 格式，立即 replaceState 清理 URL；由账号面板承接返回状态，使用现有 completeSignIn 做匿名数据处理和同步。React StrictMode下只兑换一次，不能因effect重跑消费ticket两次；Promise复用仅限本次回调内存，不持久缓存JWT。
+- [x] **Step 2:** `npm test -- src/api/wechat.test.ts src/components/account --reporter=dot`，确认红灯。
+- [x] **Step 3:** 用 Web Crypto 生成 verifier/challenge；sessionStorage 记录意图/当前userID并设期限。App 初始化仅识别固定 `#wechat_ticket=` 格式，立即 replaceState 清理 URL；由账号面板承接返回状态，使用现有 completeSignIn 做匿名数据处理和同步。React StrictMode下只兑换一次，不能因effect重跑消费ticket两次；Promise复用仅限本次回调内存，不持久缓存JWT。
 
 ```ts
 const bytes = crypto.getRandomValues(new Uint8Array(32))
@@ -434,7 +465,7 @@ const challenge = Array.from(new Uint8Array(digest), b => b.toString(16).padStar
 
 后端也使用此 hex SHA-256 格式。只发给信任的apiBaseUrl，不能从URL读取外部API host。绑定显式确认，并要求发起时userID与当前一致；failed/expired清理凭证。新能力请求失败只禁用微信，不阻断原登录。
 
-- [ ] **Step 4:** 运行新测试、`src/components/AccountPanel.test.tsx` 和 `src/App.test.tsx`，然后 `npm test -- src --reporter=dot`，提交 `feat: add Web WeChat login and explicit account linking`。
+- [x] **Step 4:** 运行新测试、`src/components/AccountPanel.test.tsx` 和 `src/App.test.tsx`，然后 `npm test -- src --reporter=dot`，提交 `feat: add Web WeChat login and explicit account linking`。
 
 ### Task 8: Web 会员、二维码和订单管理
 
@@ -454,7 +485,7 @@ declare function listOrders(before?: string, signal?: AbortSignal): Promise<{ or
 declare function refreshOrder(id: string, signal?: AbortSignal): Promise<Order>
 ```
 
-- [ ] **Step 1:** 测试未开售按钮不可下单、价格为¥10/¥200、未来权益明确暂未开放、无年付省钱宣传；模拟明确标识。订单测试验证服务端pending不显示会员开通、paid后重新读会员、隐藏/卸载/退出时取消轮询、同一按钮重试复用幂等键、未知网络结果保留订单查询入口。
+- [x] **Step 1:** 测试未开售按钮不可下单、价格为¥10/¥200、未来权益明确暂未开放、无年付省钱宣传；模拟明确标识。订单测试验证服务端pending不显示会员开通、paid后重新读会员、隐藏/卸载/退出时取消轮询、同一按钮重试复用幂等键、未知网络结果保留订单查询入口。
 
 ```tsx
 it('does not unlock membership just because a QR code is displayed', async () => {
@@ -468,8 +499,8 @@ it('does not unlock membership just because a QR code is displayed', async () =>
 
 installPendingOrderResponses 在测试文件内模拟HTTP，返回完整的 capabilities/plans/order/membership JSON，保留真实组件和网络客户端。
 
-- [ ] **Step 2:** `npm test -- src/components/account src/api/billing.test.ts --reporter=dot`，确认红灯。
-- [ ] **Step 3:** 服务端驱动展示，只传planId/idempotencyKey；使用可审阅且锁版本的本地QR库，输出Canvas或img，不请求第三方二维码接口。每3秒 GET本地订单；用户主动点击「刷新支付结果」才POST refresh。关闭/隐藏/到期/账号变更用AbortController及clearTimeout终止；重新打开从服务端恢复订单。state更新需校验组件generation，防止旧账号请求覆盖新账号。
+- [x] **Step 2:** `npm test -- src/components/account src/api/billing.test.ts --reporter=dot`，确认红灯。
+- [x] **Step 3:** 服务端驱动展示，只传planId/idempotencyKey；使用可审阅且锁版本的本地QR库，输出Canvas或img，不请求第三方二维码接口。每3秒 GET本地订单；用户主动点击「刷新支付结果」才POST refresh。关闭/隐藏/到期/账号变更用AbortController及clearTimeout终止；重新打开从服务端恢复订单。state更新需校验组件generation，防止旧账号请求覆盖新账号。
 
 ```ts
 const controller = new AbortController()
@@ -479,7 +510,7 @@ return () => { controller.abort(); window.clearTimeout(timer) }
 
 reloadOrder 是 OrderCheckout 内的单轮函数，读取订单后仅pending且可见时安排下一轮；不得用未清理的setInterval造成重叠。支付成功后调用onPaid刷新会员而非自行计算到期。样式与现有账号面板一致，仅增加局部CSS。
 
-- [ ] **Step 4:** 运行Web完整src测试与`npm run build`；提交 `feat: add membership checkout and order status to Web`。
+- [x] **Step 4:** 运行Web完整src测试与`npm run build`；提交 `feat: add membership checkout and order status to Web`。
 
 ### Task 9: iOS 只读会员状态
 
@@ -487,7 +518,7 @@ reloadOrder 是 OrderCheckout 内的单轮函数，读取订单后仅pending且�
 
 **Interfaces:** `MembershipDTO: Codable, Sendable { status:String; expiresAt:Int64?; serverNow:Int64; environment:String }`；`MembershipService.current() async throws -> MembershipDTO`；`MembershipStatusView(userID:Int64)`；`MembershipPresentation.label(for:MembershipDTO)->String`。
 
-- [ ] **Step 1:** XCTest 覆盖none/active/expired、null时间、mock标识、错误态，以及刷新时切换userID不使用旧响应。
+- [x] **Step 1:** XCTest 覆盖none/active/expired、null时间、mock标识、错误态，以及刷新时切换userID不使用旧响应。
 
 ```swift
 func testExpiredMembershipIsNotPresentedAsActive() throws {
@@ -497,8 +528,8 @@ func testExpiredMembershipIsNotPresentedAsActive() throws {
 }
 ```
 
-- [ ] **Step 2:** 已通过 `xcrun simctl list devices available` 确认本机 iOS 26.5 的 iPhone 17 Pro（ID `9893BBDE-5203-465C-86E6-F2243EA4DBE9`）可用。执行 `xcodebuild -project ios/DailyTrainingManager.xcodeproj -scheme DailyTrainingManager -destination 'platform=iOS Simulator,id=9893BBDE-5203-465C-86E6-F2243EA4DBE9' -only-testing:DailyTrainingManagerTests/MembershipTests test CODE_SIGNING_ALLOWED=NO`。若环境变更，重新枚举并使用实际返回的设备；工具链不可用则明确报告，不能将编译未验证记为通过。
-- [ ] **Step 3:** 沿用APIClient请求 `api/v1/membership`，所有网络错误包括旧服务端404展示「暂无法确认会员状态」，不登出、不阻止训练。View 使用 `.task(id: userID)` 取消旧请求并复核用户ID；不保存于SwiftData或训练快照，无购买/外链按钮。
+- [x] **Step 2:** 已通过 `xcrun simctl list devices available` 确认本机 iOS 26.5 的 iPhone 17 Pro（ID `9893BBDE-5203-465C-86E6-F2243EA4DBE9`）可用。执行 `xcodebuild -project ios/DailyTrainingManager.xcodeproj -scheme DailyTrainingManager -destination 'platform=iOS Simulator,id=9893BBDE-5203-465C-86E6-F2243EA4DBE9' -only-testing:DailyTrainingManagerTests/MembershipTests test CODE_SIGNING_ALLOWED=NO`。若环境变更，重新枚举并使用实际返回的设备；工具链不可用则明确报告，不能将编译未验证记为通过。
+- [x] **Step 3:** 沿用APIClient请求 `api/v1/membership`，所有网络错误包括旧服务端404展示「暂无法确认会员状态」，不登出、不阻止训练。View 使用 `.task(id: userID)` 取消旧请求并复核用户ID；不保存于SwiftData或训练快照，无购买/外链按钮。
 
 ```swift
 enum MembershipService {
@@ -510,18 +541,18 @@ enum MembershipService {
 
 Xcode工程仅新增源文件引用，保留项目签名设置与所有xcuserdata；若使用生成脚本，先审查输出差异，不能提交无关工程变动。
 
-- [ ] **Step 4:** 新增测试变绿，构建iOS并运行不依赖真实生产账号的既有测试；提交 `feat: display server membership status on iOS`。
+- [x] **Step 4:** 新增测试变绿，构建iOS并运行不依赖真实生产账号的既有测试；提交 `feat: display server membership status on iOS`。
 
 ### Task 10: 回归、安全审阅和接入手册
 
 **Files:** Create `docs/wechat-membership-operations.md`; Update `backend/.env.example`, `backend/README.md`, root `README.md`, this plan's checkboxes and evidence.
 
-- [ ] **Step 1:** 运行基于任务2/5/6测试夹具的端到端HTTP场景：密码用户→绑定开发微信→微信登录同user→下单→模拟确认→重复确认→到期状态；另一用户不能读取订单，训练快照导入不改变会员。
-- [ ] **Step 2:** 用测试环境配置启动后端，验证disabled/mock/live三种capabilities和生产mock拒绝启动。示例只含空凭据、专用开发DB、loopback地址，明确模拟不是微信官方沙箱。
-- [ ] **Step 3:** 记录申请审核、回调域名、秘密配置、独立支付AppID、平台公钥更新、业务权益描述、人工退款及权益撤销核对清单。退款首版没有自动化，正式售卖必须先建立操作流程；不能提供任意客户端改会员的管理接口作为替代。
-- [ ] **Step 4:** 运行 `cd backend && go test -race ./... -count=1`、`npm test -- src --reporter=dot`、`npm test -- --reporter=dot`、`npm run build`、iOS验证和`git diff --check`。分开报告默认npm测试已知软链接问题、环境限制、真实微信未联调项。
-- [ ] **Step 5:** 使用 `superpowers:requesting-code-review` 进行安全与需求审阅，优先检查登录CSRF、绑定越权、支付通知验签、数据库竞态、防重、mock泄漏、权限与订单轮询清理。只在用户/技能授权的执行方式下派遣审阅代理。
-- [ ] **Step 6:** 按 `verification-before-completion` 核对证据，再提交精确文件集；不自动推送、合并或开启收费。若后续发布到既有Sites，仍须遵循其实际访问权限审批；不得因技能要求发布而越过真实资金和凭据配置权限。
+- [x] **Step 1:** 运行基于任务2/5/6测试夹具的端到端HTTP场景：密码用户→绑定开发微信→微信登录同user→下单→模拟确认→重复确认→到期状态；另一用户不能读取订单，训练快照导入不改变会员。
+- [x] **Step 2:** 用测试环境配置启动后端，验证disabled/mock/live三种capabilities和生产mock拒绝启动。示例只含空凭据、专用开发DB、loopback地址，明确模拟不是微信官方沙箱。
+- [x] **Step 3:** 记录申请审核、回调域名、秘密配置、独立支付AppID、平台公钥更新、业务权益描述、人工退款及权益撤销核对清单。退款首版没有自动化，正式售卖必须先建立操作流程；不能提供任意客户端改会员的管理接口作为替代。
+- [x] **Step 4:** 运行 `cd backend && go test -race ./... -count=1`、`npm test -- src --reporter=dot`、`npm test -- --reporter=dot`、`npm run build`、iOS验证和`git diff --check`。分开报告默认npm测试已知软链接问题、环境限制、真实微信未联调项。
+- [x] **Step 5:** 使用 `superpowers:requesting-code-review` 进行安全与需求审阅，优先检查登录CSRF、绑定越权、支付通知验签、数据库竞态、防重、mock泄漏、权限与订单轮询清理。只在用户/技能授权的执行方式下派遣审阅代理。
+- [x] **Step 6:** 按 `verification-before-completion` 核对证据，再提交精确文件集；不自动推送、合并或开启收费。若后续发布到既有Sites，仍须遵循其实际访问权限审批；不得因技能要求发布而越过真实资金和凭据配置权限。
 
 ## 计划自查与交接
 
@@ -531,4 +562,4 @@ Xcode工程仅新增源文件引用，保留项目签名设置与所有xcuserdat
 - 设计9–10：账号隔离UI、iOS只读、回归和未交付权益文案覆盖任务7–10。
 - 本文测试辅助只存在于测试代码，不要求生产类暴露清理函数。所有跨任务类型和函数在本计划定义；Go模块内未导出辅助由对应实现自行选择，不扩展公共契约。
 - 已逐节对照设计检查覆盖范围，修正跨任务 context 参数、绑定结果无 token 的类型、客户端返回结构和模拟器命令；未留下待定接口占位符。
-- 计划不是功能完成声明。执行方式与独立工作区尚待用户答复；保留默认Web测试第一次失败及随后通过的真实记录，新工作区须重新验证。
+- 上方执行记录更新了用户的工作区选择、实际提交和验证结果；原步骤中的接口草案/提交拆分以执行记录及实现为准。真实微信和线上发布不是本次已验收范围。

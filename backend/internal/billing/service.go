@@ -76,6 +76,16 @@ func (s *Service) Refresh(ctx context.Context, uid int64, id string) (Order, err
 			}
 			return s.store.GetOrder(ctx, uid, id)
 		}
+		if o.Status == "creating" {
+			code, prepayErr := s.gateway.Prepay(ctx, o)
+			if prepayErr != nil || code == "" {
+				return o, ErrUnavailable
+			}
+			if err := s.store.SetPrepay(ctx, id, code); err != nil {
+				return o, err
+			}
+			return s.store.GetOrder(ctx, uid, id)
+		}
 		return o, nil
 	}
 	if err != nil {

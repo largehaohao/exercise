@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from 'react'
 import {
   createOrder,
   getMembership,
@@ -8,101 +8,104 @@ import {
   type Membership,
   type Order,
   type PlansResponse,
-} from "../../api/billing";
-import { getStoredToken } from "../../api/client";
-import { activeUserId } from "../../db/scopedDb";
-import { OrderCheckout, orderLabel } from "./OrderCheckout";
-import "./account.css";
+} from '../../api/billing'
+import { getStoredToken } from '../../api/client'
+import { activeUserId } from '../../db/scopedDb'
+import { OrderCheckout, orderLabel } from './OrderCheckout'
+import './account.css'
 
 export function MembershipPanel({ userID }: { userID: number }) {
-  return <MembershipContent key={userID} userID={userID} />;
+  return <MembershipContent key={userID} userID={userID} />
 }
 function MembershipContent({ userID }: { userID: number }) {
-  const [membership, setMembership] = useState<Membership | null>(null);
-  const [plans, setPlans] = useState<PlansResponse | null>(null);
-  const [orders, setOrders] = useState<Order[]>([]);
-  const [selected, setSelected] = useState<Order | null>(null);
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState("");
-  const request = useRef<AbortController | null>(null);
-  const purchase = useRef<AbortController | null>(null);
-  const locked = useRef(false);
-  const initialToken = useRef(getStoredToken());
+  const [membership, setMembership] = useState<Membership | null>(null)
+  const [plans, setPlans] = useState<PlansResponse | null>(null)
+  const [orders, setOrders] = useState<Order[]>([])
+  const [selected, setSelected] = useState<Order | null>(null)
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState('')
+  const request = useRef<AbortController | null>(null)
+  const purchase = useRef<AbortController | null>(null)
+  const locked = useRef(false)
+  const initialToken = useRef(getStoredToken())
   const load = useCallback(async () => {
-    request.current?.abort();
-    const c = new AbortController();
-    request.current = c;
+    request.current?.abort()
+    const c = new AbortController()
+    request.current = c
     try {
       const [m, p, o] = await Promise.all([
         getMembership(c.signal),
         getPlans(c.signal),
         listOrders(undefined, c.signal),
-      ]);
+      ])
       if (
         c.signal.aborted ||
         activeUserId() !== userID ||
         getStoredToken() !== initialToken.current
       )
-        return;
+        return
       if (
         !Array.isArray(p.plans) ||
         !Array.isArray(o.orders) ||
-        !["none", "active", "expired"].includes(m.status)
+        !['none', 'active', 'expired'].includes(m.status)
       )
-        throw new Error("暂无法确认会员状态");
-      setMembership(m);
-      setPlans(p);
-      setOrders(o.orders);
-      setError("");
+        throw new Error('暂无法确认会员状态')
+      setMembership(m)
+      setPlans(p)
+      setOrders(o.orders)
+      setError('')
     } catch (e) {
-      if (!c.signal.aborted)
-        setError(e instanceof Error ? e.message : "暂无法确认会员状态");
+      if (!c.signal.aborted) {
+        setMembership(null)
+        setPlans(null)
+        setError(e instanceof Error ? e.message : '暂无法确认会员状态')
+      }
     }
-  }, [userID]);
+  }, [userID])
   useEffect(() => {
-    void load();
+    void load()
     return () => {
-      request.current?.abort();
-      purchase.current?.abort();
-    };
-  }, [load]);
+      request.current?.abort()
+      purchase.current?.abort()
+    }
+  }, [load])
   async function buy(planId: string) {
     if (
       locked.current ||
       activeUserId() !== userID ||
       getStoredToken() !== initialToken.current
     )
-      return;
-    locked.current = true;
-    setBusy(true);
-    setError("");
-    const c = new AbortController();
-    purchase.current = c;
+      return
+    locked.current = true
+    setBusy(true)
+    setError('')
+    const c = new AbortController()
+    purchase.current = c
     try {
-      const keyName = `membership-purchase-${userID}-${planId}`;
-      let key = sessionStorage.getItem(keyName);
+      const keyName = `membership-purchase-${userID}-${planId}`
+      let key = sessionStorage.getItem(keyName)
       if (!key) {
-        key = crypto.randomUUID();
-        sessionStorage.setItem(keyName, key);
+        key = crypto.randomUUID()
+        sessionStorage.setItem(keyName, key)
       }
-      const o = await createOrder(planId, key, c.signal);
+      const o = await createOrder(planId, key, c.signal)
       if (
         c.signal.aborted ||
         activeUserId() !== userID ||
         getStoredToken() !== initialToken.current
       )
-        return;
-      setSelected(o);
-      sessionStorage.removeItem(keyName);
-      setOrders((prev) => [o, ...prev.filter((v) => v.id !== o.id)]);
+        return
+      setSelected(o)
+      sessionStorage.removeItem(keyName)
+      setOrders((prev) => [o, ...prev.filter((v) => v.id !== o.id)])
     } catch (e) {
       if (!c.signal.aborted)
         setError(
-          e instanceof Error ? e.message : "下单结果待确认，请重试或查询订单",
-        );
+          e instanceof Error ? e.message : '下单结果待确认，请重试或查询订单',
+        )
     } finally {
-      locked.current = false;
-      if (!c.signal.aborted) setBusy(false);
+      locked.current = false
+      if (!c.signal.aborted) setBusy(false)
     }
   }
   return (
@@ -110,19 +113,19 @@ function MembershipContent({ userID }: { userID: number }) {
       <div className="membership-heading">
         <h3>账号会员</h3>
         <span>
-          {membership?.environment === "mock" ? "开发模拟" : "会员中心"}
+          {membership?.environment === 'mock' ? '开发模拟' : '会员中心'}
         </span>
       </div>
       <p className="membership-status">
         {membership
-          ? { none: "普通账号", active: "会员已开通", expired: "会员已到期" }[
+          ? { none: '普通账号', active: '会员已开通', expired: '会员已到期' }[
               membership.status
             ]
-          : "暂无法确认会员状态"}
+          : '暂无法确认会员状态'}
       </p>
       {membership?.expiresAt != null && (
         <p className="muted">
-          有效期至 {new Date(membership.expiresAt).toLocaleString("zh-CN")}
+          有效期至 {new Date(membership.expiresAt).toLocaleString('zh-CN')}
         </p>
       )}
       <p className="muted">
@@ -134,20 +137,23 @@ function MembershipContent({ userID }: { userID: number }) {
           order={selected}
           onPaid={() => void load()}
           onClose={() => {
-            setSelected(null);
-            void load();
+            setSelected(null)
+            void load()
           }}
         />
       ) : (
         <>
-          {!plans?.salesEnabled && <p className="muted">会员售卖尚未开放</p>}
+          {plans?.salesEnabled === false && (
+            <p className="muted">会员售卖尚未开放</p>
+          )}
+          {!plans && <p className="muted">暂无法确认会员购买是否开放</p>}
           <div className="membership-plans">
             {plans?.plans.map((p) => (
               <article key={p.id} className="membership-plan">
                 <h4>{p.name}</h4>
                 <strong>{price(p.amount)}</strong>
                 <p className="muted">
-                  {p.months === 12 ? "一个自然年" : "一个自然月"}
+                  {p.months === 12 ? '一个自然年' : '一个自然月'}
                 </p>
                 <button
                   type="button"
@@ -177,10 +183,10 @@ function MembershipContent({ userID }: { userID: number }) {
                   onClick={() => setSelected(o)}
                 >
                   <span>
-                    {o.months === 12 ? "年会员" : "月会员"} · {price(o.amount)}
+                    {o.months === 12 ? '年会员' : '月会员'} · {price(o.amount)}
                   </span>
                   <span>{orderLabel[o.status]}</span>
-                  <small>{new Date(o.createdAt).toLocaleString("zh-CN")}</small>
+                  <small>{new Date(o.createdAt).toLocaleString('zh-CN')}</small>
                 </button>
               ))
             )}
@@ -197,5 +203,5 @@ function MembershipContent({ userID }: { userID: number }) {
         刷新会员与订单
       </button>
     </section>
-  );
+  )
 }

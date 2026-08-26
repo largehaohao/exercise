@@ -1,45 +1,41 @@
-import { useEffect, useRef, useState } from "react";
-import {
-  beginWechat,
-  getCapabilities,
-  type Capability,
-} from "../../api/wechat";
-import type { CloudUser } from "../../api/auth";
+import { useEffect, useRef, useState } from 'react'
+import { beginWechat, getCapabilities, type Capability } from '../../api/wechat'
+import type { CloudUser } from '../../api/auth'
 
 export function WechatAccess({
   user,
   disabled = false,
 }: {
-  user: CloudUser | null;
-  disabled?: boolean;
+  user: CloudUser | null
+  disabled?: boolean
 }) {
-  const [cap, setCap] = useState<Capability | null>(null);
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState("");
-  const request = useRef<AbortController | null>(null);
+  const [cap, setCap] = useState<Capability | null>(null)
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState('')
+  const request = useRef<AbortController | null>(null)
   useEffect(() => {
-    const c = new AbortController();
+    const c = new AbortController()
     getCapabilities(c.signal)
       .then((v) => setCap(v.wechat))
-      .catch(() => {});
+      .catch(() => {})
     return () => {
-      c.abort();
-      request.current?.abort();
-    };
-  }, [user?.id]);
+      c.abort()
+      request.current?.abort()
+    }
+  }, [user?.id])
   async function begin() {
-    if (busy) return;
-    setBusy(true);
-    setError("");
-    const c = new AbortController();
-    request.current = c;
+    if (busy) return
+    setBusy(true)
+    setError('')
+    const c = new AbortController()
+    request.current = c
     try {
-      const url = await beginWechat(user ? "bind" : "login", c.signal);
-      if (!c.signal.aborted) window.location.assign(url);
+      const url = await beginWechat(user ? 'bind' : 'login', c.signal)
+      if (!c.signal.aborted) window.location.assign(url)
     } catch (e) {
       if (!c.signal.aborted) {
-        setError(e instanceof Error ? e.message : "授权失败");
-        setBusy(false);
+        setError(e instanceof Error ? e.message : '授权失败')
+        setBusy(false)
       }
     }
   }
@@ -58,16 +54,16 @@ export function WechatAccess({
         onClick={() => void begin()}
       >
         {user?.wechatLinked
-          ? "微信已绑定"
+          ? '微信已绑定'
           : busy
-            ? "正在前往微信…"
+            ? '正在前往微信…'
             : !cap?.available
-              ? "微信登录暂未开通"
+              ? '微信登录暂未开通'
               : user
-                ? "绑定微信"
-                : "微信登录"}
+                ? '绑定微信'
+                : '微信登录'}
       </button>
-      {cap?.mode === "mock" && (
+      {cap?.mode === 'mock' && (
         <p className="muted">开发模拟 · 不是真实微信登录</p>
       )}
       {!user && cap?.available && (
@@ -77,5 +73,5 @@ export function WechatAccess({
       )}
       {error && <p role="alert">{error}</p>}
     </section>
-  );
+  )
 }

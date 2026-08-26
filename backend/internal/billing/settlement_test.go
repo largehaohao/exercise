@@ -3,7 +3,10 @@ package billing
 import (
 	"context"
 	"errors"
+	"github.com/zhanghao/daily-training/backend/internal/config"
+	"github.com/zhanghao/daily-training/backend/internal/db"
 	"github.com/zhanghao/daily-training/backend/internal/testutil"
+	"path/filepath"
 	"sync"
 	"testing"
 	"time"
@@ -173,5 +176,68 @@ func TestGrantFailureRollsBackOrderAndMembership(t *testing.T) {
 	m, _ := s.GetMembership(context.Background(), 1)
 	if saved.Status != "creating" || m.Status != "none" {
 		t.Fatal("partial commit")
+	}
+}
+
+func TestIndependentConnectionsAndRestartPreserveExactlyOnceGrants(t *testing.T) {
+	cfg := config.Config{DBPath: filepath.Join(t.TempDir(), "restart.db")}
+	first, err := db.Open(cfg)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer first.Close()
+	if _, err = first.Exec(`INSERT INTO users(id,username,created_at) VALUES(1,'one',1)`); err != nil {
+		t.Fatal(err)
+	}
+	second, err := db.Open(cfg)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer second.Close()
+	now := func() time.Time { return time.Date(2026, 1, 31, 4, 34, 56, 0, time.UTC) }
+	a, b := NewStore(first, "live", now), NewStore(second, "live", now)
+	orders := []Order{newOrder(t, a, "a"), newOrder(t, b, "b")}
+	start := make(chan struct{})
+	results := make(chan error, 4)
+	for _, store := range []*Store{a, b} {
+		for _, order := range orders {
+			go func(s *Store, o Order) { <-start; _, err := s.Settle(context.Background(), payment(o)); results <- err }(store, order)
+		}
+	}
+	close(start)
+	for i := 0; i < 4; i++ {
+		if err := <-results; err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err = first.Close(); err != nil {
+		t.Fatal(err)
+	}
+	if err = second.Close(); err != nil {
+		t.Fatal(err)
+	}
+	reopened, err := db.Open(cfg)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer reopened.Close()
+	s := NewStore(reopened, "live", now)
+	m, err := s.Settle(context.Background(), payment(orders[0]))
+	if err != nil {
+		t.Fatal(err)
+	}
+	want, _ := time.Parse(time.RFC3339, "2026-03-28T12:34:56+08:00")
+	if m.ExpiresAt == nil || *m.ExpiresAt != want.UnixMilli() {
+		t.Fatalf("lost or duplicate renewal after restart: %+v", m)
+	}
+	third := newOrder(t, s, "c")
+	reused := payment(third)
+	reused.TransactionID = payment(orders[0]).TransactionID
+	if _, err := s.Settle(context.Background(), reused); !errors.Is(err, ErrConflict) {
+		t.Fatalf("reused transaction accepted: %v", err)
+	}
+	var grants int
+	if err := reopened.QueryRow(`SELECT COUNT(*) FROM membership_grants`).Scan(&grants); err != nil || grants != 2 {
+		t.Fatalf("grants=%d err=%v", grants, err)
 	}
 }
