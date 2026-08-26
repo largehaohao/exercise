@@ -9,12 +9,13 @@ import (
 )
 
 type User struct {
-	ID        int64   `json:"id"`
-	Username  string  `json:"username"`
-	Nickname  *string `json:"nickname,omitempty"`
-	AvatarURL *string `json:"avatarUrl,omitempty"`
-	Phone     *string `json:"phone,omitempty"`
-	CreatedAt int64   `json:"createdAt"`
+	WechatLinked bool    `json:"wechatLinked,omitempty"`
+	ID           int64   `json:"id"`
+	Username     string  `json:"username"`
+	Nickname     *string `json:"nickname,omitempty"`
+	AvatarURL    *string `json:"avatarUrl,omitempty"`
+	Phone        *string `json:"phone,omitempty"`
+	CreatedAt    int64   `json:"createdAt"`
 }
 
 func (u User) DisplayName() string {
