@@ -199,6 +199,8 @@ struct AccountView: View {
                         .foregroundStyle(.secondary)
                 }
             }
+            MembershipStatusView(userID: user.id)
+                .id(user.id)
             Section {
                 if conflict {
                     Button("使用云端") {

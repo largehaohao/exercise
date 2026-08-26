@@ -7,6 +7,9 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
+		FEA700000000000000000003 /* MembershipService.swift in Sources */ = {isa = PBXBuildFile; fileRef = FEA700000000000000000004 /* MembershipService.swift */; };
+		FEA700000000000000000005 /* MembershipStatusView.swift in Sources */ = {isa = PBXBuildFile; fileRef = FEA700000000000000000006 /* MembershipStatusView.swift */; };
+		FEA700000000000000000001 /* MembershipTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = FEA700000000000000000002 /* MembershipTests.swift */; };
 		05E08857611877369F65D4E4 /* ContentView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 39DBE85D3B117437539E3116 /* ContentView.swift */; };
 		117EE95D48ED93A7CAD915C1 /* SessionItem.swift in Sources */ = {isa = PBXBuildFile; fileRef = A822785C5DD046A9EF42E725 /* SessionItem.swift */; };
 		12632A6E5E57568C39C0224A /* AddFromLibrarySheet.swift in Sources */ = {isa = PBXBuildFile; fileRef = 23006BEE8D4120C4A62D530A /* AddFromLibrarySheet.swift */; };
@@ -72,6 +75,9 @@
 /* End PBXContainerItemProxy section */
 
 /* Begin PBXFileReference section */
+		FEA700000000000000000004 /* MembershipService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MembershipService.swift; sourceTree = "<group>"; };
+		FEA700000000000000000006 /* MembershipStatusView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MembershipStatusView.swift; sourceTree = "<group>"; };
+		FEA700000000000000000002 /* MembershipTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MembershipTests.swift; sourceTree = "<group>"; };
 		00CC804BA72F4AF89CC443FD /* DailyTrainingManagerApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DailyTrainingManagerApp.swift; sourceTree = "<group>"; };
 		00FCCBC8FC400FDF0F88566B /* LocalStoreTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LocalStoreTests.swift; sourceTree = "<group>"; };
 		B2A81E1D7C3F5D0E9E4B6C8 /* AuthServiceSmsTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AuthServiceSmsTests.swift; sourceTree = "<group>"; };
@@ -259,6 +265,7 @@
 		8E1C271DAD17F547F750B5DA /* DailyTrainingManagerTests */ = {
 			isa = PBXGroup;
 			children = (
+				FEA700000000000000000002 /* MembershipTests.swift */,
 				F74191806DB3BD0B901337D7 /* DateFormattingTests.swift */,
 				1A795704090F2B759129FC5E /* IdentifierStabilityTests.swift */,
 				00FCCBC8FC400FDF0F88566B /* LocalStoreTests.swift */,
@@ -277,6 +284,7 @@
 		90C8C528C39BB410C67C3B00 /* Services */ = {
 			isa = PBXGroup;
 			children = (
+				FEA700000000000000000004 /* MembershipService.swift */,
 				128A6C2EDABC60462DF529F3 /* APIClient.swift */,
 				C1D2A7B9F1224A2350AC7E3E /* AuthService.swift */,
 				8F29108FC5306D0C5EA9E145 /* AutoSyncService.swift */,
@@ -312,6 +320,7 @@
 		ECF680629011B751B1BBA4EB /* Account */ = {
 			isa = PBXGroup;
 			children = (
+				FEA700000000000000000006 /* MembershipStatusView.swift */,
 				CACD77E7ECD57C308716826D /* AccountView.swift */,
 			);
 			path = Account;
@@ -412,6 +421,8 @@
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				FEA700000000000000000003 /* MembershipService.swift in Sources */,
+				FEA700000000000000000005 /* MembershipStatusView.swift in Sources */,
 				451FD14A6A6B914F9207FACE /* APIClient.swift in Sources */,
 				689A528DFA582147D05E3BC4 /* AccountView.swift in Sources */,
 				12632A6E5E57568C39C0224A /* AddFromLibrarySheet.swift in Sources */,
@@ -458,6 +469,7 @@
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				FEA700000000000000000001 /* MembershipTests.swift in Sources */,
 				BD0B503E4B15625D98858AED /* DateFormattingTests.swift in Sources */,
 				A77FCDC876F85685B0210B3A /* IdentifierStabilityTests.swift in Sources */,
 				7798E7580E277E14402AB80D /* LocalStoreTests.swift in Sources */,
