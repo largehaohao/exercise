@@ -437,7 +437,6 @@ export function AccountPanel(props: {
       >
         <div className="modal-header">
           <div>
-            <p className="account-header-kicker">TRAINING CLOUD</p>
             <h2 id="account-title">账号与同步</h2>
             <p className="modal-subtitle">安全保存训练记录，并在不同设备间保持同步</p>
           </div>

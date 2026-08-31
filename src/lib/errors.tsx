@@ -8,12 +8,22 @@ import {
 } from 'react'
 
 type ToastKind = 'error' | 'success'
-type Toast = { kind: ToastKind; message: string }
+type ToastAction = {
+  label: string
+  onAction: () => void
+}
+type Toast = {
+  kind: ToastKind
+  message: string
+  action?: ToastAction
+  delayMs?: number
+}
 
 const ReportContext = createContext<(toast: Toast) => void>(() => {})
 
 const ERROR_MS = 6000
 const SUCCESS_MS = 2600
+const UNDO_MS = 8000
 
 export function ErrorProvider(props: { children: ReactNode }) {
   const [toast, setToast] = useState<Toast | null>(null)
@@ -22,7 +32,8 @@ export function ErrorProvider(props: { children: ReactNode }) {
     if (!toast) return
     const t = window.setTimeout(
       () => setToast(null),
-      toast.kind === 'error' ? ERROR_MS : SUCCESS_MS,
+      toast.delayMs ??
+        (toast.kind === 'error' ? ERROR_MS : toast.action ? UNDO_MS : SUCCESS_MS),
     )
     return () => window.clearTimeout(t)
   }, [toast])
@@ -36,7 +47,19 @@ export function ErrorProvider(props: { children: ReactNode }) {
           className={`error-banner error-banner-toast toast-${toast.kind}`}
           role={toast.kind === 'error' ? 'alert' : 'status'}
         >
-          {toast.message}
+          <span className="toast-message">{toast.message}</span>
+          {toast.action ? (
+            <button
+              type="button"
+              className="toast-undo"
+              onClick={() => {
+                setToast(null)
+                toast.action!.onAction()
+              }}
+            >
+              {toast.action.label}
+            </button>
+          ) : null}
         </div>
       ) : null}
       {props.children}
@@ -48,6 +71,15 @@ export function useReportError() {
   const report = useContext(ReportContext)
   return useCallback(
     (message: string) => report({ kind: 'error', message }),
+    [report],
+  )
+}
+
+export function useReportUndo() {
+  const report = useContext(ReportContext)
+  return useCallback(
+    (message: string, action: ToastAction, delayMs?: number) =>
+      report({ kind: 'success', message, action, delayMs }),
     [report],
   )
 }

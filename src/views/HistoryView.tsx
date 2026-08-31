@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
 import { ConfirmDialog } from '../components/ConfirmDialog'
+import { Icon } from '../components/Icon'
 import { SessionHistoryList } from '../components/history/SessionHistoryList'
 import { StatsCards } from '../components/history/StatsCards'
 import { RecentProgressChart } from '../components/history/RecentProgressChart'
@@ -87,7 +88,9 @@ export function HistoryView(props: {
       <StatsCards stats={stats} />
       {rows.length === 0 ? (
         <div className="history-empty-card">
-          <span className="empty-icon" aria-hidden>✦</span>
+          <span className="empty-icon" aria-hidden>
+            <Icon name="spark" size={18} />
+          </span>
           <h2>暂无训练记录</h2>
           <p>完成今天的第一项训练后，这里会开始记录你的节奏。</p>
           <button

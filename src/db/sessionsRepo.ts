@@ -110,6 +110,29 @@ export async function deleteItem(db: TrainingDB, itemId: number): Promise<void> 
   await db.sessions.update(item.sessionId, { updatedAt: Date.now() })
 }
 
+/** Puts a deleted row back, preserving its sortOrder and note. Used by the
+ *  optimistic-delete Undo in TodayView. */
+export async function restoreItem(
+  db: TrainingDB,
+  item: SessionItem,
+): Promise<void> {
+  if (item.id == null) return
+  await db.transaction('rw', db.sessionItems, db.sessions, async () => {
+    await db.sessionItems.put({
+      id: item.id,
+      sessionId: item.sessionId,
+      exerciseId: item.exerciseId,
+      name: item.name,
+      categoryName: item.categoryName,
+      groupLabel: item.groupLabel,
+      completed: item.completed,
+      note: item.note,
+      sortOrder: item.sortOrder,
+    })
+    await db.sessions.update(item.sessionId, { updatedAt: Date.now() })
+  })
+}
+
 export async function deleteItems(
   db: TrainingDB,
   itemIds: number[],

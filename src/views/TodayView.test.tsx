@@ -3,6 +3,7 @@ import { render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { createDb, ensureDbReady } from '../db/database'
 import * as sessionsRepo from '../db/sessionsRepo'
+import { ErrorProvider } from '../lib/errors'
 import { TodayView } from './TodayView'
 
 describe('TodayView', () => {
@@ -144,6 +145,36 @@ describe('TodayView', () => {
     )
 
     expect(await screen.findByText('7月1日')).toBeInTheDocument()
+  })
+
+  it('deletes a row optimistically and restores it via 撤销', async () => {
+    const user = userEvent.setup()
+    const db = createDb('test-today-view')
+    await db.open()
+    const session = await sessionsRepo.getOrCreateSession(db, '2026-07-29')
+    const anyEx = await db.exercises.toCollection().first()
+    await sessionsRepo.addExercisesToSession(db, session.id!, [anyEx!.id!])
+
+    render(
+      <ErrorProvider>
+        <TodayView
+          db={db}
+          date="2026-07-29"
+          onDateChange={() => {}}
+          mutatingDisabled={false}
+        />
+      </ErrorProvider>,
+    )
+
+    expect(await screen.findByText(anyEx!.name)).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: `删除 ${anyEx!.name}` }))
+
+    expect(await screen.findByText(/已完成 0 \/ 0/)).toBeInTheDocument()
+    expect(screen.queryByText(anyEx!.name)).not.toBeInTheDocument()
+
+    await user.click(screen.getByRole('button', { name: '撤销' }))
+    expect(await screen.findByText(anyEx!.name)).toBeInTheDocument()
+    expect(await screen.findByText(/已完成 0 \/ 1/)).toBeInTheDocument()
   })
 
   it('enters select mode, selects a category via 全选, and batch-deletes', async () => {

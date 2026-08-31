@@ -21,10 +21,7 @@ describe('AppShell account entry', () => {
       name: '账号 · largehaohaohao',
     })
 
-    expect(accountButton).toHaveAttribute(
-      'title',
-      'largehaohaohao',
-    )
+    expect(accountButton).not.toHaveAttribute('title')
     expect(accountButton.querySelector('.nav-avatar-image')).not.toBeNull()
     expect(accountButton.querySelector('.account-button-label')).toHaveTextContent(
       'largehaohaohao',

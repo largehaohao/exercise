@@ -76,7 +76,6 @@ export function LibraryView(props: {
     <div className="library-view">
       <header className="page-header">
         <div>
-          <p className="eyebrow">动作库</p>
           <h1>动作库</h1>
           <p className="page-description">
             按分类沉淀动作，让每日训练的安排更快、更一致。

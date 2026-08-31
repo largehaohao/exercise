@@ -220,7 +220,6 @@ export function TemplatePanel(props: {
       <aside className="library-categories">
         <div className="library-panel-header">
           <div>
-            <p className="panel-kicker">训练模板</p>
             <h2>模板</h2>
           </div>
           <button
@@ -267,9 +266,6 @@ export function TemplatePanel(props: {
           <>
             <div className="library-panel-header">
               <div>
-                <p className="panel-kicker">
-                  {editing?.id == null ? '新建' : '编辑'}
-                </p>
                 <h2>{editing?.id == null ? '新建模板' : '编辑模板'}</h2>
               </div>
               <span className="category-select-hint">
@@ -436,7 +432,6 @@ export function TemplatePanel(props: {
           <>
             <div className="library-panel-header">
               <div>
-                <p className="panel-kicker">TEMPLATE</p>
                 <h2>{selectedTemplate.name}</h2>
               </div>
             </div>

@@ -28,6 +28,9 @@ const STROKE_ICONS: Record<string, ReactNode> = {
       <line x1="3" y1="10" x2="21" y2="10" />
     </>
   ),
+  spark: (
+    <path d="M9.937 15.503 8.5 14.063l-6.135-1.582a.5.5 0 0 1 0-.962L8.5 9.936l1.437-1.44a2 2 0 0 0 .437-1.108l.161-6.914a.5.5 0 0 1 .965 0l.161 6.914a2 2 0 0 0 .437 1.108l1.437 1.44 6.135 1.582a.5.5 0 0 1 0 .962l-6.135 1.582-1.437 1.44a2 2 0 0 0-.437 1.108l-.161 6.914a.5.5 0 0 1-.965 0l-.161-6.914a2 2 0 0 0-.437-1.108z" />
+  ),
   library: (
     <>
       <rect x="3" y="3" width="7" height="7" rx="1.5" />
@@ -38,8 +41,9 @@ const STROKE_ICONS: Record<string, ReactNode> = {
   ),
   history: (
     <>
-      <circle cx="12" cy="12" r="9" />
       <polyline points="12 7 12 12 15 14" />
+      <path d="M3.5 12a8.5 8.5 0 1 0 2.5-6" />
+      <path d="M3 3v4h4" />
     </>
   ),
   trend: (
@@ -103,12 +107,6 @@ const STROKE_ICONS: Record<string, ReactNode> = {
       <line x1="14" y1="11" x2="14" y2="17" />
     </>
   ),
-}
-
-const FILL_ICONS: Record<string, ReactNode> = {
-  spark: (
-    <path d="M12 2.5l2 5.2 5.2 2-5.2 2-2 5.2-2-5.2-5.2-2 5.2-2z" />
-  ),
   more: (
     <>
       <circle cx="12" cy="5" r="1.7" />
@@ -134,16 +132,15 @@ export function Icon(props: {
   className?: string
 }) {
   const { name, size = 16, className } = props
-  const filled = name in FILL_ICONS
-  const node = filled ? FILL_ICONS[name] : STROKE_ICONS[name]
+  const node = STROKE_ICONS[name]
   return (
     <svg
       className={className}
       width={size}
       height={size}
       viewBox="0 0 24 24"
-      fill={filled ? 'currentColor' : 'none'}
-      stroke={filled ? 'none' : 'currentColor'}
+      fill="none"
+      stroke="currentColor"
       strokeWidth="2"
       strokeLinecap="round"
       strokeLinejoin="round"

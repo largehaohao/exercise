@@ -7,7 +7,7 @@ import { SortableSessionList } from '../components/today/SortableSessionList'
 import { getDb, type TrainingDB } from '../db/database'
 import type { Session, SessionItem } from '../db/types'
 import * as sessionsRepo from '../db/sessionsRepo'
-import { useMutation } from '../lib/errors'
+import { useMutation, useReportUndo } from '../lib/errors'
 import { formatYmdShort, isYmd, shiftYmd, todayYmd } from '../lib/dates'
 
 /** The two entry points into building a session. Rendered both in the empty
@@ -55,7 +55,6 @@ export function TodayView(props: {
   const [items, setItems] = useState<SessionItem[]>([])
   const [addOpen, setAddOpen] = useState(false)
   const [copyOpen, setCopyOpen] = useState(false)
-  const [pendingDeleteId, setPendingDeleteId] = useState<number | null>(null)
   const [pendingBatchDelete, setPendingBatchDelete] = useState(false)
   const [selecting, setSelecting] = useState(false)
   const [selectedIds, setSelectedIds] = useState<Set<number>>(new Set())
@@ -63,6 +62,7 @@ export function TodayView(props: {
 
   const refresh = useCallback(() => setTick((t) => t + 1), [])
   const run = useMutation()
+  const reportUndo = useReportUndo()
 
   useEffect(() => {
     let cancelled = false
@@ -170,15 +170,20 @@ export function TodayView(props: {
     })
   }
 
-  async function confirmDelete() {
-    if (pendingDeleteId == null || props.mutatingDisabled) return
-    const res = await run(
-      () => sessionsRepo.deleteItem(db, pendingDeleteId),
-      '删除动作',
-    )
-    if (!res.ok) return
-    setPendingDeleteId(null)
+  async function handleDelete(item: SessionItem) {
+    const id = item.id
+    if (id == null || props.mutatingDisabled) return
+    await sessionsRepo.deleteItem(db, id)
     refresh()
+    reportUndo(`已删除「${item.name}」`, {
+      label: '撤销',
+      onAction: () => {
+        void sessionsRepo
+          .restoreItem(db, item)
+          .then(() => refresh())
+          .catch(() => refresh())
+      },
+    })
   }
 
   async function confirmBatchDelete() {
@@ -363,18 +368,9 @@ export function TodayView(props: {
           onReorder={handleReorder}
           onToggle={handleToggle}
           onNoteChange={handleNoteChange}
-          onDelete={(item) => setPendingDeleteId(item.id!)}
+          onDelete={handleDelete}
         />
       )}
-
-      <ConfirmDialog
-        open={pendingDeleteId != null}
-        title="删除动作"
-        message="删除该动作？"
-        confirmLabel="删除"
-        onConfirm={confirmDelete}
-        onCancel={() => setPendingDeleteId(null)}
-      />
 
       <ConfirmDialog
         open={pendingBatchDelete}

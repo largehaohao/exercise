@@ -8,8 +8,7 @@ export function RecentProgressChart(props: { points: RecentProgressPoint[] }) {
     <section className="recent-progress" aria-labelledby="recent-progress-title">
       <div className="recent-progress-header">
         <div>
-          <p className="panel-kicker">LAST 7 DAYS</p>
-          <h2 id="recent-progress-title">近期完成率</h2>
+          <h2 id="recent-progress-title">近 7 天完成率</h2>
         </div>
         <span>有训练的日期才计入统计</span>
       </div>
