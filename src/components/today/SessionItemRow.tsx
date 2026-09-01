@@ -3,7 +3,6 @@ import {
   useRef,
   useState,
   type HTMLAttributes,
-  type MouseEvent,
 } from 'react'
 import type { SessionItem } from '../../db/types'
 import { Icon } from '../Icon'
@@ -65,20 +64,8 @@ export function SessionItemRow(props: {
     }
   }, [])
 
-  function handleRowClick(e: MouseEvent<HTMLLIElement>) {
-    if (props.mutatingDisabled) return
-    if ((e.target as HTMLElement).closest('input, button, a, textarea, label')) {
-      return
-    }
-    if (props.selecting) props.onSelectChange(!props.selected)
-    else props.onToggle(!item.completed)
-  }
-
   return (
-    <li
-      className={`session-item ${item.completed ? 'completed' : ''}`}
-      onClick={handleRowClick}
-    >
+    <li className={`session-item ${item.completed ? 'completed' : ''}`}>
       {props.dragHandleProps ? (
         <button
           type="button"
@@ -86,6 +73,7 @@ export function SessionItemRow(props: {
           aria-label="拖拽排序"
           title="拖拽排序"
           {...props.dragHandleProps}
+          onClick={(event) => event.preventDefault()}
         >
           <Icon name="grip" size={16} />
         </button>
@@ -107,7 +95,23 @@ export function SessionItemRow(props: {
           aria-label={`完成 ${item.name}`}
         />
       )}
-      <span className="item-name">{item.name}</span>
+      <button
+        type="button"
+        className="item-toggle"
+        disabled={props.mutatingDisabled}
+        aria-pressed={props.selecting ? props.selected : item.completed}
+        aria-label={
+          props.selecting
+            ? `${props.selected ? '取消选择' : '选择'} ${item.name}`
+            : `${item.completed ? '取消完成' : '完成'} ${item.name}`
+        }
+        onClick={() => {
+          if (props.selecting) props.onSelectChange(!props.selected)
+          else props.onToggle(!item.completed)
+        }}
+      >
+        <span className="item-name">{item.name}</span>
+      </button>
       {/* Stays in the DOM and the a11y tree; CSS keeps it narrow until it has
           content or focus, so an empty note never outweighs the exercise name. */}
       <input

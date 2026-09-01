@@ -1,3 +1,4 @@
+import { useId } from 'react'
 import { useModal } from '../lib/useModal'
 import { ModalPortal } from './ModalPortal'
 
@@ -9,6 +10,9 @@ export function ConfirmDialog(props: {
   onConfirm: () => void
   onCancel: () => void
 }) {
+  const id = useId()
+  const titleId = `confirm-title-${id}`
+  const descriptionId = `confirm-description-${id}`
   const modalRef = useModal(props.open, props.onCancel)
   if (!props.open) return null
   return (
@@ -25,14 +29,15 @@ export function ConfirmDialog(props: {
         className="modal"
         role="dialog"
         aria-modal="true"
-        aria-labelledby="confirm-title"
+        aria-labelledby={titleId}
+        aria-describedby={descriptionId}
         tabIndex={-1}
       >
         <div className="modal-header">
-          <h2 id="confirm-title">{props.title}</h2>
+          <h2 id={titleId}>{props.title}</h2>
         </div>
         <div className="modal-body">
-          <p>{props.message}</p>
+          <p id={descriptionId}>{props.message}</p>
         </div>
         <div className="modal-actions">
           <button type="button" onClick={props.onCancel}>

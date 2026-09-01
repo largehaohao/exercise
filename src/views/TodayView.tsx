@@ -221,6 +221,11 @@ export function TodayView(props: {
               ? '安排动作、记录过程，让每一次训练都有迹可循。'
               : '查看并编辑这一天的训练安排。'}
           </p>
+          <p className="today-header-meta">
+            {progress.total === 0
+              ? '今天还没有安排动作'
+              : `${progress.total} 项动作 · ${progress.completed > 0 ? `已完成 ${progress.completed} 项` : '准备开始'}`}
+          </p>
         </div>
         <div className="today-progress-card">
           <span className="today-progress-label">完成进度</span>

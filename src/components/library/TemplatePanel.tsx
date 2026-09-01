@@ -5,6 +5,7 @@ import * as categoriesRepo from '../../db/categoriesRepo'
 import * as templatesRepo from '../../db/templatesRepo'
 import { ConfirmDialog } from '../ConfirmDialog'
 import { Icon } from '../Icon'
+import { SearchField } from '../SearchField'
 import { useMutation } from '../../lib/errors'
 import { todayYmd } from '../../lib/dates'
 
@@ -343,15 +344,13 @@ export function TemplatePanel(props: {
               ))}
             </div>
             <div className="template-picker">
-              <label className="template-search-field">
-                <span>搜索动作</span>
-                <input
-                  type="search"
-                  value={search}
-                  placeholder="输入动作名称"
-                  onChange={(event) => setSearch(event.target.value)}
-                />
-              </label>
+              <SearchField
+                className="template-search-field"
+                value={search}
+                placeholder="输入动作名称"
+                label="搜索动作"
+                onChange={setSearch}
+              />
               <label className="template-select-all">
                 <input
                   type="checkbox"

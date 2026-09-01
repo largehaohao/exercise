@@ -7,6 +7,7 @@ import * as sessionsRepo from '../../db/sessionsRepo'
 import { useMutation } from '../../lib/errors'
 import { useModal } from '../../lib/useModal'
 import { ModalPortal } from '../ModalPortal'
+import { SearchField } from '../SearchField'
 
 export function AddFromLibraryModal(props: {
   open: boolean
@@ -196,12 +197,13 @@ export function AddFromLibraryModal(props: {
         role="dialog"
         aria-modal="true"
         aria-labelledby="add-modal-title"
+        aria-describedby="add-modal-description"
         tabIndex={-1}
       >
         <div className="modal-header">
           <h2 id="add-modal-title">从库添加</h2>
           {activeCategory ? (
-            <p className="modal-subtitle">
+            <p id="add-modal-description" className="modal-subtitle">
               {[activeCategory.emoji, activeCategory.name]
                 .filter(Boolean)
                 .join(' ')}
@@ -214,13 +216,12 @@ export function AddFromLibraryModal(props: {
         <div className="modal-body">
           {selectedCategoryId == null ? (
             <>
-              <input
-                type="search"
+              <SearchField
                 className="exercise-pick-search category-pick-search"
                 value={globalSearch}
                 placeholder="搜索全部动作"
-                aria-label="搜索全部动作"
-                onChange={(e) => setGlobalSearch(e.target.value)}
+                label="搜索全部动作"
+                onChange={setGlobalSearch}
               />
               {globalQuery ? (
                 globalMatches.length === 0 ? (
@@ -284,13 +285,12 @@ export function AddFromLibraryModal(props: {
                 >
                   ← 返回分类
                 </button>
-                <input
-                  type="search"
+                <SearchField
                   className="exercise-pick-search"
                   value={search}
                   placeholder="搜索动作"
-                  aria-label="搜索动作"
-                  onChange={(e) => setSearch(e.target.value)}
+                  label="搜索动作"
+                  onChange={setSearch}
                 />
               </div>
               <label className="select-all">

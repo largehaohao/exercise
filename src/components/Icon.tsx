@@ -18,6 +18,9 @@ export type IconName =
   | 'settings'
   | 'search'
   | 'cloud'
+  | 'close'
+  | 'eye'
+  | 'eyeOff'
 
 const STROKE_ICONS: Record<string, ReactNode> = {
   calendar: (
@@ -97,6 +100,26 @@ const STROKE_ICONS: Record<string, ReactNode> = {
   ),
   cloud: (
     <path d="M18 18H7a4.5 4.5 0 1 1 1.2-8.84A5 5 0 0 1 18.5 10a4 4 0 0 1-.5 8z" />
+  ),
+  close: (
+    <>
+      <line x1="6" y1="6" x2="18" y2="18" />
+      <line x1="18" y1="6" x2="6" y2="18" />
+    </>
+  ),
+  eye: (
+    <>
+      <path d="M2.5 12s3.5-5 9.5-5 9.5 5 9.5 5-3.5 5-9.5 5-9.5-5-9.5-5Z" />
+      <circle cx="12" cy="12" r="2.2" />
+    </>
+  ),
+  eyeOff: (
+    <>
+      <path d="m3 3 18 18" />
+      <path d="M10.6 6.2A10.7 10.7 0 0 1 12 6c6 0 9.5 6 9.5 6a17.4 17.4 0 0 1-3 3.4" />
+      <path d="M6.7 6.7C4 8.2 2.5 12 2.5 12S6 18 12 18a10 10 0 0 0 3-.5" />
+      <path d="M9.9 9.9a3 3 0 0 0 4.2 4.2" />
+    </>
   ),
   trash: (
     <>

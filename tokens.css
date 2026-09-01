@@ -1,0 +1,56 @@
+/* Hallmark portable aliases for the locked 每日训练 runtime token system. */
+:root {
+  --color-paper: var(--bg);
+  --color-paper-2: var(--surface);
+  --color-paper-3: var(--surface-muted);
+  --color-rule: var(--border);
+  --color-rule-2: var(--border-strong);
+  --color-muted: var(--text-muted);
+  --color-neutral: var(--text);
+  --color-ink-2: var(--text);
+  --color-ink: var(--text);
+  --color-accent: var(--accent);
+  --color-accent-ink: var(--on-accent);
+  --color-accent-soft-ink: var(--accent-ink);
+  --color-focus: var(--focus);
+
+  --font-display: 'Noto Serif SC', 'Songti SC', 'STSong', serif;
+  --font-body: var(--font-sans);
+  --font-outlier: var(--font-mono);
+  --display-weight: 700;
+  --display-style: normal;
+  --tracking-display: -0.055em;
+  --tracking-label: 0.12em;
+
+  --text-xs: 0.75rem;
+  --text-sm: 0.875rem;
+  --text-md: 1rem;
+  --text-lg: 1.25rem;
+  --text-xl: 1.5rem;
+  --text-2xl: 2rem;
+  --text-display: clamp(1.8rem, 2.6vw, 2.35rem);
+
+  --space-3xs: 0.25rem;
+  --space-2xs: 0.5rem;
+  --space-xs: 0.75rem;
+  --space-sm: 1rem;
+  --space-md: 1.5rem;
+  --space-lg: 2rem;
+  --space-xl: 2.5rem;
+  --space-2xl: 4rem;
+  --space-3xl: 6rem;
+
+  --rule-hair: 1px;
+  --rule-fine: 2px;
+  --radius-card: var(--radius);
+  --radius-pill: 999px;
+  --radius-input: var(--radius-sm);
+  --shadow-card: var(--shadow-sm);
+
+  --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+  --ease-in: cubic-bezier(0.7, 0, 0.84, 0);
+  --ease-in-out: cubic-bezier(0.65, 0, 0.35, 1);
+  --dur-micro: 120ms;
+  --dur-short: 220ms;
+  --dur-long: 420ms;
+}

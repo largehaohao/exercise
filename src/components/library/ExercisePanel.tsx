@@ -4,6 +4,7 @@ import type { Exercise } from '../../db/types'
 import * as exercisesRepo from '../../db/exercisesRepo'
 import { ConfirmDialog } from '../ConfirmDialog'
 import { Icon } from '../Icon'
+import { SearchField } from '../SearchField'
 import { useMutation } from '../../lib/errors'
 
 export function ExercisePanel(props: {
@@ -144,13 +145,12 @@ export function ExercisePanel(props: {
           find one; the add-to-session picker already had search, the library
           itself did not. */}
       {props.exercises.length > 0 ? (
-        <input
-          type="search"
+        <SearchField
           className="exercise-pick-search library-search"
           value={search}
           placeholder={`在 ${props.categoryName ?? ''} 中搜索`}
-          aria-label="搜索动作"
-          onChange={(e) => setSearch(e.target.value)}
+          label="搜索动作"
+          onChange={setSearch}
         />
       ) : null}
 

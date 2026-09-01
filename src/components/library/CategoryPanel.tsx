@@ -46,6 +46,7 @@ function SortableCategoryRow(props: {
           title="拖拽排序"
           {...attributes}
           {...listeners}
+          onClick={(event) => event.preventDefault()}
         >
           <Icon name="grip" size={16} />
         </button>

@@ -116,9 +116,10 @@ export function LibraryView(props: {
       {section === 'exercises' ? (
         <>
           <div className="mobile-category-picker">
-            <label>
+            <label htmlFor="mobile-library-category">
               当前分类
               <select
+                id="mobile-library-category"
                 value={selectedId ?? ''}
                 onChange={(event) => setSelectedId(Number(event.target.value))}
               >

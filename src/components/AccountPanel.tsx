@@ -63,6 +63,8 @@ export function AccountPanel(props: {
   const [username, setUsername] = useState('')
   const [password, setPassword] = useState('')
   const [confirmation, setConfirmation] = useState('')
+  const [showPassword, setShowPassword] = useState(false)
+  const [showConfirmation, setShowConfirmation] = useState(false)
   const [phone, setPhone] = useState('')
   const [smsCode, setSmsCode] = useState('')
   const [smsCooldown, setSmsCooldown] = useState(0)
@@ -86,6 +88,8 @@ export function AccountPanel(props: {
     if (props.wechatTicket) return
     setError(undefined)
     setMessage(undefined)
+    setShowPassword(false)
+    setShowConfirmation(false)
     setConflict(Boolean(props.syncConflict))
     setMigrationPending(false)
     const token = getStoredToken()
@@ -432,13 +436,16 @@ export function AccountPanel(props: {
         role="dialog"
         aria-modal="true"
         aria-labelledby="account-title"
+        aria-describedby="account-description"
         tabIndex={-1}
         ref={modalRef}
       >
         <div className="modal-header">
           <div>
             <h2 id="account-title">账号与同步</h2>
-            <p className="modal-subtitle">安全保存训练记录，并在不同设备间保持同步</p>
+            <p id="account-description" className="modal-subtitle">
+              安全保存训练记录，并在不同设备间保持同步
+            </p>
           </div>
           <button
             type="button"
@@ -583,6 +590,8 @@ export function AccountPanel(props: {
             <form
               className="account-form"
               onSubmit={handleSmsAuth}
+              noValidate
+              aria-busy={busy}
               role="tabpanel"
               id="account-panel-form"
               aria-labelledby="account-tab-sms"
@@ -617,13 +626,15 @@ export function AccountPanel(props: {
                   aria-selected
                   tabIndex={0}
                   className="active"
+                  onClick={() => setAuthMethod('sms')}
                 >
                   短信登录
                 </button>
               </div>
-              <label>
-                手机号
+              <div className="account-field">
+                <label htmlFor="account-phone">手机号</label>
                 <input
+                  id="account-phone"
                   value={phone}
                   onChange={(e) => setPhone(e.target.value)}
                   placeholder="请输入手机号"
@@ -631,11 +642,12 @@ export function AccountPanel(props: {
                   inputMode="tel"
                   required
                 />
-              </label>
-              <label>
-                验证码
+              </div>
+              <div className="account-field">
+                <label htmlFor="account-sms-code">验证码</label>
                 <div className="account-sms-row">
                   <input
+                    id="account-sms-code"
                     value={smsCode}
                     onChange={(e) => setSmsCode(e.target.value)}
                     placeholder="6 位验证码"
@@ -654,7 +666,7 @@ export function AccountPanel(props: {
                     {smsCooldown > 0 ? `${smsCooldown}s` : '获取验证码'}
                   </button>
                 </div>
-              </label>
+              </div>
               <button
                 type="submit"
                 className="button-primary account-submit"
@@ -667,6 +679,8 @@ export function AccountPanel(props: {
             <form
               className="account-form"
               onSubmit={handleAuth}
+              noValidate
+              aria-busy={busy}
               role="tabpanel"
               id="account-panel-form"
               aria-labelledby="account-form-title"
@@ -721,9 +735,10 @@ export function AccountPanel(props: {
                   短信登录
                 </button>
               </div>
-              <label>
-                用户名
+              <div className="account-field">
+                <label htmlFor="account-username">用户名</label>
                 <input
+                  id="account-username"
                   value={username}
                   onChange={(e) => setUsername(e.target.value)}
                   placeholder="请输入用户名"
@@ -731,34 +746,61 @@ export function AccountPanel(props: {
                   required
                   minLength={2}
                 />
-              </label>
-              <label>
-                密码
-                <input
-                  type="password"
-                  value={password}
-                  onChange={(e) => setPassword(e.target.value)}
-                  placeholder="至少 6 位密码"
-                  autoComplete={
-                    mode === 'register' ? 'new-password' : 'current-password'
-                  }
-                  required
-                  minLength={6}
-                />
-              </label>
-              {mode === 'register' ? (
-                <label>
-                  确认密码
+              </div>
+              <div className="account-field">
+                <label htmlFor="account-password">密码</label>
+                <div className="secret-field">
                   <input
-                    type="password"
-                    value={confirmation}
-                    onChange={(e) => setConfirmation(e.target.value)}
-                    placeholder="再次输入密码"
-                    autoComplete="new-password"
+                    id="account-password"
+                    type={showPassword ? 'text' : 'password'}
+                    value={password}
+                    onChange={(e) => setPassword(e.target.value)}
+                    placeholder="至少 6 位密码"
+                    autoComplete={
+                      mode === 'register' ? 'new-password' : 'current-password'
+                    }
                     required
                     minLength={6}
                   />
-                </label>
+                  <button
+                    type="button"
+                    className="secret-toggle"
+                    aria-label={showPassword ? '隐藏密码' : '显示密码'}
+                    aria-pressed={showPassword}
+                    onClick={() => setShowPassword((visible) => !visible)}
+                  >
+                    <Icon name={showPassword ? 'eyeOff' : 'eye'} size={17} />
+                  </button>
+                </div>
+              </div>
+              {mode === 'register' ? (
+                <div className="account-field">
+                  <label htmlFor="account-confirmation">确认密码</label>
+                  <div className="secret-field">
+                    <input
+                      id="account-confirmation"
+                      type={showConfirmation ? 'text' : 'password'}
+                      value={confirmation}
+                      onChange={(e) => setConfirmation(e.target.value)}
+                      placeholder="再次输入密码"
+                      autoComplete="new-password"
+                      required
+                      minLength={6}
+                    />
+                    <button
+                      type="button"
+                      className="secret-toggle"
+                      aria-label={showConfirmation ? '隐藏密码' : '显示密码'}
+                      aria-pressed={showConfirmation}
+                      onClick={() => setShowConfirmation((visible) => !visible)}
+                    >
+                      <Icon
+                        name={showConfirmation ? 'eyeOff' : 'eye'}
+                        size={17}
+                      />
+                    </button>
+                  </div>
+                </div>
               ) : null}
               <button
                 type="submit"
@@ -800,8 +842,16 @@ export function AccountPanel(props: {
               </label>
             </div>
           </details>
-          {error ? <p className="account-error">{error}</p> : null}
-          {message ? <p className="account-message">{message}</p> : null}
+          {error ? (
+            <p className="account-error" role="alert" aria-live="assertive">
+              {error}
+            </p>
+          ) : null}
+          {message ? (
+            <p className="account-message" role="status" aria-live="polite">
+              {message}
+            </p>
+          ) : null}
           {user ? (
             <button
               type="button"

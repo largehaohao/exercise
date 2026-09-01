@@ -192,10 +192,14 @@ export function CopyTemplateModal(props: {
         role="dialog"
         aria-modal="true"
         aria-labelledby="copy-modal-title"
+        aria-describedby="copy-modal-description"
         tabIndex={-1}
       >
         <div className="modal-header">
           <h2 id="copy-modal-title">复制/模板</h2>
+          <p id="copy-modal-description" className="modal-subtitle">
+            选择如何把训练安排带到今天。
+          </p>
 
           <div
             className="tabs"

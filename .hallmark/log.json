@@ -1,0 +1,13 @@
+[
+  {
+    "date": "2026-09-01",
+    "macrostructure": "Workbench",
+    "theme": "locked DESIGN.md",
+    "enrichment": "none",
+    "brief": "Redesign the existing Chinese local-first training manager as a focused workbench.",
+    "scope": "app",
+    "nav": "N3 side-rail adapted for labeled product navigation",
+    "footer": "none (application shell)",
+    "theme_axes": "warm paper / roman serif display / pine-jade accent"
+  }
+]

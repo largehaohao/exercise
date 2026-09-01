@@ -72,6 +72,15 @@ export default function App() {
   }, [refreshCloudUser])
 
   useEffect(() => {
+    document.title =
+      view === 'today'
+        ? '今日训练 — 每日训练'
+        : view === 'library'
+          ? '动作库 — 每日训练'
+          : '历史统计 — 每日训练'
+  }, [view])
+
+  useEffect(() => {
     const match = /^#wechat_ticket=([a-f0-9]{64})$/.exec(window.location.hash)
     if (!match) return
     window.history.replaceState(window.history.state, '', window.location.pathname + window.location.search)

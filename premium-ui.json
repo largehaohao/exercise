@@ -1,0 +1,27 @@
+{
+  "profile": "product-admin",
+  "sourceRoots": ["src"],
+  "canonicalMap": "UX-CONTRACT.md",
+  "requiredCapabilities": [
+    "Table Selection",
+    "Select/Listbox",
+    "Date",
+    "Form",
+    "Scrollbar",
+    "Toast",
+    "CRUD"
+  ],
+  "ownership": {
+    "Select/Listbox": "native",
+    "Date": "native"
+  },
+  "requiredCommands": ["unit", "build"],
+  "commands": {
+    "unit": "npm run test -- --reporter=dot",
+    "build": "npm run build"
+  },
+  "evidence": {
+    "crudFullFlow": "src/views/LibraryView.test.tsx",
+    "failurePaths": "src/components/AccountPanel.test.tsx"
+  }
+}

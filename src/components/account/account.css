@@ -79,6 +79,68 @@
   font-weight: 400;
   color: var(--text-muted);
 }
+
+.secret-field {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+
+.secret-field input {
+  width: 100%;
+  padding-right: 3.2rem;
+}
+
+.secret-toggle {
+  position: absolute;
+  right: 0.4rem;
+  display: grid;
+  width: 2.35rem;
+  min-width: 2.35rem;
+  height: 2.35rem;
+  min-height: 2.35rem;
+  place-items: center;
+  padding: 0;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--text-subtle);
+}
+
+.secret-toggle:hover:not(:disabled) {
+  border-color: transparent;
+  background: var(--surface-muted);
+  color: var(--text);
+}
+
+.secret-toggle:focus-visible {
+  outline-offset: -2px;
+}
+
+.account-field {
+  display: flex;
+  flex-direction: column;
+  gap: 0.38rem;
+}
+
+.account-field > label {
+  margin: 0;
+}
+
+.membership-plan {
+  border-color: color-mix(in srgb, var(--accent) 13%, var(--border));
+  background: color-mix(in srgb, var(--surface) 72%, var(--surface-muted));
+}
+
+.membership-plan:first-child {
+  border-color: color-mix(in srgb, var(--warm) 34%, var(--border));
+  background: linear-gradient(145deg, var(--warm-soft), var(--surface));
+}
+
+.membership-plan strong {
+  color: var(--accent-ink);
+}
+
 @media (max-width: 380px) {
   .membership-plans {
     grid-template-columns: 1fr;
