@@ -11,8 +11,8 @@ import { Icon, type IconName } from '../Icon'
 export function StatsCards(props: { stats: AggregateStats }) {
   const { stats } = props
   const cards: { label: string; value: string; icon: IconName; highlight?: boolean }[] = [
-    { label: '近7日平均完成率', value: formatPercent(stats.avg7), icon: 'trend', highlight: true },
-    { label: '近30日平均完成率', value: formatPercent(stats.avg30), icon: 'clock' },
+    { label: '7 日完成率', value: formatPercent(stats.avg7), icon: 'trend', highlight: true },
+    { label: '30 日完成率', value: formatPercent(stats.avg30), icon: 'clock' },
     { label: '训练天数', value: String(stats.trainingDays), icon: 'calendar' },
     { label: '完成项总数', value: String(stats.totalCompleted), icon: 'check' },
   ]

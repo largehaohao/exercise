@@ -1,5 +1,23 @@
 /* Hallmark portable aliases for the locked 每日训练 runtime token system. */
 :root {
+  /* Professional sport palette, shared with iOS AppTheme. */
+  --sport-bg: #101312;
+  --sport-surface: #191e1b;
+  --sport-raised: #232a25;
+  --sport-ink: #f2f5ef;
+  --sport-muted: #a8b3a9;
+  --sport-border: #323c34;
+  --sport-border-strong: #657368;
+  --sport-accent: #c2f279;
+  --sport-accent-hover: #d3ff94;
+  --sport-accent-soft: #293820;
+  --sport-on-accent: #18220e;
+  --sport-danger: #ff9999;
+  --sport-danger-soft: #382324;
+  --sport-warning: #edc17e;
+  --sport-warning-soft: #332d22;
+  --sport-scrim: #060907c9;
+  --sport-shadow: 0 24px 80px #00000066;
   --color-paper: var(--bg);
   --color-paper-2: var(--surface);
   --color-paper-3: var(--surface-muted);
@@ -14,7 +32,7 @@
   --color-accent-soft-ink: var(--accent-ink);
   --color-focus: var(--focus);
 
-  --font-display: 'Noto Serif SC', 'Songti SC', 'STSong', serif;
+  --font-display: var(--font-sans);
   --font-body: var(--font-sans);
   --font-outlier: var(--font-mono);
   --display-weight: 700;

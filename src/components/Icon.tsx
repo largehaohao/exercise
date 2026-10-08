@@ -1,6 +1,10 @@
 import type { ReactNode } from 'react'
 
 export type IconName =
+  | 'dumbbell'
+  | 'plus'
+  | 'chevronLeft'
+  | 'chevronRight'
   | 'calendar'
   | 'library'
   | 'history'
@@ -23,6 +27,10 @@ export type IconName =
   | 'eyeOff'
 
 const STROKE_ICONS: Record<string, ReactNode> = {
+  dumbbell: <><path d="m6.5 6.5 11 11M4 9l5-5M15 20l5-5M2 7l5-5M17 22l5-5" /><path d="m3 8 5-5M16 21l5-5" /></>,
+  plus: <path d="M12 5v14M5 12h14" />,
+  chevronLeft: <path d="m15 18-6-6 6-6" />,
+  chevronRight: <path d="m9 18 6-6-6-6" />,
   calendar: (
     <>
       <rect x="3" y="4" width="18" height="18" rx="2" />

@@ -25,7 +25,7 @@ struct HistoryView: View {
 
                     if rows.isEmpty {
                         EmptyStateCard(
-                            icon: "✦",
+                            icon: "chart.bar.xaxis",
                             title: "暂无训练记录",
                             message: "完成今天的第一项训练后，这里会开始记录你的节奏。",
                             actionTitle: "去今日训练",
@@ -59,6 +59,7 @@ struct HistoryView: View {
                 .frame(maxWidth: 700)
                 .frame(maxWidth: .infinity)
             }
+            .background(AppTheme.background)
             .navigationTitle("历史统计")
             .tint(AppTheme.teal)
         }
@@ -113,9 +114,10 @@ struct HistoryView: View {
 
 struct StatsCardsView: View {
     let stats: AggregateStats
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     var body: some View {
-        LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], spacing: 12) {
+        LazyVGrid(columns: Array(repeating: GridItem(.flexible()), count: dynamicTypeSize.isAccessibilitySize ? 1 : 2), spacing: 12) {
             statCard(title: "7 日完成率", value: percent(stats.avg7))
             statCard(title: "30 日完成率", value: percent(stats.avg30))
             statCard(title: "训练天数", value: "\(stats.trainingDays)")
@@ -129,11 +131,13 @@ struct StatsCardsView: View {
                 .font(.caption)
                 .foregroundStyle(.secondary)
             Text(value)
-                .font(.title2.bold())
+                .font(.system(.largeTitle, design: .rounded, weight: .bold))
+                .monospacedDigit()
+                .foregroundStyle(AppTheme.teal)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding()
-        .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 12))
+        .surfaceCard()
     }
 
     private func percent(_ value: Double) -> String {
@@ -148,6 +152,8 @@ struct RecentProgressChartView: View {
         VStack(alignment: .leading, spacing: 12) {
             Text("近 7 日完成率")
                 .font(.headline)
+            Text("有训练的日期才计入统计")
+                .font(.caption).foregroundStyle(AppTheme.muted)
             HStack(alignment: .bottom, spacing: 8) {
                 ForEach(points) { point in
                     VStack(spacing: 6) {
@@ -159,12 +165,15 @@ struct RecentProgressChartView: View {
                             .foregroundStyle(.secondary)
                     }
                     .frame(maxWidth: .infinity)
+                    .accessibilityElement(children: .ignore)
+                    .accessibilityLabel(DateFormatting.formatYmdLong(point.date))
+                    .accessibilityValue(point.rate.map { "完成率 \(Int(($0 * 100).rounded()))%" } ?? "未训练")
                 }
             }
             .frame(height: 120)
         }
         .padding()
-        .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 12))
+        .surfaceCard()
     }
 
     private func barHeight(for rate: Double?) -> CGFloat {
@@ -173,7 +182,9 @@ struct RecentProgressChartView: View {
     }
 
     private func shortLabel(for ymd: String) -> String {
-        DateFormatting.formatYmdRelative(ymd)
+        let parts = ymd.split(separator: "-")
+        guard parts.count == 3 else { return ymd }
+        return "\(Int(parts[1]) ?? 0)/\(Int(parts[2]) ?? 0)"
     }
 }
 
@@ -197,7 +208,7 @@ struct SessionHistoryRow: View {
                 ProgressBar(rate: row.rate)
             }
             .padding()
-            .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 12))
+            .surfaceCard()
         }
         .buttonStyle(.plain)
         .contextMenu {

@@ -25,7 +25,7 @@ describe('HistoryView', () => {
       <HistoryView db={db} asOfDate="2026-07-29" onOpenDate={onOpenDate} />,
     )
 
-    expect(await screen.findByText(/近7日/)).toBeInTheDocument()
+    expect(await screen.findByText('7 日完成率')).toBeInTheDocument()
     await user.click(
       await screen.findByRole('button', {
         name: '2026年7月28日 周二 0/1 0%',

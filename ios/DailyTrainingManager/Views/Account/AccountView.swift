@@ -286,7 +286,7 @@ struct AccountView: View {
             .frame(maxWidth: .infinity)
         }
         .scrollDismissesKeyboard(.interactively)
-        .background(Color(uiColor: .systemGroupedBackground).ignoresSafeArea())
+        .background(AppTheme.background.ignoresSafeArea())
     }
 
     private var accountLoadingContent: some View {
@@ -298,7 +298,7 @@ struct AccountView: View {
                 .foregroundStyle(.secondary)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .background(Color(uiColor: .systemGroupedBackground).ignoresSafeArea())
+        .background(AppTheme.background.ignoresSafeArea())
     }
 
     private var accountUnavailableContent: some View {
@@ -319,12 +319,13 @@ struct AccountView: View {
                 Task { await refreshUser() }
             }
             .buttonStyle(.borderedProminent)
+            .foregroundStyle(AppTheme.onAccent)
             .tint(AppTheme.teal)
         }
         .padding(24)
         .frame(maxWidth: 440)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .background(Color(uiColor: .systemGroupedBackground).ignoresSafeArea())
+        .background(AppTheme.background.ignoresSafeArea())
     }
 
     private var loginHeader: some View {
@@ -359,7 +360,7 @@ struct AccountView: View {
                 } label: {
                     Text(method.rawValue)
                         .font(.subheadline.weight(.semibold))
-                        .foregroundStyle(loginMethod == method ? Color.white : AppTheme.muted)
+                        .foregroundStyle(loginMethod == method ? AppTheme.onAccent : AppTheme.muted)
                         .frame(maxWidth: .infinity)
                         .padding(.vertical, 11)
                         .background(
@@ -454,12 +455,12 @@ struct AccountView: View {
             HStack(spacing: 8) {
                 if busy {
                     ProgressView()
-                        .tint(.white)
+                        .tint(AppTheme.onAccent)
                 }
                 Text(AccountLoginPresentation.primaryActionTitle(for: mode, method: loginMethod))
                     .font(.headline.weight(.semibold))
             }
-            .foregroundStyle(.white)
+            .foregroundStyle(AppTheme.onAccent)
             .frame(maxWidth: .infinity)
             .frame(height: 52)
             .background(
@@ -521,7 +522,7 @@ struct AccountView: View {
         .padding(.horizontal, 14)
         .padding(.vertical, 10)
         .frame(minHeight: 60)
-        .background(Color(uiColor: .systemBackground), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+        .background(AppTheme.surface, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
         .overlay {
             RoundedRectangle(cornerRadius: 16, style: .continuous)
                 .stroke(Color.primary.opacity(0.08), lineWidth: 1)

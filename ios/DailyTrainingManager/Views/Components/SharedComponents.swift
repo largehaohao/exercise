@@ -1,12 +1,18 @@
 import SwiftUI
 
 enum AppTheme {
-    static let ink = Color(red: 0.09, green: 0.13, blue: 0.12)
-    static let muted = Color(red: 0.39, green: 0.44, blue: 0.42)
-    static let teal = Color(red: 0.05, green: 0.42, blue: 0.39)
-    static let tealSoft = Color(red: 0.84, green: 0.95, blue: 0.91)
-    static let warm = Color(red: 0.78, green: 0.49, blue: 0.31)
-    static let warmSoft = Color(red: 0.97, green: 0.90, blue: 0.84)
+    // Semantic roles mirror tokens.css. Keep the established API for consumers.
+    static let background = Color(red: 16/255, green: 19/255, blue: 18/255)
+    static let surface = Color(red: 25/255, green: 30/255, blue: 27/255)
+    static let raised = Color(red: 35/255, green: 42/255, blue: 37/255)
+    static let border = Color(red: 50/255, green: 60/255, blue: 52/255)
+    static let ink = Color(red: 242/255, green: 245/255, blue: 239/255)
+    static let muted = Color(red: 168/255, green: 179/255, blue: 169/255)
+    static let teal = Color(red: 194/255, green: 242/255, blue: 121/255)
+    static let tealSoft = Color(red: 41/255, green: 56/255, blue: 32/255)
+    static let onAccent = Color(red: 24/255, green: 34/255, blue: 14/255)
+    static let warm = Color(red: 237/255, green: 193/255, blue: 126/255)
+    static let warmSoft = Color(red: 51/255, green: 45/255, blue: 34/255)
 }
 
 struct SurfaceCardModifier: ViewModifier {
@@ -14,10 +20,10 @@ struct SurfaceCardModifier: ViewModifier {
 
     func body(content: Content) -> some View {
         content
-            .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+            .background(AppTheme.surface, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
             .overlay {
                 RoundedRectangle(cornerRadius: 18, style: .continuous)
-                    .stroke(tint == .clear ? Color.primary.opacity(0.08) : tint.opacity(0.26), lineWidth: 1)
+                    .stroke(tint == .clear ? AppTheme.border : tint.opacity(0.26), lineWidth: 1)
             }
     }
 }
@@ -103,29 +109,74 @@ struct EmptyStateCard: View {
 
     var body: some View {
         VStack(spacing: 12) {
-            Text(icon).font(.system(size: 30))
+            Image(systemName: icon).font(.system(size: 28, weight: .medium))
                 .foregroundStyle(AppTheme.teal)
+                .frame(width: 64, height: 64)
+                .background(AppTheme.tealSoft, in: RoundedRectangle(cornerRadius: 18))
+                .accessibilityHidden(true)
             Text(title).font(.title3.weight(.semibold))
                 .foregroundStyle(AppTheme.ink)
             Text(message)
                 .font(.subheadline)
                 .foregroundStyle(.secondary)
                 .multilineTextAlignment(.center)
-            HStack(spacing: 12) {
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: 12) { actions }
+                VStack(spacing: 12) { actions }
+            }
+        }
+        .padding(24)
+        .frame(maxWidth: .infinity)
+        .surfaceCard()
+    }
+
+    @ViewBuilder private var actions: some View {
                 if let secondaryActionTitle, let secondaryAction {
                     Button(secondaryActionTitle, action: secondaryAction)
                         .buttonStyle(.bordered)
                         .tint(AppTheme.teal)
+                        .controlSize(.large)
                 }
                 if let actionTitle, let action {
                     Button(actionTitle, action: action)
                         .buttonStyle(.borderedProminent)
                         .tint(AppTheme.teal)
+                        .foregroundStyle(AppTheme.onAccent)
+                        .controlSize(.large)
                 }
+    }
+}
+
+struct TrainingProgressCard: View {
+    let completed: Int
+    let total: Int
+    let hint: String
+    @ScaledMetric(relativeTo: .title) private var ringSize = 80.0
+
+    private var rate: Double { total > 0 ? Double(completed) / Double(total) : 0 }
+
+    var body: some View {
+        HStack(spacing: 20) {
+            ZStack {
+                Circle().stroke(AppTheme.border, lineWidth: 6)
+                Circle().trim(from: 0, to: min(max(rate, 0), 1))
+                    .stroke(AppTheme.teal, style: StrokeStyle(lineWidth: 6, lineCap: .round))
+                    .rotationEffect(.degrees(-90))
+                Text("\(Int((rate * 100).rounded()))%")
+                    .font(.title3.bold()).monospacedDigit()
             }
+            .frame(width: ringSize, height: ringSize)
+            .accessibilityHidden(true)
+            VStack(alignment: .leading, spacing: 8) {
+                Text("完成进度").font(.caption).foregroundStyle(AppTheme.muted)
+                Text("已完成 \(completed) / \(total)")
+                    .font(.headline).monospacedDigit()
+                Text(hint).font(.caption).foregroundStyle(AppTheme.muted)
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
         }
-        .padding(24)
-        .frame(maxWidth: .infinity)
-        .surfaceCard(tint: AppTheme.teal)
+        .padding(20)
+        .surfaceCard()
+        .accessibilityElement(children: .combine)
     }
 }

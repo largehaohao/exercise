@@ -1,5 +1,15 @@
 [
   {
+    "date": "2026-10-08",
+    "macrostructure": "Workbench",
+    "theme": "graphite / sport green",
+    "enrichment": "none",
+    "brief": "User-selected dark professional sport UI across Web and native iOS, with visible session progress and calendar navigation.",
+    "scope": "app",
+    "nav": "persistent desktop rail / labeled mobile bottom navigation",
+    "theme_axes": "graphite / bold sans / lime green"
+  },
+  {
     "date": "2026-09-01",
     "macrostructure": "Workbench",
     "theme": "locked DESIGN.md",

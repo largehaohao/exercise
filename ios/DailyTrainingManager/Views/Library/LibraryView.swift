@@ -24,6 +24,7 @@ struct LibraryView: View {
                 TemplatePanelView()
             }
         }
+        .background(AppTheme.background)
     }
 }
 
@@ -59,8 +60,11 @@ struct ExerciseLibraryView: View {
                     NavigationLink {
                         ExerciseListView(category: category)
                     } label: {
-                        HStack {
-                            if let emoji = category.emoji { Text(emoji) }
+                        HStack(spacing: 14) {
+                            if let emoji = category.emoji {
+                                Text(emoji).frame(width: 40, height: 40)
+                                    .background(AppTheme.raised, in: RoundedRectangle(cornerRadius: 10))
+                            }
                             Text(category.name)
                             Spacer()
                             Text("\(category.exercises.count) 项")
@@ -68,6 +72,7 @@ struct ExerciseLibraryView: View {
                                 .foregroundStyle(.secondary)
                         }
                     }
+                    .listRowBackground(AppTheme.surface)
                     .contextMenu {
                         Button("重命名") {
                             renamingCategory = category
@@ -82,7 +87,9 @@ struct ExerciseLibraryView: View {
                 }
                 .onMove(perform: moveCategories)
             }
-            .navigationTitle("分类")
+            .scrollContentBackground(.hidden)
+            .background(AppTheme.background)
+            .navigationTitle("动作库")
             .toolbar {
                 ToolbarItem(placement: .topBarTrailing) {
                     EditButton()

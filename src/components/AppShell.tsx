@@ -100,10 +100,11 @@ export function AppShell(props: {
       <aside className="sidebar">
         <div className="app-brand">
           <span className="app-mark" aria-hidden="true">
-            <Icon name="spark" size={14} />
+            <Icon name="dumbbell" size={23} />
           </span>
           <div>
             <div className="app-title">每日训练</div>
+            <div className="app-tagline">专注每一次进步</div>
           </div>
         </div>
         <nav aria-label="主导航">
@@ -122,6 +123,7 @@ export function AppShell(props: {
             </button>
           ))}
         </nav>
+        <div className="sidebar-footnote"><Icon name="check" size={16} /><span>按自己的节奏，持续训练。</span></div>
       </aside>
       <main className="main">
         {props.onOpenAccount ? (

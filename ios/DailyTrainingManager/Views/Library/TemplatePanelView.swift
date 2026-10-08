@@ -429,6 +429,7 @@ struct TemplateEditorView: View {
                 Spacer()
                 Button("保存模板") { save() }
                     .buttonStyle(.borderedProminent)
+                    .foregroundStyle(AppTheme.onAccent)
                     .disabled(appState.mutatingDisabled || !canSave)
             }
             .padding()

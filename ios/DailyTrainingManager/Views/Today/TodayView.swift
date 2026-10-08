@@ -5,6 +5,7 @@ struct TodayView: View {
     @Environment(\.modelContext) private var context
     @Environment(AppState.self) private var appState
     @Binding var date: String
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     @State private var session: TrainingSession?
     @State private var items: [SessionItem] = []
@@ -30,129 +31,99 @@ struct TodayView: View {
 
     var body: some View {
         NavigationStack {
-            Group {
-                if items.isEmpty {
-                    EmptyStateCard(
-                        icon: "✦",
-                        title: "今天还没有训练安排",
-                        message: "从动作库添加动作，或复制历史训练日 / 套用模板。",
-                        actionTitle: "从库添加",
-                        action: {
-                            if !appState.mutatingDisabled { presentAddSheet() }
-                        },
-                        secondaryActionTitle: "复制/模板",
-                        secondaryAction: {
-                            if !appState.mutatingDisabled { presentCopySheet() }
-                        }
-                    )
-                    .disabled(appState.mutatingDisabled)
-                } else {
-                    List {
-                        ForEach(groupedItems, id: \.category) { group in
-                            Section {
-                                ForEach(group.items, id: \.persistentModelID) { item in
-                                    SessionItemRow(
-                                        item: item,
-                                        selecting: selecting,
-                                        mutatingDisabled: appState.mutatingDisabled,
-                                        isSelected: selectedIDs.contains(item.persistentModelID),
-                                        onToggleSelect: { toggleSelect(item, selected: $0) },
-                                        onToggleComplete: { toggleComplete(item, completed: $0) },
-                                        onNoteChange: { updateNote(item, note: $0) }
-                                    )
-                                }
-                                .onDelete { offsets in
-                                    guard !appState.mutatingDisabled else { return }
-                                    confirmDeleteItems(at: offsets, in: group.items)
-                                }
-                                .onMove { from, to in
-                                    guard !appState.mutatingDisabled else { return }
-                                    moveItems(from: from, to: to, in: group)
-                                }
-                            } header: {
-                                sectionHeader(for: group)
-                            }
-                        }
+            List {
+                Section {
+                    VStack(alignment: .leading, spacing: 20) {
+                        Text(isToday ? "专注当下的动作，积累下一次的进步。" : "查看并编辑这一天的训练安排。")
+                            .font(.subheadline)
+                            .foregroundStyle(AppTheme.muted)
+                        TrainingProgressCard(completed: progress.completed, total: progress.total, hint: progressHint)
+                        dateNavigation
+                        if !dynamicTypeSize.isAccessibilitySize { weekStrip }
                     }
-                    .listStyle(.insetGrouped)
-                    .scrollContentBackground(.hidden)
+                    .listRowInsets(EdgeInsets(top: 8, leading: 0, bottom: 8, trailing: 0))
+                    .listRowBackground(Color.clear)
+                    .listRowSeparator(.hidden)
+                }
+                if items.isEmpty {
+                    Section {
+                        EmptyStateCard(
+                            icon: "dumbbell",
+                            title: isToday ? "开始今天的训练" : "开始这一天的训练",
+                            message: "从动作库添加项目，或复用一份模板来快速开始。",
+                            actionTitle: "从库添加",
+                            action: { presentAddSheet() },
+                            secondaryActionTitle: "复制/模板",
+                            secondaryAction: { presentCopySheet() }
+                        )
+                        .disabled(appState.mutatingDisabled)
+                        .listRowInsets(EdgeInsets())
+                        .listRowBackground(Color.clear)
+                        .listRowSeparator(.hidden)
+                    }
+                } else {
+                    ForEach(groupedItems, id: \.category) { group in
+                        Section {
+                            ForEach(group.items, id: \.persistentModelID) { item in
+                                SessionItemRow(
+                                    item: item,
+                                    selecting: selecting,
+                                    mutatingDisabled: appState.mutatingDisabled,
+                                    isSelected: selectedIDs.contains(item.persistentModelID),
+                                    onToggleSelect: { toggleSelect(item, selected: $0) },
+                                    onToggleComplete: { toggleComplete(item, completed: $0) },
+                                    onNoteChange: { updateNote(item, note: $0) }
+                                )
+                            }
+                            .onDelete { offsets in
+                                guard !appState.mutatingDisabled else { return }
+                                confirmDeleteItems(at: offsets, in: group.items)
+                            }
+                            .onMove { from, to in
+                                guard !appState.mutatingDisabled else { return }
+                                moveItems(from: from, to: to, in: group)
+                            }
+                        } header: { sectionHeader(for: group) }
+                    }
                 }
             }
-            // Keeps rows readable on iPad/landscape instead of stretching a
-            // phone layout across the full width.
+            .listStyle(.insetGrouped)
+            .scrollContentBackground(.hidden)
+            .contentMargins(.top, 0)
             .frame(maxWidth: 700)
             .frame(maxWidth: .infinity)
-            .navigationTitle("今日训练")
+            .background(AppTheme.background)
+            .navigationTitle(isToday ? "今日训练" : "训练计划")
             .tint(AppTheme.teal)
             .toolbar {
-                ToolbarItem(placement: .topBarLeading) {
-                    HStack(spacing: 8) {
-                        Button {
-                            date = DateFormatting.shiftYmd(date, days: -1)
-                        } label: {
-                            Image(systemName: "chevron.left")
-                        }
-                        DatePicker(
-                            "",
-                            selection: Binding(
-                                get: { DateFormatting.date(fromYmd: date) ?? .now },
-                                set: { date = DateFormatting.ymd(from: $0) }
-                            ),
-                            displayedComponents: .date
-                        )
-                        .labelsHidden()
-                        Button {
-                            date = DateFormatting.shiftYmd(date, days: 1)
-                        } label: {
-                            Image(systemName: "chevron.right")
-                        }
-                    }
-                }
                 ToolbarItemGroup(placement: .topBarTrailing) {
                     if !items.isEmpty {
-                        EditButton()
-                            .disabled(appState.mutatingDisabled)
-                    }
-                    if selecting {
-                        Button("删除") { pendingBatchDelete = true }
-                            .disabled(selectedIDs.isEmpty || appState.mutatingDisabled)
-                    }
-                    Menu {
-                        Button("从库添加") { presentAddSheet() }
-                            .disabled(appState.mutatingDisabled)
-                        Button("复制/模板") { presentCopySheet() }
-                            .disabled(appState.mutatingDisabled)
-                        if !items.isEmpty {
-                            Button(selecting ? "完成选择" : "批量选择") {
+                        EditButton().disabled(appState.mutatingDisabled)
+                        Menu {
+                            Button(selecting ? "完成选择" : "批量选择", systemImage: "checklist") {
                                 selecting.toggle()
                                 if !selecting { selectedIDs.removeAll() }
                             }
                             .disabled(appState.mutatingDisabled)
+                        } label: {
+                            Image(systemName: "ellipsis")
                         }
-                    } label: {
-                        Image(systemName: "plus.circle")
+                        .accessibilityLabel("训练操作")
                     }
-                    .disabled(appState.mutatingDisabled)
                 }
             }
-            .safeAreaInset(edge: .bottom) {
+            .safeAreaInset(edge: .bottom, spacing: 0) {
                 if !items.isEmpty {
-                    VStack(spacing: 8) {
-                        ProgressBar(rate: progress.rate)
-                            .padding(.horizontal)
-                            .animation(.easeOut(duration: 0.25), value: progress.rate)
-                        Text(progressHint)
-                            .font(.caption)
-                            .foregroundStyle(.secondary)
-                        Text("已完成 \(progress.completed) / \(progress.total)")
-                            .font(.subheadline.weight(.medium))
-                            .monospacedDigit()
-                            .accessibilityLabel("已完成 \(progress.completed) 项，共 \(progress.total) 项")
+                    ViewThatFits(in: .horizontal) {
+                        HStack(spacing: 12) { sessionActions }
+                        VStack(spacing: 12) { sessionActions }
                     }
-                    .padding(.vertical, 10)
+                    .padding(.horizontal, 20)
+                    .padding(.vertical, 12)
+                    .frame(maxWidth: 700)
                     .frame(maxWidth: .infinity)
-                    .background(.bar)
-                    .sensoryFeedback(.success, trigger: completionTick)
+                    .background(AppTheme.background)
+                    .sensoryFeedback(.selection, trigger: completionTick)
                 }
             }
         }
@@ -227,9 +198,102 @@ struct TodayView: View {
         }
     }
 
+    private var isToday: Bool { date == DateFormatting.todayYmd() }
+
+    private var dateNavigation: some View {
+        ViewThatFits(in: .horizontal) {
+            HStack(spacing: 8) {
+                dateControls
+                Spacer(minLength: 0)
+                if !isToday { returnToToday }
+            }
+            VStack(alignment: .leading, spacing: 8) {
+                HStack(spacing: 8) { dateControls }
+                if !isToday { returnToToday }
+            }
+        }
+    }
+
+    private var returnToToday: some View {
+        Button("回到今天") { date = DateFormatting.todayYmd() }
+            .font(.subheadline.weight(.medium)).frame(minHeight: 44)
+    }
+
+    @ViewBuilder private var dateControls: some View {
+        Button { date = DateFormatting.shiftYmd(date, days: -1) } label: {
+            Image(systemName: "chevron.left").frame(width: 44, height: 44)
+        }
+        .buttonStyle(.plain).accessibilityLabel("前一天")
+        DatePicker("训练日期", selection: Binding(
+            get: { DateFormatting.date(fromYmd: date) ?? .now },
+            set: { date = DateFormatting.ymd(from: $0) }
+        ), displayedComponents: .date)
+        .labelsHidden().accessibilityLabel("训练日期")
+        Button { date = DateFormatting.shiftYmd(date, days: 1) } label: {
+            Image(systemName: "chevron.right").frame(width: 44, height: 44)
+        }
+        .buttonStyle(.plain).accessibilityLabel("后一天")
+    }
+
+    private var weekDates: [String] {
+        let selected = DateFormatting.date(fromYmd: date) ?? .now
+        let weekday = Calendar.current.component(.weekday, from: selected)
+        let monday = DateFormatting.shiftYmd(date, days: -((weekday + 5) % 7))
+        return (0..<7).map { DateFormatting.shiftYmd(monday, days: $0) }
+    }
+
+    private var weekStrip: some View {
+        ScrollView(.horizontal, showsIndicators: false) {
+            HStack(spacing: 6) {
+                ForEach(Array(weekDates.enumerated()), id: \.element) { index, day in
+                    Button { date = day } label: {
+                        VStack(spacing: 8) {
+                            Text(day == DateFormatting.todayYmd() ? "今天" : ["周一", "周二", "周三", "周四", "周五", "周六", "周日"][index])
+                                .font(.caption2)
+                            Text(String(Int(day.suffix(2)) ?? 1))
+                                .font(.headline).monospacedDigit()
+                            Circle().fill(day == DateFormatting.todayYmd() ? (day == date ? AppTheme.onAccent : AppTheme.teal) : .clear)
+                                .frame(width: 4, height: 4)
+                        }
+                        .frame(minWidth: 44, maxWidth: .infinity)
+                        .padding(.vertical, 12)
+                        .foregroundStyle(day == date ? AppTheme.onAccent : AppTheme.ink)
+                        .background(day == date ? AppTheme.teal : AppTheme.surface, in: RoundedRectangle(cornerRadius: 12))
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel(DateFormatting.formatYmdLong(day))
+                    .accessibilityAddTraits(day == date ? .isSelected : [])
+                }
+            }
+            .containerRelativeFrame(.horizontal)
+        }
+    }
+
+    @ViewBuilder private var sessionActions: some View {
+        if selecting {
+            Button("取消选择") { selecting = false; selectedIDs.removeAll() }
+                .buttonStyle(.bordered).controlSize(.large)
+            Button("删除已选（\(selectedIDs.count)）", role: .destructive) { pendingBatchDelete = true }
+                .buttonStyle(.bordered).controlSize(.large)
+                .disabled(selectedIDs.isEmpty || appState.mutatingDisabled)
+        } else {
+            Button { presentCopySheet() } label: {
+                Label("复制/模板", systemImage: "square.on.square").frame(maxWidth: .infinity)
+            }
+            .buttonStyle(.bordered).controlSize(.large)
+            .disabled(appState.mutatingDisabled)
+            Button { presentAddSheet() } label: {
+                Label("从库添加", systemImage: "plus").frame(maxWidth: .infinity)
+            }
+            .buttonStyle(.borderedProminent).controlSize(.large)
+            .foregroundStyle(AppTheme.onAccent)
+            .disabled(appState.mutatingDisabled)
+        }
+    }
+
     private var progressHint: String {
         if progress.total == 0 { return "从动作库开始创建训练" }
-        if progress.completed == progress.total { return "今天的计划已完成" }
+        if progress.completed == progress.total { return isToday ? "今天的计划已完成" : "这一天的计划已完成" }
         return "继续保持节奏"
     }
 
@@ -323,12 +387,12 @@ struct TodayView: View {
     }
 
     private func presentAddSheet() {
-        guard let session = currentSession() else { return }
+        guard !appState.mutatingDisabled, let session = currentSession() else { return }
         addSheetSession = session
     }
 
     private func presentCopySheet() {
-        guard let session = currentSession() else { return }
+        guard !appState.mutatingDisabled, let session = currentSession() else { return }
         copySheetSession = session
     }
 

@@ -3,8 +3,8 @@
   "short_name": "每日训练",
   "start_url": "/",
   "display": "standalone",
-  "background_color": "#f3f5f7",
-  "theme_color": "#0f2f2e",
+  "background_color": "#101312",
+  "theme_color": "#101312",
   "lang": "zh-CN",
   "icons": [
     {

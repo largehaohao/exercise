@@ -29,6 +29,7 @@ struct SessionItemRow: View {
                     Image(systemName: isSelected ? "checkmark.circle.fill" : "circle")
                         .foregroundStyle(isSelected ? Color.accentColor : .secondary)
                         .imageScale(.large)
+                        .frame(width: 44, height: 44)
                 }
                 .buttonStyle(.plain)
                 .accessibilityLabel("选择 \(item.name)")
@@ -39,8 +40,9 @@ struct SessionItemRow: View {
                     onToggleComplete(!item.completed)
                 } label: {
                     Image(systemName: item.completed ? "checkmark.circle.fill" : "circle")
-                        .foregroundStyle(item.completed ? .green : .secondary)
+                        .foregroundStyle(item.completed ? AppTheme.teal : AppTheme.muted)
                         .imageScale(.large)
+                        .frame(width: 44, height: 44)
                 }
                 .buttonStyle(.plain)
                 .accessibilityLabel("完成 \(item.name)")
@@ -50,6 +52,7 @@ struct SessionItemRow: View {
 
             VStack(alignment: .leading, spacing: 6) {
                 Text(item.name)
+                    .font(.body.weight(.medium))
                     .strikethrough(item.completed)
                     .foregroundStyle(item.completed ? .secondary : .primary)
                 if !item.groupLabel.isEmpty {
@@ -58,8 +61,12 @@ struct SessionItemRow: View {
                         .foregroundStyle(.secondary)
                 }
                 TextField("备注（组数/次数等）", text: $note)
-                    .font(.caption)
-                    .textFieldStyle(.roundedBorder)
+                    .font(.subheadline)
+                    .textFieldStyle(.plain)
+                    .padding(.horizontal, 12)
+                    .frame(minHeight: 44)
+                    .background(AppTheme.raised, in: RoundedRectangle(cornerRadius: 10))
+                    .accessibilityLabel("\(item.name) 备注")
                     .focused($noteFocused)
                     .disabled(mutatingDisabled)
                     .submitLabel(.done)
@@ -79,7 +86,8 @@ struct SessionItemRow: View {
                     }
             }
         }
-        .padding(.vertical, 4)
+        .padding(.vertical, 8)
+        .listRowBackground(item.completed ? AppTheme.tealSoft : AppTheme.surface)
         // `.task(id:)` re-runs when a recycled row is bound to a different
         // item, which `.onAppear` does not — that showed a stale note from
         // another exercise.

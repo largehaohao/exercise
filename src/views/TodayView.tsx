@@ -4,6 +4,7 @@ import { Icon } from '../components/Icon'
 import { AddFromLibraryModal } from '../components/today/AddFromLibraryModal'
 import { CopyTemplateModal } from '../components/today/CopyTemplateModal'
 import { SortableSessionList } from '../components/today/SortableSessionList'
+import { WeekDateStrip } from '../components/today/WeekDateStrip'
 import { getDb, type TrainingDB } from '../db/database'
 import type { Session, SessionItem } from '../db/types'
 import * as sessionsRepo from '../db/sessionsRepo'
@@ -25,6 +26,7 @@ function SessionCtas(props: {
         disabled={props.mutatingDisabled}
         onClick={props.onAdd}
       >
+        <Icon name="plus" size={18} />
         从库添加
       </button>
       <button
@@ -32,6 +34,7 @@ function SessionCtas(props: {
         disabled={props.mutatingDisabled}
         onClick={props.onCopy}
       >
+        <Icon name="library" size={16} />
         复制/模板
       </button>
     </>
@@ -209,7 +212,6 @@ export function TodayView(props: {
     <div className="today-view">
       <header className="today-header">
         <div>
-          <p className="eyebrow">训练计划</p>
           <div className="page-title-row">
             <h1>{isToday ? '今日训练' : '训练计划'}</h1>
             {props.date !== todayYmd() ? (
@@ -218,23 +220,28 @@ export function TodayView(props: {
           </div>
           <p className="page-description">
             {isToday
-              ? '安排动作、记录过程，让每一次训练都有迹可循。'
+              ? '专注当下的动作，积累下一次的进步。'
               : '查看并编辑这一天的训练安排。'}
           </p>
           <p className="today-header-meta">
             {progress.total === 0
-              ? '今天还没有安排动作'
+              ? `${isToday ? '今天' : '这一天'}还没有安排动作`
               : `${progress.total} 项动作 · ${progress.completed > 0 ? `已完成 ${progress.completed} 项` : '准备开始'}`}
           </p>
         </div>
         <div className="today-progress-card">
+          <div className="progress-ring" aria-hidden="true">
+            <svg viewBox="0 0 100 100"><circle className="ring-track" cx="50" cy="50" r="42" /><circle className="ring-value" cx="50" cy="50" r="42" pathLength="100" strokeDasharray={`${progress.total ? progress.completed / progress.total * 100 : 0} 100`} /></svg>
+            <span>{progress.total ? Math.round(progress.completed / progress.total * 100) : 0}<small>%</small></span>
+          </div>
+          <div className="progress-copy">
           <span className="today-progress-label">完成进度</span>
           <strong>已完成 {progress.completed} / {progress.total}</strong>
           <div
             className="today-progress-track"
             role="progressbar"
             aria-valuemin={0}
-            aria-valuemax={progress.total}
+            aria-valuemax={Math.max(progress.total, 1)}
             aria-valuenow={progress.completed}
             aria-label={`${isToday ? '今日' : formatYmdShort(props.date)}完成进度`}
           >
@@ -259,6 +266,7 @@ export function TodayView(props: {
               ? `${isToday ? '今天' : '这一天'}的计划已完成`
                 : '继续保持节奏'}
           </span>
+          </div>
         </div>
       </header>
 
@@ -278,9 +286,10 @@ export function TodayView(props: {
             <button
               type="button"
               className="date-step"
+              aria-label="前一天"
               onClick={() => props.onDateChange(shiftYmd(props.date, -1))}
             >
-              前一天
+              <Icon name="chevronLeft" size={18} />
             </button>
             <input
               type="date"
@@ -294,9 +303,10 @@ export function TodayView(props: {
             <button
               type="button"
               className="date-step"
+              aria-label="后一天"
               onClick={() => props.onDateChange(shiftYmd(props.date, 1))}
             >
-              后一天
+              <Icon name="chevronRight" size={18} />
             </button>
           </div>
         </div>
@@ -347,10 +357,12 @@ export function TodayView(props: {
         ) : null}
       </div>
 
+      <WeekDateStrip date={props.date} onDateChange={props.onDateChange} />
+
       {items.length === 0 ? (
         <div className="today-empty">
           <span className="empty-icon" aria-hidden>
-            <Icon name="spark" size={18} />
+            <Icon name="dumbbell" size={28} />
           </span>
           <h2>{isToday ? '开始今天的训练' : '开始这一天的训练'}</h2>
           <p>从动作库添加项目，或复用一份模板来快速开始。</p>

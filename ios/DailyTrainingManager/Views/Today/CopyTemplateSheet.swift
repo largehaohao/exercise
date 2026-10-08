@@ -52,6 +52,7 @@ struct CopyTemplateSheet: View {
                         .padding(.horizontal)
                     Button("复制该训练日") { request(.copy) }
                         .buttonStyle(.borderedProminent)
+                        .foregroundStyle(AppTheme.onAccent)
                         .disabled(appState.mutatingDisabled)
                 case .apply where templates.isEmpty:
                     ContentUnavailableView {
@@ -85,6 +86,7 @@ struct CopyTemplateSheet: View {
                     }
                     Button("套用模板") { request(.apply) }
                         .buttonStyle(.borderedProminent)
+                        .foregroundStyle(AppTheme.onAccent)
                         .disabled(selectedTemplate == nil || appState.mutatingDisabled)
                 case .save:
                     TextField("模板名称", text: $templateName)
@@ -92,6 +94,7 @@ struct CopyTemplateSheet: View {
                         .padding(.horizontal)
                     Button("保存当前日为模板") { saveTemplate() }
                         .buttonStyle(.borderedProminent)
+                        .foregroundStyle(AppTheme.onAccent)
                         .disabled(templateName.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || appState.mutatingDisabled)
                 }
 
