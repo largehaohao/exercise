@@ -31,6 +31,16 @@ enum SessionsRepository {
         session.items.sorted { $0.sortOrder < $1.sortOrder }
     }
 
+    /// Read-only lookup of a day’s items. Creating the session just to count
+    /// its items would write a row for a date the user is only previewing.
+    static func items(context: ModelContext, date: String) throws -> [SessionItem] {
+        let descriptor = FetchDescriptor<TrainingSession>(
+            predicate: #Predicate { $0.date == date }
+        )
+        guard let session = try context.fetch(descriptor).first else { return [] }
+        return listItems(session: session)
+    }
+
     static func progress(for session: TrainingSession) -> SessionProgress {
         let items = listItems(session: session)
         return SessionProgress(

@@ -65,6 +65,14 @@ enum TemplatesRepository {
         value.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
     }
 
+    /// Identity used to decide whether a source item already lives on the
+    /// target day. Stable id when both sides know the exercise, name
+    /// snapshot for items whose library exercise was deleted.
+    static func matchKey(exerciseUUID: String?, name: String) -> String {
+        let uuid = (exerciseUUID ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+        return uuid.isEmpty ? "n:\(normalized(name))" : "u:\(uuid)"
+    }
+
     static func saveSessionAsTemplate(
         context: ModelContext,
         session: TrainingSession,

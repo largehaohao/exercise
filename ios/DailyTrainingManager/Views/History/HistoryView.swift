@@ -148,43 +148,111 @@ struct StatsCardsView: View {
 struct RecentProgressChartView: View {
     let points: [RecentProgressPoint]
 
+    private var maxPlanned: Int { max(points.map(\.planned).max() ?? 0, 1) }
+
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
-            Text("近 7 日完成率")
+            Text("近 7 日安排与完成")
                 .font(.headline)
-            Text("有训练的日期才计入统计")
+            Text("柱高是当天安排的项数，填充是完成的项数")
                 .font(.caption).foregroundStyle(AppTheme.muted)
             HStack(alignment: .bottom, spacing: 8) {
                 ForEach(points) { point in
                     VStack(spacing: 6) {
-                        RoundedRectangle(cornerRadius: 4)
-                            .fill(point.rate == nil ? Color.secondary.opacity(0.15) : Color.accentColor)
-                            .frame(height: barHeight(for: point.rate))
+                        GeometryReader { geo in
+                            ZStack(alignment: .bottom) {
+                                if point.planned == 0 {
+                                    // No plan is "no data", not a zero-scored day.
+                                    Capsule()
+                                        .fill(Color.secondary.opacity(0.12))
+                                        .overlay(Capsule().strokeBorder(style: StrokeStyle(lineWidth: 1, dash: [4, 3])).foregroundStyle(AppTheme.border))
+                                        .frame(height: 8)
+                                } else {
+                                    RoundedRectangle(cornerRadius: 5)
+                                        .fill(Color.secondary.opacity(0.16))
+                                        .frame(height: height(for: point.planned, in: geo.size.height))
+                                    RoundedRectangle(cornerRadius: 5)
+                                        .fill(AppTheme.teal)
+                                        .frame(height: height(for: point.completed, in: geo.size.height))
+                                }
+                            }
+                            .frame(maxWidth: .infinity, alignment: .bottom)
+                        }
                         Text(shortLabel(for: point.date))
-                            .font(.caption2)
+                            .font(.caption)
                             .foregroundStyle(.secondary)
                     }
                     .frame(maxWidth: .infinity)
                     .accessibilityElement(children: .ignore)
                     .accessibilityLabel(DateFormatting.formatYmdLong(point.date))
-                    .accessibilityValue(point.rate.map { "完成率 \(Int(($0 * 100).rounded()))%" } ?? "未训练")
+                    .accessibilityValue(point.planned == 0
+                        ? "未安排训练"
+                        : "安排 \(point.planned) 项，完成 \(point.completed) 项")
                 }
             }
             .frame(height: 120)
+            ChartLegendView()
         }
         .padding()
         .surfaceCard()
     }
 
-    private func barHeight(for rate: Double?) -> CGFloat {
-        guard let rate else { return 8 }
-        return max(8, CGFloat(rate) * 80)
+    private func height(for items: Int, in available: CGFloat) -> CGFloat {
+        guard items > 0 else { return 0 }
+        return max(6, available * CGFloat(items) / CGFloat(maxPlanned))
     }
 
     private func shortLabel(for ymd: String) -> String {
         let parts = ymd.split(separator: "-")
         guard parts.count == 3 else { return ymd }
         return "\(Int(parts[1]) ?? 0)/\(Int(parts[2]) ?? 0)"
+    }
+}
+
+/// The chart draws two quantities per day; without the key the fill reads as
+/// the whole bar and the ghost track looks like a missed session.
+struct ChartLegendView: View {
+    private enum Swatch { case done, planned, zero, none }
+
+    private let entries: [(name: String, swatch: Swatch)] = [
+        ("已完成", .done),
+        ("已安排 · 未完成", .planned),
+        ("已记录 · 0%", .zero),
+        ("未安排训练", .none),
+    ]
+
+    var body: some View {
+        LazyVGrid(columns: Array(repeating: GridItem(.flexible(), alignment: .leading), count: 2), spacing: 8) {
+            ForEach(entries, id: \.name) { entry in
+                HStack(spacing: 6) {
+                    swatchView(entry.swatch).frame(width: 12, height: 12)
+                    Text(entry.name)
+                        .font(.caption)
+                        .foregroundStyle(AppTheme.muted)
+                }
+            }
+        }
+    }
+
+    @ViewBuilder private func swatchView(_ kind: Swatch) -> some View {
+        switch kind {
+        case .done:
+            RoundedRectangle(cornerRadius: 3).fill(AppTheme.teal)
+        case .planned:
+            RoundedRectangle(cornerRadius: 3)
+                .fill(Color.secondary.opacity(0.16))
+                .overlay(RoundedRectangle(cornerRadius: 3).strokeBorder(AppTheme.border, lineWidth: 1))
+        case .zero:
+            RoundedRectangle(cornerRadius: 3)
+                .fill(AppTheme.warmSoft)
+                .overlay(RoundedRectangle(cornerRadius: 3).strokeBorder(AppTheme.warm, lineWidth: 1))
+        case .none:
+            RoundedRectangle(cornerRadius: 3)
+                .fill(Color.secondary.opacity(0.12))
+                .overlay(RoundedRectangle(cornerRadius: 3)
+                    .strokeBorder(style: StrokeStyle(lineWidth: 1, dash: [3, 2]))
+                    .foregroundStyle(AppTheme.border))
+        }
     }
 }
 

@@ -25,6 +25,9 @@ struct CopyTemplateSheet: View {
     @State private var pendingAction: CopyTab?
     @State private var pendingDelete: WorkoutTemplate?
     @State private var errorMessage: String?
+    /// Read-only copy of the source day, so the preview can name what the
+    /// action will write before it writes anything.
+    @State private var sourceItems: [SessionItem] = []
 
     var body: some View {
         NavigationStack {
@@ -50,10 +53,14 @@ struct CopyTemplateSheet: View {
                     DatePicker("复制自", selection: $sourceDate, displayedComponents: .date)
                         .datePickerStyle(.graphical)
                         .padding(.horizontal)
-                    Button("复制该训练日") { request(.copy) }
+                    if let preview {
+                        previewPanel(preview)
+                            .padding(.horizontal)
+                    }
+                    Button(preview.map { "复制 \($0.added) 项" } ?? "复制该训练日") { request(.copy) }
                         .buttonStyle(.borderedProminent)
                         .foregroundStyle(AppTheme.onAccent)
-                        .disabled(appState.mutatingDisabled)
+                        .disabled((preview?.added ?? 0) == 0 || appState.mutatingDisabled)
                 case .apply where templates.isEmpty:
                     ContentUnavailableView {
                         Label("还没有模板", systemImage: "square.stack.3d.up.slash")
@@ -84,10 +91,14 @@ struct CopyTemplateSheet: View {
                             }
                         }
                     }
-                    Button("套用模板") { request(.apply) }
+                    if let preview {
+                        previewPanel(preview)
+                            .padding(.horizontal)
+                    }
+                    Button(preview.map { "套用 \($0.added) 项" } ?? "套用模板") { request(.apply) }
                         .buttonStyle(.borderedProminent)
                         .foregroundStyle(AppTheme.onAccent)
-                        .disabled(selectedTemplate == nil || appState.mutatingDisabled)
+                        .disabled((preview?.added ?? 0) == 0 || appState.mutatingDisabled)
                 case .save:
                     TextField("模板名称", text: $templateName)
                         .textFieldStyle(.roundedBorder)
@@ -114,6 +125,8 @@ struct CopyTemplateSheet: View {
                 }
             }
         }
+        .onAppear(perform: loadSource)
+        .onChange(of: sourceDate) { _, _ in loadSource() }
         .confirmDialog(
             title: "覆盖今日列表？",
             message: "目标日已有动作，覆盖将清空后写入。",
@@ -146,6 +159,92 @@ struct CopyTemplateSheet: View {
         } message: {
             Text(errorMessage ?? "")
         }
+    }
+
+    private func loadSource() {
+        let source = DateFormatting.ymd(from: sourceDate)
+        sourceItems = (try? SessionsRepository.items(context: context, date: source)) ?? []
+    }
+
+    /// Identity set of the target day, using the same match the write dedupes on.
+    private var targetKeys: Set<String> {
+        Set(SessionsRepository.listItems(session: session).map {
+            TemplatesRepository.matchKey(exerciseUUID: $0.exercise?.uuid, name: $0.name)
+        })
+    }
+
+    private var preview: CopyPreview? {
+        let targetCount = SessionsRepository.listItems(session: session).count
+        switch tab {
+        case .copy:
+            let entries = sourceItems.enumerated().map { index, item in
+                CopyPreviewEntry(
+                    index: index,
+                    name: item.name,
+                    existing: targetKeys.contains(
+                        TemplatesRepository.matchKey(exerciseUUID: item.exercise?.uuid, name: item.name)
+                    )
+                )
+            }
+            return CopyPreview(
+                source: "复制自 \(DateFormatting.formatYmdLong(DateFormatting.ymd(from: sourceDate)))",
+                entries: entries,
+                overwrite: mode == .overwrite,
+                targetCount: targetCount
+            )
+        case .apply:
+            guard let template = selectedTemplate else { return nil }
+            let entries = template.items.enumerated().map { index, snapshot in
+                CopyPreviewEntry(
+                    index: index,
+                    name: snapshot.nameSnapshot,
+                    existing: targetKeys.contains(TemplatesRepository.matchKey(
+                        exerciseUUID: snapshot.exerciseUUID.isEmpty ? nil : snapshot.exerciseUUID,
+                        name: snapshot.nameSnapshot
+                    ))
+                )
+            }
+            return CopyPreview(
+                source: "模板「\(template.name)」",
+                entries: entries,
+                overwrite: mode == .overwrite,
+                targetCount: targetCount
+            )
+        case .save:
+            return nil
+        }
+    }
+
+    /// The counts the confirm button names are the counts the day will gain,
+    /// not the counts the source happens to hold.
+    private func previewPanel(_ preview: CopyPreview) -> some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Text("\(preview.source) · \(preview.total) 项")
+                .font(.subheadline.weight(.medium))
+            Text(preview.summary)
+                .font(.caption)
+                .foregroundStyle(AppTheme.muted)
+            if !preview.entries.isEmpty {
+                LazyVGrid(columns: Array(repeating: GridItem(.flexible(), alignment: .leading), count: 2), spacing: 6) {
+                    ForEach(preview.entries) { entry in
+                        HStack(spacing: 6) {
+                            Image(systemName: entry.existing ? "checkmark" : "plus")
+                                .font(.caption)
+                                .foregroundStyle(entry.existing ? AppTheme.muted : AppTheme.teal)
+                            Text(entry.name)
+                                .font(.caption)
+                                .foregroundStyle(entry.existing ? AppTheme.muted : AppTheme.ink)
+                                .strikethrough(entry.existing)
+                                .lineLimit(1)
+                        }
+                    }
+                }
+            }
+        }
+        .padding(12)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(AppTheme.raised, in: RoundedRectangle(cornerRadius: 12))
+        .accessibilityElement(children: .combine)
     }
 
     private func request(_ action: CopyTab) {
@@ -238,6 +337,32 @@ struct CopyTemplateSheet: View {
         } catch {
             errorMessage = error.localizedDescription
         }
+    }
+}
+
+struct CopyPreviewEntry: Identifiable {
+    let index: Int
+    var id: Int { index }
+    let name: String
+    let existing: Bool
+}
+
+struct CopyPreview {
+    let source: String
+    let entries: [CopyPreviewEntry]
+    let overwrite: Bool
+    let targetCount: Int
+
+    var total: Int { entries.count }
+    var existing: Int { overwrite ? 0 : entries.filter(\.existing).count }
+    var added: Int { overwrite ? total : total - existing }
+
+    var summary: String {
+        if total == 0 { return "这一天没有可复制的动作" }
+        if overwrite { return targetCount > 0 ? "覆盖将清空现有 \(targetCount) 项，写入 \(total) 项" : "写入 \(total) 项" }
+        if existing == 0 { return "将新增 \(total) 项" }
+        if added == 0 { return "这一天已有全部 \(existing) 项，不会重复添加" }
+        return "已存在 \(existing) 项将自动跳过 · 将新增 \(added) 项"
     }
 }
 

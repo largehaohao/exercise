@@ -4,6 +4,17 @@
     "macrostructure": "Workbench",
     "theme": "graphite / sport green (locked DESIGN.md)",
     "enrichment": "none",
+    "brief": "Carried the same format into the native iOS app: per-category progress segments in the session card, week strip dots that report each day’s own plan, history chart with scheduled height and completed fill plus a legend, copy/apply preview with duplicate math, visible note-save cue, 44pt targets and 12pt floor (week labels raised from caption2).",
+    "scope": "native (ios/DailyTrainingManager)",
+    "nav": "native TabView / NavigationStack (unchanged)",
+    "theme_axes": "graphite / bold sans / lime green",
+    "stamp": "genre: modern-minimal · designed-as-app"
+  },
+  {
+    "date": "2026-10-20",
+    "macrostructure": "Workbench",
+    "theme": "graphite / sport green (locked DESIGN.md)",
+    "enrichment": "none",
     "brief": "Propagated the refined prototype’s UI format into the shipped React app: per-group progress segments, plan-aware week dots, plan-vs-completion history chart, sticky date toolbar, copy preview with duplicate math, sync status as a button, note autosave cue, arrow-key date navigation, 12px floor, 44px targets, reduced-motion reset.",
     "scope": "app (src/sport.css + views/components)",
     "nav": "persistent desktop rail / labeled mobile bottom navigation (unchanged)",

@@ -147,10 +147,49 @@ struct EmptyStateCard: View {
     }
 }
 
+/// One category's slice of a session, used to draw progress per group
+/// instead of as one number a 12-item leg can hide.
+struct GroupProgress: Identifiable {
+    var id: String { name }
+    let name: String
+    let completed: Int
+    let total: Int
+}
+
+/// Segments sized by each group's item count and filled by its completion,
+/// so a 12-item leg and a 2-item leg are not drawn the same length.
+struct ProgressSegments: View {
+    let groups: [GroupProgress]
+
+    var body: some View {
+        let items = max(groups.reduce(0) { $0 + $1.total }, 1)
+        GeometryReader { geo in
+            HStack(spacing: 3) {
+                ForEach(groups) { group in
+                    let share = geo.size.width * CGFloat(group.total) / CGFloat(items)
+                    let rate = group.total > 0 ? CGFloat(group.completed) / CGFloat(group.total) : 0
+                    ZStack(alignment: .leading) {
+                        Capsule().fill(AppTheme.teal.opacity(0.12))
+                        Capsule().fill(AppTheme.teal)
+                            .frame(width: max(share * rate, rate > 0 ? 4 : 0))
+                    }
+                    .frame(width: share)
+                    .accessibilityElement(children: .ignore)
+                    .accessibilityLabel("\(group.name) 完成进度")
+                    .accessibilityValue("\(group.completed) / \(group.total)")
+                }
+            }
+        }
+        .frame(height: 6)
+        .accessibilityElement(children: .contain)
+    }
+}
+
 struct TrainingProgressCard: View {
     let completed: Int
     let total: Int
     let hint: String
+    var groups: [GroupProgress] = []
     @ScaledMetric(relativeTo: .title) private var ringSize = 80.0
 
     private var rate: Double { total > 0 ? Double(completed) / Double(total) : 0 }
@@ -172,6 +211,21 @@ struct TrainingProgressCard: View {
                 Text("已完成 \(completed) / \(total)")
                     .font(.headline).monospacedDigit()
                 Text(hint).font(.caption).foregroundStyle(AppTheme.muted)
+                if groups.count > 1 {
+                    ProgressSegments(groups: groups)
+                    // The segment widths carry the group sizes, so the labels
+                    // only have to name the order they appear in.
+                    HStack(spacing: 3) {
+                        ForEach(groups) { group in
+                            Text(group.name)
+                                .font(.caption)
+                                .foregroundStyle(AppTheme.muted)
+                                .lineLimit(1)
+                                .truncationMode(.tail)
+                                .frame(maxWidth: .infinity, alignment: .leading)
+                        }
+                    }
+                }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
         }

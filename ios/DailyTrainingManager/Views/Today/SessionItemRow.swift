@@ -11,12 +11,26 @@ struct SessionItemRow: View {
 
     @State private var note: String = ""
     @State private var debounceTask: Task<Void, Never>?
+    @State private var cueTask: Task<Void, Never>?
+    @State private var savedCue = false
     @FocusState private var noteFocused: Bool
 
+    /// Autosave is silent, so the row marks the save itself: the writer needs
+    /// to see that the text landed without a toast stealing the row.
     private func commit() {
         guard !mutatingDisabled else { return }
         guard note != (item.note ?? "") else { return }
         onNoteChange(note)
+        savedCue = true
+        if UIAccessibility.isVoiceOverRunning {
+            UIAccessibility.post(notification: .announcement, argument: "已保存")
+        }
+        cueTask?.cancel()
+        cueTask = Task { @MainActor in
+            try? await Task.sleep(for: .seconds(1.6))
+            guard !Task.isCancelled else { return }
+            savedCue = false
+        }
     }
 
     var body: some View {
@@ -70,7 +84,18 @@ struct SessionItemRow: View {
                     .focused($noteFocused)
                     .disabled(mutatingDisabled)
                     .submitLabel(.done)
-                    .onSubmit { commit() }
+                    .overlay(alignment: .trailing) {
+                        if savedCue {
+                            Text("已保存")
+                                .font(.caption)
+                                .foregroundStyle(AppTheme.teal)
+                                .padding(.trailing, 12)
+                        }
+                    }
+                    .onSubmit {
+                        commit()
+                        noteFocused = false
+                    }
                     .onChange(of: noteFocused) { _, focused in
                         if !focused { commit() }
                     }
@@ -96,6 +121,7 @@ struct SessionItemRow: View {
         }
         .onDisappear {
             debounceTask?.cancel()
+            cueTask?.cancel()
             commit()
         }
     }

@@ -66,12 +66,12 @@ Use the named 4-point spacing scale in `tokens.css`. Controls have at least 44px
 - Desktop Web: persistent 232px sidebar; labeled account control in the top-right; centered content column.
 - Web at ≤900px: labeled bottom navigation, with content padding for its height and safe-area inset. Never hide navigation labels at 320px. The document owns scrolling.
 - iOS: native TabView and NavigationStack; preserve native back navigation, edit, sheets, and swipe actions.
-- Today: title → progress summary → date controls / Monday-first week strip → exercise groups. Progress is computed from actual session items. The ring is decorative; text conveys completed and total counts.
+- Today: title → progress summary → date controls / Monday-first week strip → exercise groups. Progress is computed from actual session items. The ring is decorative; text conveys completed and total counts. A populated session also shows one progress segment per category, the segment width carrying that category’s item count. The week strip reports each day’s own record — finished, a completion share, recorded at zero, nothing scheduled — with the state in the accessible name.
 - Web populated sessions retain a visible add button. iOS populated sessions have an always reachable bottom action area for adding and copying; batch selection replaces it with cancel/delete controls.
 - Previous / next day, date picker and return-to-today remain available. Week shortcuts use local calendar dates and full accessible labels. At accessibility Dynamic Type sizes iOS uses the date controls without the dense seven-column strip.
 - Empty states explain the next action. Both adding from the library and reusing a template remain available.
 - Library: consistent peer tabs, category selection, exercise editing and template management.
-- History: compact metrics, seven-day chart, dated records. Untrained days must remain distinguishable from recorded 0% completion.
+- History: compact metrics, seven-day chart, dated records. Bar height carries the items scheduled on a day and its fill carries what was completed, with the pair named in a legend; untrained days stay a hatched “未安排训练” track so they cannot read as recorded 0% completion.
 
 ## Interaction and accessibility
 

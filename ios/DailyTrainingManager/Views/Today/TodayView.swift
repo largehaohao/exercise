@@ -19,6 +19,9 @@ struct TodayView: View {
     @State private var pendingBatchDelete = false
     @State private var pendingSwipeDelete: [SessionItem] = []
     @State private var errorMessage: String?
+    /// Items scheduled per day of the visible week, so the strip can report
+    /// each day instead of decorating today.
+    @State private var plan: [String: DayPlan] = [:]
     /// Bumped on completion toggles to recompute progress and fire haptics
     /// without refetching the whole session.
     @State private var completionTick: UInt = 0
@@ -37,7 +40,12 @@ struct TodayView: View {
                         Text(isToday ? "专注当下的动作，积累下一次的进步。" : "查看并编辑这一天的训练安排。")
                             .font(.subheadline)
                             .foregroundStyle(AppTheme.muted)
-                        TrainingProgressCard(completed: progress.completed, total: progress.total, hint: progressHint)
+                        TrainingProgressCard(
+                            completed: progress.completed,
+                            total: progress.total,
+                            hint: progressHint,
+                            groups: groupProgress
+                        )
                         dateNavigation
                         if !dynamicTypeSize.isAccessibilitySize { weekStrip }
                     }
@@ -49,8 +57,8 @@ struct TodayView: View {
                     Section {
                         EmptyStateCard(
                             icon: "dumbbell",
-                            title: isToday ? "开始今天的训练" : "开始这一天的训练",
-                            message: "从动作库添加项目，或复用一份模板来快速开始。",
+                            title: emptyTitle,
+                            message: emptyMessage,
                             actionTitle: "从库添加",
                             action: { presentAddSheet() },
                             secondaryActionTitle: "复制/模板",
@@ -200,6 +208,23 @@ struct TodayView: View {
 
     private var isToday: Bool { date == DateFormatting.todayYmd() }
 
+    /// Dates are `YYYY-MM-DD`, so string order is date order.
+    private var isFuture: Bool { date > DateFormatting.todayYmd() }
+
+    /// An empty day means something different in each direction, and the
+    /// starting point differs accordingly.
+    private var emptyTitle: String {
+        if isToday { return "开始今天的训练" }
+        return isFuture ? "安排未来的训练" : "这一天没有训练记录"
+    }
+
+    private var emptyMessage: String {
+        if isToday { return "从动作库添加项目，或复用一份模板来快速开始。" }
+        return isFuture
+            ? "可以现在排好动作，到日期直接开始。"
+            : "过去的日期不会自动出现训练，需要时从模板或历史日复制一份。"
+    }
+
     private var dateNavigation: some View {
         ViewThatFits(in: .horizontal) {
             HStack(spacing: 8) {
@@ -248,12 +273,11 @@ struct TodayView: View {
                 ForEach(Array(weekDates.enumerated()), id: \.element) { index, day in
                     Button { date = day } label: {
                         VStack(spacing: 8) {
-                            Text(day == DateFormatting.todayYmd() ? "今天" : ["周一", "周二", "周三", "周四", "周五", "周六", "周日"][index])
-                                .font(.caption2)
+                            Text(day == DateFormatting.todayYmd() ? "今天" : Self.weekdayLabels[index])
+                                .font(.caption)
                             Text(String(Int(day.suffix(2)) ?? 1))
                                 .font(.headline).monospacedDigit()
-                            Circle().fill(day == DateFormatting.todayYmd() ? (day == date ? AppTheme.onAccent : AppTheme.teal) : .clear)
-                                .frame(width: 4, height: 4)
+                            dayMark(day)
                         }
                         .frame(minWidth: 44, maxWidth: .infinity)
                         .padding(.vertical, 12)
@@ -261,12 +285,61 @@ struct TodayView: View {
                         .background(day == date ? AppTheme.teal : AppTheme.surface, in: RoundedRectangle(cornerRadius: 12))
                     }
                     .buttonStyle(.plain)
-                    .accessibilityLabel(DateFormatting.formatYmdLong(day))
+                    .accessibilityLabel("\(DateFormatting.formatYmdLong(day)) · \(planLabel(day))")
                     .accessibilityAddTraits(day == date ? .isSelected : [])
                 }
             }
             .containerRelativeFrame(.horizontal)
         }
+    }
+
+    private static let weekdayLabels = ["周一", "周二", "周三", "周四", "周五", "周六", "周日"]
+
+    private enum DayMarkKind {
+        case done, partial, zero, none
+    }
+
+    private func planState(_ day: String) -> DayMarkKind {
+        guard let dayPlan = plan[day], dayPlan.total > 0 else { return .none }
+        if dayPlan.completed == dayPlan.total { return .done }
+        if dayPlan.completed == 0 { return .zero }
+        return .partial
+    }
+
+    private func planLabel(_ day: String) -> String {
+        guard let dayPlan = plan[day], dayPlan.total > 0 else { return "无安排" }
+        return "完成 \(dayPlan.completed) / \(dayPlan.total)"
+    }
+
+    /// The mark is that day’s own record: solid when its plan is finished, a
+    /// ring at its completion share, warm when it recorded items it never
+    /// completed, blank when nothing was scheduled. The outer ring marks today.
+    @ViewBuilder private func dayMark(_ day: String) -> some View {
+        let rate = plan[day].map(\.rate) ?? 0
+        ZStack {
+            switch planState(day) {
+            case .done:
+                Circle().fill(AppTheme.teal).frame(width: 8, height: 8)
+            case .partial:
+                ZStack {
+                    Circle().stroke(AppTheme.border, lineWidth: 2)
+                    Circle().trim(from: 0, to: rate)
+                        .stroke(AppTheme.teal, style: StrokeStyle(lineWidth: 2, lineCap: .round))
+                        .rotationEffect(.degrees(-90))
+                }
+                .frame(width: 10, height: 10)
+            case .zero:
+                Circle().fill(AppTheme.warmSoft)
+                    .overlay(Circle().stroke(AppTheme.warm, lineWidth: 2))
+                    .frame(width: 8, height: 8)
+            case .none:
+                Circle().fill(AppTheme.border.opacity(0.6)).frame(width: 4, height: 4)
+            }
+            if day == DateFormatting.todayYmd() {
+                Circle().stroke(AppTheme.border, lineWidth: 1).frame(width: 16, height: 16)
+            }
+        }
+        .frame(height: 16)
     }
 
     @ViewBuilder private var sessionActions: some View {
@@ -294,7 +367,7 @@ struct TodayView: View {
     private var progressHint: String {
         if progress.total == 0 { return "从动作库开始创建训练" }
         if progress.completed == progress.total { return isToday ? "今天的计划已完成" : "这一天的计划已完成" }
-        return "继续保持节奏"
+        return "剩余 \(progress.total - progress.completed) 项"
     }
 
     private var swipeDeleteMessage: String {
@@ -346,6 +419,17 @@ struct TodayView: View {
         }
     }
 
+    /// Each category’s slice of this session, for the per-group progress row.
+    private var groupProgress: [GroupProgress] {
+        groupedItems.map { group in
+            GroupProgress(
+                name: group.category,
+                completed: group.items.filter(\.completed).count,
+                total: group.items.count
+            )
+        }
+    }
+
     /// Clusters by category on first appearance so a category whose items are
     /// non-contiguous in sortOrder still renders a single section header
     /// (walking the sorted list and breaking on change emitted duplicates).
@@ -365,6 +449,7 @@ struct TodayView: View {
             let loaded = try SessionsRepository.getOrCreate(context: context, date: date)
             session = loaded
             items = SessionsRepository.listItems(session: loaded)
+            plan = try StatsService.planSummary(context: context, dates: weekDates)
         } catch {
             errorMessage = error.localizedDescription
         }
@@ -401,7 +486,14 @@ struct TodayView: View {
         do {
             try SessionsRepository.setCompleted(context: context, item: item, completed: completed)
             // No reload(): the item is observed, and refetching the whole
-            // session on every tap forced a full List diff.
+            // session on every tap forced a full List diff. The week dot for
+            // this day is adjusted in place for the same reason.
+            if let dayPlan = plan[date] {
+                plan[date] = DayPlan(
+                    completed: max(0, dayPlan.completed + (completed ? 1 : -1)),
+                    total: dayPlan.total
+                )
+            }
             completionTick &+= 1
         } catch {
             errorMessage = error.localizedDescription
