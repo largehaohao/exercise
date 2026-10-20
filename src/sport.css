@@ -141,6 +141,32 @@ button.button-primary, button.button-primary:hover:not(:disabled) { box-shadow: 
   .stats-cards { grid-template-columns: repeat(2, minmax(0,1fr)); }
   .library-layout { grid-template-columns: minmax(0,1fr); }
 }
+/* Keyboard shortcut advertised on the control it belongs to. */
+.date-hint {
+  display: inline-flex; align-items: center; gap: var(--space-3xs);
+  margin-left: var(--space-2xs); color: var(--text-subtle); font-size: var(--text-xs);
+}
+.date-hint kbd {
+  font-family: var(--font-body); font-size: var(--text-xs); padding: 1px 5px;
+  border: 1px solid var(--border); border-bottom-width: 2px; border-radius: 5px;
+  background: var(--surface); color: var(--text-muted);
+}
+
+/* Motion is opt-out, not opt-in: the reduced-motion reset covers the whole
+   layer, not only the selectors the base sheet happened to list. */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    transition-duration: 0.001s !important;
+    animation-duration: 0.001s !important;
+    animation-iteration-count: 1 !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+@media (max-width: 900px) {
+  .date-hint { display: none; }
+}
+
 @media (max-width: 560px) {
   .main { padding-inline: var(--space-sm); }
   .main-header { margin-bottom: var(--space-sm); }
@@ -173,8 +199,133 @@ button.button-primary, button.button-primary:hover:not(:disabled) { box-shadow: 
   .session-item .item-note::placeholder { color: var(--text-muted); }
   .session-item .drag-handle { top: var(--space-xs); }
 }
+/* ── Workbench format (2026-10-20) ──────────────────────────────────────
+   Format propagated from daily-training-workbench.html: the progress card
+   reads per group, the week strip reads the plan, the chart separates what
+   was scheduled from what was completed, and the toolbar stays reachable. */
+.page-content { width: min(100%, 1080px); margin-inline: auto; }
+.today-toolbar {
+  position: sticky; top: 0; z-index: 20;
+  padding: var(--space-2xs) 0; background: var(--bg);
+}
+
+/* Group segments: one per category, width ∝ how many items that group holds,
+   fill ∝ how much of it is done. A single bar repeated the ring and could not
+   say which group was lagging. */
+.today-progress-groups {
+  display: flex; gap: 4px; height: 10px; margin-block: var(--space-xs);
+}
+.today-progress-seg {
+  display: block; min-width: 8px; flex-basis: 0; border-radius: var(--radius-pill);
+  background: linear-gradient(90deg, var(--accent) var(--seg, 0%), var(--border) var(--seg, 0%));
+  transition: none;
+}
+.today-progress-seg.complete { background: var(--accent); }
+
+/* The dot is a training readout: solid = all done, ring = completion share,
+   warning outline = recorded with nothing completed, nothing = not scheduled. */
+.week-day { min-height: var(--tap-target); }
+.week-day.is-today { border-color: var(--border-strong); }
+.week-day-marker { width: 7px; height: 7px; }
+.week-day.plan-done .week-day-marker { background: var(--accent); }
+.week-day.plan-partial .week-day-marker {
+  background: conic-gradient(var(--accent) var(--plan, 0%), var(--border) 0);
+}
+.week-day.plan-zero .week-day-marker {
+  background: transparent; box-shadow: inset 0 0 0 1.6px var(--warning);
+}
+.week-day.plan-none .week-day-marker { background: transparent; }
+.week-day[aria-pressed='true'] .week-day-marker {
+  background: color-mix(in srgb, var(--on-accent) 80%, transparent);
+}
+.week-day:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+
+/* Chart: bar height is the schedule, the fill is completion. An 8-item 50% day
+   and a 2-item 50% day are not the same training day. */
+.recent-progress-plot { grid-template-columns: minmax(0, 1fr); }
+.recent-progress-note { margin-top: var(--space-2xs); color: var(--text-subtle); font-size: var(--text-xs); }
+.recent-progress-legend {
+  display: flex; flex-wrap: wrap; gap: var(--space-xs); margin: 0; padding: 0;
+  list-style: none; font-size: var(--text-xs); color: var(--text-subtle);
+}
+.recent-progress-legend li { display: inline-flex; align-items: center; gap: var(--space-2xs); }
+.legend-swatch { width: 10px; height: 10px; border-radius: 3px; flex-shrink: 0; }
+.legend-swatch-done { background: var(--accent); }
+.legend-swatch-plan { background: color-mix(in srgb, var(--border) 62%, transparent); }
+.legend-swatch-zero { border: 1.5px solid var(--warning); }
+.legend-swatch-none {
+  background: repeating-linear-gradient(45deg, color-mix(in srgb, var(--border) 45%, transparent) 0 3px, transparent 3px 6px);
+}
+.recent-progress-stack {
+  position: relative; width: 100%; display: flex; align-items: flex-end;
+  border-radius: 0.4rem 0.4rem 0.2rem 0.2rem; transition: none;
+  background: color-mix(in srgb, var(--border) 62%, transparent);
+}
+.recent-progress-stack.complete { background: color-mix(in srgb, var(--accent) 26%, var(--border)); }
+.recent-progress-fill { width: 100%; background: var(--accent); border-radius: inherit; transition: none; }
+.recent-progress-label { font-size: var(--text-xs); }
+.recent-progress-bar { transition: none; }
+
+/* Completion is the most-tapped control in the app; the name button beside it
+   is already 44px, so the box is raised to the size it paints at. */
+input[type='checkbox'], input[type='radio'] { width: 1.375rem; height: 1.375rem; }
+.session-list { --row-text-indent: calc(1.375rem + var(--row-gap)); }
+.session-list.selecting .category-select-all { width: 1.375rem; }
+.category-select-all { min-height: var(--tap-target); }
+
+/* Autosave needs to be visible where the typing happens, not in a toast: the
+   note keeps an accent border for the moment it lands, and the live region is
+   screen-reader only so it never collides with the dense row layout. */
+.item-note[data-saved='true'] {
+  border-color: color-mix(in srgb, var(--accent) 42%, var(--border)); color: var(--text);
+}
+.item-note-state {
+  position: absolute; width: 1px; height: 1px; margin: 0; padding: 0;
+  overflow: hidden; clip-path: inset(50%); white-space: nowrap;
+}
+
+/* Sync status is a button everywhere, not only when something is wrong. */
+.sync-status-button { min-height: var(--tap-target); }
+.sync-status-button:hover:not(:disabled) { color: var(--text); background: var(--surface-muted); border-color: var(--border); }
+.sync-status-icon.is-syncing { animation: sync-spin 1.2s linear infinite; }
+@keyframes sync-spin { to { transform: rotate(360deg); } }
+
+/* The copy dialog shows what lands on the day before it lands. */
+.copy-preview {
+  margin-top: var(--space-md); padding: var(--space-sm);
+  border: 1px solid var(--border); border-radius: var(--radius-input); background: var(--bg);
+}
+.copy-preview-summary { margin: 0 0 var(--space-xs); font-size: var(--text-xs); color: var(--text-muted); }
+.copy-preview-summary strong { color: var(--text); }
+.copy-preview-chips { display: flex; flex-wrap: wrap; gap: 6px; margin: 0; padding: 0; list-style: none; }
+.copy-preview-chip {
+  padding: 3px 8px; border: 1px solid var(--border); border-radius: var(--radius-pill);
+  font-size: var(--text-xs); color: var(--text-muted);
+}
+.copy-preview-chip.exists { opacity: 0.45; text-decoration: line-through; }
+
+/* Toast sits below the dialog layer so a dialog is never un-dismissable. */
+.error-banner-toast { max-width: min(30rem, calc(100vw - 2rem)); z-index: 40; }
+
+@media (prefers-reduced-motion: reduce) {
+  .sync-status-icon.is-syncing { animation: none; }
+}
+
+@media (max-width: 560px) {
+  .week-day > span:first-child { font-size: var(--text-xs); }
+  .item-note-state { display: none; }
+  .recent-progress-legend { gap: var(--space-2xs) var(--space-xs); }
+}
+
 @media (forced-colors: active) {
   .ring-track { stroke: GrayText; }
   .ring-value { stroke: Highlight; }
   .week-day[aria-pressed='true'] { outline: 2px solid Highlight; }
+  .week-day.plan-partial .week-day-marker { background: CanvasText; }
+  .week-day.plan-zero .week-day-marker { box-shadow: inset 0 0 0 1.6px CanvasText; }
+  .today-progress-seg { border: 1px solid CanvasText; background: Canvas; }
+  .today-progress-seg.complete { background: CanvasText; }
+  .recent-progress-stack { border: 1px solid CanvasText; }
+  .recent-progress-fill { background: CanvasText; }
+  .legend-swatch-plan, .legend-swatch-none { border: 1px solid CanvasText; background: Canvas; }
 }

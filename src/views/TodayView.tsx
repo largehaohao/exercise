@@ -4,10 +4,11 @@ import { Icon } from '../components/Icon'
 import { AddFromLibraryModal } from '../components/today/AddFromLibraryModal'
 import { CopyTemplateModal } from '../components/today/CopyTemplateModal'
 import { SortableSessionList } from '../components/today/SortableSessionList'
-import { WeekDateStrip } from '../components/today/WeekDateStrip'
+import { WeekDateStrip, type WeekDayProgress } from '../components/today/WeekDateStrip'
 import { getDb, type TrainingDB } from '../db/database'
 import type { Session, SessionItem } from '../db/types'
 import * as sessionsRepo from '../db/sessionsRepo'
+import { listSessionsWithProgress } from '../db/stats'
 import { useMutation, useReportUndo } from '../lib/errors'
 import { formatYmdShort, isYmd, shiftYmd, todayYmd } from '../lib/dates'
 
@@ -47,6 +48,27 @@ function showGdongLink(): boolean {
   return host === 'localhost' || host === '127.0.0.1'
 }
 
+/** The empty state names the day it is talking about: an empty today invites a
+ *  session, an empty future day invites planning, an empty past day invites
+ *  going back to today. */
+function emptyCopy(date: string) {
+  const today = todayYmd()
+  if (date === today)
+    return {
+      title: '开始今天的训练',
+      body: '从动作库添加项目，或复用一份模板来快速开始。',
+    }
+  if (date > today)
+    return {
+      title: '安排未来的训练',
+      body: '提前把动作安排好，训练当天可以直接开始。',
+    }
+  return {
+    title: '这一天没有训练记录',
+    body: '补记已经完成的训练，或者回到今天继续。',
+  }
+}
+
 export function TodayView(props: {
   date: string
   onDateChange: (date: string) => void
@@ -62,6 +84,7 @@ export function TodayView(props: {
   const [selecting, setSelecting] = useState(false)
   const [selectedIds, setSelectedIds] = useState<Set<number>>(new Set())
   const [tick, setTick] = useState(0)
+  const [plan, setPlan] = useState<Record<string, WeekDayProgress>>({})
 
   const refresh = useCallback(() => setTick((t) => t + 1), [])
   const run = useMutation()
@@ -107,8 +130,62 @@ export function TodayView(props: {
     })
   }, [items])
 
+  // The week strip reports what each day actually holds, so it is re-read on
+  // every change to the session data.
+  useEffect(() => {
+    let cancelled = false
+    ;(async () => {
+      try {
+        const rows = await listSessionsWithProgress(db)
+        const next: Record<string, WeekDayProgress> = {}
+        for (const row of rows) {
+          next[row.session.date] = { completed: row.completed, total: row.total }
+        }
+        if (!cancelled) setPlan(next)
+      } catch {
+        if (!cancelled) setPlan({})
+      }
+    })()
+    return () => {
+      cancelled = true
+    }
+  }, [db, tick, props.date])
+
+  // Arrow keys move by a day, which is the verb the date control is for.
+  // Fields and open dialogs keep their own arrow keys.
+  useEffect(() => {
+    function onKeyDown(event: KeyboardEvent) {
+      if (event.defaultPrevented) return
+      if (event.altKey || event.ctrlKey || event.metaKey) return
+      if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return
+      const target = event.target
+      if (!(target instanceof HTMLElement)) return
+      // An open dialog owns the keyboard, whether or not focus is inside it.
+      if (document.querySelector('[role="dialog"]')) return
+      if (
+        target.matches('input, textarea, select, [contenteditable="true"]')
+      )
+        return
+      event.preventDefault()
+      props.onDateChange(shiftYmd(props.date, event.key === 'ArrowLeft' ? -1 : 1))
+    }
+    window.addEventListener('keydown', onKeyDown)
+    return () => window.removeEventListener('keydown', onKeyDown)
+  }, [props.date])
+
   const progress = sessionsRepo.getSessionProgress(items)
   const isToday = props.date === todayYmd()
+  const groupProgress = useMemo(() => {
+    const map = new Map<string, { completed: number; total: number }>()
+    for (const item of items) {
+      const key = item.categoryName || '未分组'
+      const entry = map.get(key) ?? { completed: 0, total: 0 }
+      entry.total += 1
+      if (item.completed) entry.completed += 1
+      map.set(key, entry)
+    }
+    return [...map.entries()]
+  }, [items])
   const existingExerciseIds = useMemo(
     () =>
       items
@@ -238,33 +315,39 @@ export function TodayView(props: {
           <span className="today-progress-label">完成进度</span>
           <strong>已完成 {progress.completed} / {progress.total}</strong>
           <div
-            className="today-progress-track"
+            className="today-progress-groups"
             role="progressbar"
             aria-valuemin={0}
             aria-valuemax={Math.max(progress.total, 1)}
             aria-valuenow={progress.completed}
             aria-label={`${isToday ? '今日' : formatYmdShort(props.date)}完成进度`}
           >
-            <span
-              className={
-                progress.total > 0 && progress.completed === progress.total
-                  ? 'today-progress-fill complete'
-                  : 'today-progress-fill'
-              }
-              style={{
-                width:
-                  progress.total === 0
-                    ? '0%'
-                    : `${Math.round((progress.completed / progress.total) * 100)}%`,
-              }}
-            />
+            {groupProgress.map(([name, group]) => (
+              <span
+                key={name}
+                aria-hidden="true"
+                className={
+                  group.total > 0 && group.completed === group.total
+                    ? 'today-progress-seg complete'
+                    : 'today-progress-seg'
+                }
+                style={{
+                  flexGrow: group.total,
+                  flexBasis: 0,
+                  ['--seg' as string]: `${Math.round(
+                    (group.completed / group.total) * 100,
+                  )}%`,
+                }}
+                title={`${name} 完成 ${group.completed} / ${group.total}`}
+              />
+            ))}
           </div>
           <span className="today-progress-hint">
             {progress.total === 0
               ? '从动作库开始创建训练'
               : progress.completed === progress.total
-              ? `${isToday ? '今天' : '这一天'}的计划已完成`
-                : '继续保持节奏'}
+                ? `${isToday ? '今天' : '这一天'}的计划已完成`
+                : `分段对应各分组完成量 · 还剩 ${progress.total - progress.completed} 项`}
           </span>
           </div>
         </div>
@@ -308,6 +391,12 @@ export function TodayView(props: {
             >
               <Icon name="chevronRight" size={18} />
             </button>
+            {/* Keyboard shortcut, advertised where the control it belongs to is. */}
+            <span className="date-hint" aria-hidden="true">
+              <kbd>←</kbd>
+              <kbd>→</kbd>
+              切换日期
+            </span>
           </div>
         </div>
         {items.length > 0 ? (
@@ -357,15 +446,19 @@ export function TodayView(props: {
         ) : null}
       </div>
 
-      <WeekDateStrip date={props.date} onDateChange={props.onDateChange} />
+      <WeekDateStrip
+        date={props.date}
+        onDateChange={props.onDateChange}
+        plan={plan}
+      />
 
       {items.length === 0 ? (
         <div className="today-empty">
           <span className="empty-icon" aria-hidden>
             <Icon name="dumbbell" size={28} />
           </span>
-          <h2>{isToday ? '开始今天的训练' : '开始这一天的训练'}</h2>
-          <p>从动作库添加项目，或复用一份模板来快速开始。</p>
+          <h2>{emptyCopy(props.date).title}</h2>
+          <p>{emptyCopy(props.date).body}</p>
           <div className="empty-ctas">
             <SessionCtas
               mutatingDisabled={props.mutatingDisabled}
@@ -419,6 +512,7 @@ export function TodayView(props: {
           date={props.date}
           sessionId={session.id!}
           hasItems={items.length > 0}
+          existingExerciseIds={existingExerciseIds}
           mutatingDisabled={props.mutatingDisabled}
         />
       ) : null}

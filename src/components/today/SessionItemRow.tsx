@@ -22,8 +22,10 @@ export function SessionItemRow(props: {
 }) {
   const { item } = props
   const [noteDraft, setNoteDraft] = useState(item.note ?? '')
+  const [saved, setSaved] = useState(false)
   const committed = useRef(item.note ?? '')
   const draftRef = useRef(noteDraft)
+  const savedTimer = useRef(0)
   draftRef.current = noteDraft
   const onNoteChangeRef = useRef(props.onNoteChange)
   onNoteChangeRef.current = props.onNoteChange
@@ -42,9 +44,16 @@ export function SessionItemRow(props: {
     committed.current = value
     try {
       await onNoteChangeRef.current(value)
+      markSaved()
     } catch {
       committed.current = previous
     }
+  }
+
+  function markSaved() {
+    setSaved(true)
+    window.clearTimeout(savedTimer.current)
+    savedTimer.current = window.setTimeout(() => setSaved(false), 1400)
   }
 
   useEffect(() => {
@@ -57,6 +66,7 @@ export function SessionItemRow(props: {
 
   useEffect(() => {
     return () => {
+      window.clearTimeout(savedTimer.current)
       const value = draftRef.current
       if (value === committed.current) return
       committed.current = value
@@ -117,13 +127,25 @@ export function SessionItemRow(props: {
       <input
         type="text"
         className={noteDraft ? 'item-note filled' : 'item-note'}
+        data-saved={saved ? 'true' : undefined}
         placeholder="备注"
         value={noteDraft}
         disabled={props.mutatingDisabled}
         onChange={(e) => setNoteDraft(e.target.value)}
         onBlur={() => void commitNote(noteDraft)}
+        onKeyDown={(e) => {
+          // Enter means "I am done with this note", and blur is what commits
+          // it — the row is dense enough that it should not look multiline.
+          if (e.key === 'Enter') {
+            e.preventDefault()
+            e.currentTarget.blur()
+          }
+        }}
         aria-label={`${item.name} 备注`}
       />
+      <span className="item-note-state" aria-live="polite">
+        {saved ? '已保存' : ''}
+      </span>
       {!props.selecting ? (
         <button
           type="button"

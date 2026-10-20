@@ -11,6 +11,10 @@ export type SessionProgressRow = {
 export type RecentProgressPoint = {
   date: string
   rate: number | null
+  /** Items scheduled that day, so an 8-item 50% day can be told apart from a
+   *  2-item 50% day. Zero means nothing was scheduled. */
+  planned: number
+  completed: number
 }
 
 function shiftDate(ymd: string, deltaDays: number): string {
@@ -86,10 +90,16 @@ export function recentProgress(
   asOfDate: string,
   days = 7,
 ): RecentProgressPoint[] {
-  const byDate = new Map(rows.map((row) => [row.session.date, row.rate]))
+  const byDate = new Map(rows.map((row) => [row.session.date, row]))
   return Array.from({ length: days }, (_, index) => {
     const date = shiftDate(asOfDate, index - days + 1)
-    return { date, rate: byDate.get(date) ?? null }
+    const row = byDate.get(date)
+    return {
+      date,
+      rate: row ? row.rate : null,
+      planned: row?.total ?? 0,
+      completed: row?.completed ?? 0,
+    }
   })
 }
 

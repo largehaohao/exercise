@@ -1,5 +1,27 @@
 [
   {
+    "date": "2026-10-20",
+    "macrostructure": "Workbench",
+    "theme": "graphite / sport green (locked DESIGN.md)",
+    "enrichment": "none",
+    "brief": "Propagated the refined prototype’s UI format into the shipped React app: per-group progress segments, plan-aware week dots, plan-vs-completion history chart, sticky date toolbar, copy preview with duplicate math, sync status as a button, note autosave cue, arrow-key date navigation, 12px floor, 44px targets, reduced-motion reset.",
+    "scope": "app (src/sport.css + views/components)",
+    "nav": "persistent desktop rail / labeled mobile bottom navigation (unchanged)",
+    "theme_axes": "graphite / bold sans / lime green",
+    "stamp": "genre: modern-minimal · designed-as-app"
+  },
+  {
+    "date": "2026-10-20",
+    "macrostructure": "Workbench",
+    "theme": "graphite / sport green (locked DESIGN.md)",
+    "enrichment": "none",
+    "brief": "Refine UI/UX of the single-file 工作台 prototype: plan-aware week strip, per-group progress segments, real drag + keyboard reorder, inline library edit, search clear affordances, copy previews, honest sync state, 44px hit areas.",
+    "scope": "prototype (daily-training-workbench.html)",
+    "nav": "persistent desktop rail / labeled mobile bottom navigation (unchanged)",
+    "theme_axes": "graphite / bold sans / lime green",
+    "stamp": "genre: modern-minimal · designed-as-app"
+  },
+  {
     "date": "2026-10-08",
     "macrostructure": "Workbench",
     "theme": "graphite / sport green",

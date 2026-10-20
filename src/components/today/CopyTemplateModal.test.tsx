@@ -138,3 +138,71 @@ describe('CopyTemplateModal', () => {
     expect(await templatesRepo.listTemplates(db)).toHaveLength(0)
   })
 })
+
+  it('previews what the copy will add and marks what the day already holds', async () => {
+    const user = userEvent.setup()
+    const db = createDb('test-copy-modal')
+    await db.open()
+    const exercises = await db.exercises.toArray()
+    const source = await sessionsRepo.getOrCreateSession(db, '2026-07-28')
+    await sessionsRepo.addExercisesToSession(db, source.id!, [
+      exercises[0].id!,
+      exercises[1].id!,
+    ])
+    const target = await sessionsRepo.getOrCreateSession(db, '2026-07-29')
+    await sessionsRepo.addExercisesToSession(db, target.id!, [exercises[0].id!])
+
+    render(
+      <CopyTemplateModal
+        open
+        onClose={() => {}}
+        onApplied={() => {}}
+        db={db}
+        date="2026-07-29"
+        sessionId={target.id!}
+        hasItems
+        existingExerciseIds={[exercises[0].id!]}
+        mutatingDisabled={false}
+      />,
+    )
+
+    await user.click(await screen.findByRole('button', { name: /7月28日/ }))
+
+    const summary = await screen.findByRole('region', { name: '复制预览' })
+    expect(summary).toHaveTextContent('已存在 1 项将自动跳过')
+    expect(summary).toHaveTextContent('将新增 1 项')
+    expect(summary.querySelectorAll('.copy-preview-chip.exists')).toHaveLength(1)
+
+    const confirm = screen.getByRole('button', { name: '复制 1 项' })
+    expect(confirm).toBeEnabled()
+  })
+
+  it('disables the action when the source adds nothing new', async () => {
+    const user = userEvent.setup()
+    const db = createDb('test-copy-modal')
+    await db.open()
+    const exercises = await db.exercises.toArray()
+    const source = await sessionsRepo.getOrCreateSession(db, '2026-07-25')
+    await sessionsRepo.addExercisesToSession(db, source.id!, [exercises[0].id!])
+    const target = await sessionsRepo.getOrCreateSession(db, '2026-07-26')
+    await sessionsRepo.addExercisesToSession(db, target.id!, [exercises[0].id!])
+
+    render(
+      <CopyTemplateModal
+        open
+        onClose={() => {}}
+        onApplied={() => {}}
+        db={db}
+        date="2026-07-26"
+        sessionId={target.id!}
+        hasItems
+        existingExerciseIds={[exercises[0].id!]}
+        mutatingDisabled={false}
+      />,
+    )
+
+    await user.click(await screen.findByRole('button', { name: /7月25日/ }))
+    const summary = await screen.findByRole('region', { name: '复制预览' })
+    expect(summary).toHaveTextContent('已存在 1 项将自动跳过')
+    expect(screen.getByRole('button', { name: '应用' })).toBeDisabled()
+  })

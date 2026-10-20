@@ -1,59 +1,79 @@
 import type { RecentProgressPoint } from '../../db/stats'
-import { formatPercent } from '../../lib/format'
+import { formatYmdShort } from '../../lib/dates'
 
-const GRIDLINES = [100, 50, 0]
+const LEGEND = [
+  { key: 'done', label: '已完成' },
+  { key: 'plan', label: '已安排 · 未完成' },
+  { key: 'zero', label: '已记录 · 0%' },
+  { key: 'none', label: '未安排训练' },
+] as const
 
+/**
+ * Height encodes how much was scheduled, the fill encodes how much was
+ * completed. A completion-rate-only bar made an 8-item 50% day look the same
+ * as a 2-item 50% day, which is not the same training day.
+ */
 export function RecentProgressChart(props: { points: RecentProgressPoint[] }) {
+  const maxPlanned = Math.max(1, ...props.points.map((point) => point.planned))
+
   return (
     <section className="recent-progress" aria-labelledby="recent-progress-title">
       <div className="recent-progress-header">
         <div>
-          <h2 id="recent-progress-title">近 7 天完成率</h2>
+          <h2 id="recent-progress-title">近 7 天完成量</h2>
+          <p className="recent-progress-note">柱高表示当天的安排量，实心部分表示完成。</p>
         </div>
-        <span>有训练的日期才计入统计</span>
+        <ul className="recent-progress-legend" aria-label="图表图例">
+          {LEGEND.map((item) => (
+            <li key={item.key}>
+              <span className={`legend-swatch legend-swatch-${item.key}`} aria-hidden="true" />
+              {item.label}
+            </li>
+          ))}
+        </ul>
       </div>
       <div className="recent-progress-plot">
-        <div className="recent-progress-axis" aria-hidden="true">
-          {GRIDLINES.map((value) => (
-            <span key={value}>{value}%</span>
-          ))}
-        </div>
         <div className="recent-progress-grid">
-          {GRIDLINES.map((value) => (
-            <span
-              key={value}
-              className="recent-progress-gridline"
-              aria-hidden="true"
-            />
-          ))}
           <div className="recent-progress-bars">
             {props.points.map((point) => {
-              const [, month, day] = point.date.split('-')
-              const untrained = point.rate == null
+              const scheduled = point.planned > 0
               return (
                 <div key={point.date} className="recent-progress-day">
                   <span className="recent-progress-column">
-                    {/* Untrained days render a full-height hatched track so they
-                        read as "no data" rather than as a 0% result. */}
-                    <span
-                      className={
-                        untrained
-                          ? 'recent-progress-bar empty'
-                          : 'recent-progress-bar'
-                      }
-                      style={{
-                        height: untrained
-                          ? '100%'
-                          : `${Math.max(2, point.rate! * 100)}%`,
-                      }}
-                      aria-label={`${Number(month)}月${Number(day)}日 ${
-                        untrained ? '未训练' : formatPercent(point.rate!)
-                      }`}
-                      role="img"
-                    />
+                    {scheduled ? (
+                      <span
+                        className={
+                          point.completed === point.planned
+                            ? 'recent-progress-stack complete'
+                            : 'recent-progress-stack'
+                        }
+                        style={{
+                          height: `${Math.max(6, Math.round((point.planned / maxPlanned) * 100))}%`,
+                        }}
+                        role="img"
+                        aria-label={`${formatYmdShort(point.date)} 计划 ${point.planned} 项 · 完成 ${point.completed} 项`}
+                      >
+                        <span
+                          className="recent-progress-fill"
+                          aria-hidden="true"
+                          style={{
+                            height: `${Math.round((point.completed / point.planned) * 100)}%`,
+                          }}
+                        />
+                      </span>
+                    ) : (
+                      /* Days with nothing scheduled read as "no data" at a
+                         fraction of the contrast, never as a 0% result. */
+                      <span
+                        className="recent-progress-bar empty"
+                        style={{ height: '100%' }}
+                        role="img"
+                        aria-label={`${formatYmdShort(point.date)} 未安排训练`}
+                      />
+                    )}
                   </span>
                   <span className="recent-progress-label">
-                    {Number(month)}/{Number(day)}
+                    {formatYmdShort(point.date)}
                   </span>
                 </div>
               )

@@ -28,7 +28,9 @@ function syncText(state: SyncState): string | null {
 }
 
 /** Surfaces sync state in the shell so it is not hidden behind the account
- *  panel — users otherwise had no way to tell local from synced. */
+ *  panel — users otherwise had no way to tell local from synced. It is always
+ *  a button: the status is the label and tapping it is how you read the detail.
+ *  DESIGN.md bans status-only chips with no verb. */
 function SyncStatus(props: {
   state: SyncState
   onOpenAccount?: () => void
@@ -39,9 +41,10 @@ function SyncStatus(props: {
     props.state.status === 'error' || props.state.status === 'conflict'
       ? 'warn'
       : 'ok'
-  const interactive =
-    Boolean(props.onOpenAccount) &&
-    (props.state.status === 'conflict' || props.state.status === 'error')
+  const interactive = Boolean(props.onOpenAccount)
+  const iconClass = `sync-status-icon${
+    props.state.status === 'syncing' ? ' is-syncing' : ''
+  }`
   return (
     <p
       className={`sync-status sync-status-${tone}${interactive ? ' sync-status-action' : ''}`}
@@ -51,7 +54,7 @@ function SyncStatus(props: {
           ? `${props.state.message}（更改已保存在本机，联网后会自动上传）`
           : props.state.status === 'conflict'
             ? '打开账号面板以选择保留云端或本机'
-            : undefined
+            : '打开账号与同步'
       }
     >
       {interactive ? (
@@ -60,14 +63,14 @@ function SyncStatus(props: {
           className="sync-status-button"
           onClick={props.onOpenAccount}
         >
-          <span className="sync-status-icon" aria-hidden="true">
+          <span className={iconClass} aria-hidden="true">
             <Icon name="cloud" size={13} />
           </span>
           <span className="sync-status-text">{text}</span>
         </button>
       ) : (
         <>
-          <span className="sync-status-icon" aria-hidden="true">
+          <span className={iconClass} aria-hidden="true">
             <Icon name="cloud" size={13} />
           </span>
           <span className="sync-status-text">{text}</span>

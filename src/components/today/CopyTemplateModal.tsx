@@ -1,7 +1,7 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { ConfirmDialog } from '../ConfirmDialog'
 import type { TrainingDB } from '../../db/database'
-import type { Template } from '../../db/types'
+import type { SessionItem, Template } from '../../db/types'
 import * as templatesRepo from '../../db/templatesRepo'
 import { useMutation } from '../../lib/errors'
 import { useModal } from '../../lib/useModal'
@@ -20,6 +20,8 @@ export function CopyTemplateModal(props: {
   date: string
   sessionId: number
   hasItems: boolean
+  /** Exercise ids the target day already holds; drives the copy preview. */
+  existingExerciseIds?: number[]
   mutatingDisabled: boolean
 }) {
   const [tab, setTab] = useState<Tab>('copy')
@@ -38,8 +40,38 @@ export function CopyTemplateModal(props: {
   const [recentSessions, setRecentSessions] = useState<
     { date: string; completed: number; total: number }[]
   >([])
+  const [sourceItems, setSourceItems] = useState<SessionItem[]>([])
   const run = useMutation()
   const modalRef = useModal(props.open, props.onClose)
+
+  // The preview reads the source list, so it is fetched as the source changes.
+  useEffect(() => {
+    if (!props.open || tab !== 'copy' || !sourceDate) {
+      setSourceItems([])
+      return
+    }
+    let cancelled = false
+    ;(async () => {
+      try {
+        const session = await props.db.sessions
+          .where('date')
+          .equals(sourceDate)
+          .first()
+        const items = session
+          ? await props.db.sessionItems
+              .where('sessionId')
+              .equals(session.id!)
+              .toArray()
+          : []
+        if (!cancelled) setSourceItems(items)
+      } catch {
+        if (!cancelled) setSourceItems([])
+      }
+    })()
+    return () => {
+      cancelled = true
+    }
+  }, [props.open, props.db, tab, sourceDate])
 
   useEffect(() => {
     if (!props.open) return
@@ -84,6 +116,46 @@ export function CopyTemplateModal(props: {
     }
   }, [props.open, props.db])
 
+  const activeTemplate =
+    templates.find((t) => t.id === templateId) ?? null
+
+  /** Shows what is about to land on this day before the user commits. The
+   *  apply paths skip exercises the day already holds, so an 8-item template
+   *  onto a day that already has six of them adds two, not eight. */
+  const preview = useMemo(() => {
+    const existing = new Set(props.existingExerciseIds ?? [])
+    const entries =
+      tab === 'copy'
+        ? sourceItems.map((item) => ({
+            key: item.id ?? item.name,
+            name: item.name,
+            exerciseId: item.exerciseId,
+          }))
+        : tab === 'apply' && activeTemplate
+          ? activeTemplate.items.map((item) => ({
+              key: item.exerciseId,
+              name: item.nameSnapshot,
+              exerciseId: item.exerciseId,
+            }))
+          : []
+    if (entries.length === 0) return null
+    const duplicate =
+      mode === 'overwrite'
+        ? 0
+        : entries.filter(
+            (entry) => entry.exerciseId != null && existing.has(entry.exerciseId),
+          ).length
+    return {
+      source:
+        tab === 'copy'
+          ? `来自 ${formatYmdShort(sourceDate)}`
+          : `模板「${activeTemplate?.name ?? ''}」`,
+      total: entries.length,
+      duplicate,
+      added: entries.length - duplicate,
+      entries,
+    }
+  }, [tab, sourceItems, activeTemplate, mode, sourceDate, props.existingExerciseIds])
   if (!props.open) return null
 
   async function handleCopyOrApply(action: 'copy' | 'apply') {
@@ -343,6 +415,35 @@ export function CopyTemplateModal(props: {
           </div>
         )}
 
+        {preview ? (
+          <section className="copy-preview" aria-label="复制预览">
+            <p className="copy-preview-summary">
+              {preview.source} · {preview.total} 项
+              {preview.duplicate > 0
+                ? ` · 已存在 ${preview.duplicate} 项将自动跳过`
+                : ''}
+              {` · 将新增 `}
+              <strong>{preview.added}</strong> 项
+            </p>
+            <ul className="copy-preview-chips">
+              {preview.entries.map((entry) => (
+                <li
+                  key={entry.key}
+                  className={
+                    mode !== 'overwrite' &&
+                    entry.exerciseId != null &&
+                    (props.existingExerciseIds ?? []).includes(entry.exerciseId)
+                      ? 'copy-preview-chip exists'
+                      : 'copy-preview-chip'
+                  }
+                >
+                  {entry.name}
+                </li>
+              ))}
+            </ul>
+          </section>
+        ) : null}
+
         {notice ? <p className="notice">{notice}</p> : null}
         </div>
 
@@ -367,11 +468,19 @@ export function CopyTemplateModal(props: {
               type="button"
               disabled={
                 props.mutatingDisabled ||
-                (tab === 'copy' ? !sourceDate : templateId == null)
+                (tab === 'copy' ? !sourceDate : templateId == null) ||
+                preview?.added === 0
+              }
+              title={
+                preview?.added === 0
+                  ? '这一天的清单已经包含这些动作'
+                  : undefined
               }
               onClick={() => requestApply(tab === 'copy' ? 'copy' : 'apply')}
             >
-              应用
+              {preview && preview.added > 0
+                ? `${tab === 'copy' ? '复制' : '套用'} ${preview.added} 项`
+                : '应用'}
             </button>
           )}
         </div>

@@ -233,3 +233,118 @@ describe('TodayView', () => {
     expect(screen.getByRole('button', { name: '选择' })).toBeInTheDocument()
   })
 })
+
+  it('draws one progress segment per category', async () => {
+    const db = createDb('test-today-view')
+    await db.open()
+    const session = await sessionsRepo.getOrCreateSession(db, '2026-07-29')
+    const cats = await db.categories.toArray()
+    const first = await db.exercises
+      .where('categoryId')
+      .equals(cats[0].id!)
+      .limit(2)
+      .toArray()
+    const second = await db.exercises
+      .where('categoryId')
+      .equals(cats[1].id!)
+      .first()
+    await sessionsRepo.addExercisesToSession(db, session.id!, [
+      first[0].id!,
+      first[1].id!,
+      second!.id!,
+    ])
+    const items = await sessionsRepo.listSessionItems(db, session.id!)
+    await sessionsRepo.setItemCompleted(db, items[0].id!, true)
+
+    render(
+      <TodayView
+        db={db}
+        date="2026-07-29"
+        onDateChange={() => {}}
+        mutatingDisabled={false}
+      />,
+    )
+
+    const bar = await screen.findByRole('progressbar')
+    expect(await screen.findByText(/已完成 1 \/ 3/)).toBeInTheDocument()
+    // One segment per category, sized by how many items that category holds.
+    expect(bar.querySelectorAll('.today-progress-seg')).toHaveLength(2)
+    expect(bar).toHaveAttribute('aria-valuenow', '1')
+    expect(bar).toHaveAttribute('aria-valuemax', '3')
+  })
+
+  it('moves by a day with the arrow keys, but not while typing in a field', async () => {
+    const user = userEvent.setup()
+    const db = createDb('test-today-view')
+    await db.open()
+    const session = await sessionsRepo.getOrCreateSession(db, '2026-07-29')
+    const ex = await db.exercises.toCollection().first()
+    await sessionsRepo.addExercisesToSession(db, session.id!, [ex!.id!])
+    const dates: string[] = []
+
+    render(
+      <TodayView
+        db={db}
+        date="2026-07-29"
+        onDateChange={(date) => dates.push(date)}
+        mutatingDisabled={false}
+      />,
+    )
+
+    await screen.findByText(ex!.name)
+    await user.keyboard('{ArrowLeft}')
+    expect(dates).toEqual(['2026-07-28'])
+
+    const note = await screen.findByLabelText(`${ex!.name} 备注`)
+    await user.click(note)
+    await user.keyboard('{ArrowRight}')
+    expect(dates).toEqual(['2026-07-28'])
+  })
+
+  it('leaves the day alone while a dialog is open', async () => {
+    const user = userEvent.setup()
+    const db = createDb('test-today-view')
+    await db.open()
+    const session = await sessionsRepo.getOrCreateSession(db, '2026-07-29')
+    const ex = await db.exercises.toCollection().first()
+    await sessionsRepo.addExercisesToSession(db, session.id!, [ex!.id!])
+    const dates: string[] = []
+
+    render(
+      <TodayView
+        db={db}
+        date="2026-07-29"
+        onDateChange={(date) => dates.push(date)}
+        mutatingDisabled={false}
+      />,
+    )
+
+    await screen.findByText(ex!.name)
+    await user.click(screen.getByRole('button', { name: '从库添加' }))
+    await screen.findByRole('dialog', { name: '从库添加' })
+
+    await user.keyboard('{ArrowLeft}')
+    expect(dates).toEqual([])
+
+    await user.click(screen.getByRole('button', { name: '取消' }))
+    await user.keyboard('{ArrowLeft}')
+    expect(dates).toEqual(['2026-07-28'])
+  })
+
+  it('names an empty future day as planning, not as today', async () => {
+    const db = createDb('test-today-view')
+    await db.open()
+
+    render(
+      <TodayView
+        db={db}
+        date="2099-01-01"
+        onDateChange={() => {}}
+        mutatingDisabled={false}
+      />,
+    )
+
+    expect(
+      await screen.findByRole('heading', { name: '安排未来的训练' }),
+    ).toBeInTheDocument()
+  })

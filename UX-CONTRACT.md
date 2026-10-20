@@ -91,6 +91,9 @@ This contract records observable product behavior for the multi-screen 每日训
 - **Responsive table strategy:** History records stack their progress bar under date/count/rate at narrow widths; session rows wrap notes to a full-width line while editing. No action or status is silently removed.
 - **Truncation/full-value access:** Important names wrap where possible; single-line truncation is only used for compact account metadata and full identity remains in the accessible name/nearby copy.
 - **Focus restoration and sticky-obstruction policy:** Modal triggers regain focus on close; Escape closes the topmost layer; no sticky page control may cover focused content.
+- **Date navigation:** `←`/`→` step the training day by one when focus is not inside a field and no dialog is open; inside 本周 the same keys move between days and focus follows the new day. The shortcut is advertised on the date control itself.
+- **Week strip semantics:** Each day dot reports that day’s own record: solid = every scheduled item done, ring = completion share, warning outline = recorded with nothing completed, no dot = nothing scheduled. Accessible names append `完成 n / m`; a day never implies progress it does not have.
+- **Progress encodings:** The ring and the per-group segments show the same session from two angles — overall share, and one segment per category sized by that category’s item count. The history chart encodes scheduled volume in bar height and completion in its fill; days with nothing scheduled render as a hatched “no data” track, never as a 0% result.
 
 ## Overlays and feedback
 
@@ -101,6 +104,8 @@ This contract records observable product behavior for the multi-screen 每日训
 - **Tooltip delay/dismissal:** Native `title` is reserved for supplemental icon actions; accessible names never depend on hover. Critical instructions stay visible.
 - **Unsaved-changes behavior:** Inline editors and search are lightweight transient state; Escape/取消 discards them. If a multi-step form or router is introduced, use the app-owned “继续编辑 / 放弃” guard before navigation.
 - **Layer/z-index contract:** application banner 30, toast 40, modal backdrop/dialog 20/implicit dialog layer; nested confirmations are portal-mounted and topmost focus-managed.
+- **Copy/apply preview:** 复制/模板 names the source, the item count, how many items the day already holds and will skip, and how many will be added; the confirm label carries that number and is disabled when nothing would be added.
+- **Note autosave cue:** 备注 commits on debounce and on blur (`Enter` blurs), marks the field as saved for a moment, and announces 已保存 through a live region; it does not raise a toast.
 
 ## Async and resilience
 
