@@ -77,3 +77,40 @@ final class HistoryChartTests: XCTestCase {
         XCTAssertGreaterThanOrEqual(height, 6)
     }
 }
+
+final class SessionProgressGroupTests: XCTestCase {
+    private func slice(_ category: String, _ group: String, _ done: Bool) -> SessionSlice {
+        SessionSlice(categoryName: category, groupLabel: group, completed: done)
+    }
+
+    func testSingleCategoryBreaksDownByTrainingGroup() {
+        let groups = SessionProgressGroups.make([
+            slice("脚踝", "放松", true),
+            slice("脚踝", "放松", false),
+            slice("脚踝", "拉伸", false),
+        ])
+        XCTAssertEqual(groups, [
+            GroupProgress(name: "放松", completed: 1, total: 2),
+            GroupProgress(name: "拉伸", completed: 0, total: 1),
+        ])
+    }
+
+    func testSeveralCategoriesStayOneSegmentEach() {
+        let groups = SessionProgressGroups.make([
+            slice("脚踝", "放松", true),
+            slice("核心", "力量", false),
+            slice("核心", "力量", true),
+        ])
+        XCTAssertEqual(groups.map(\.name), ["脚踝", "核心"])
+        XCTAssertEqual(groups[1].completed, 1)
+        XCTAssertEqual(groups[1].total, 2)
+    }
+
+    func testCompletedRunMergesOnlyNeighbours() {
+        XCTAssertEqual(CompletedRun.edge(completed: true, previous: false, next: false), .single)
+        XCTAssertEqual(CompletedRun.edge(completed: true, previous: false, next: true), .start)
+        XCTAssertEqual(CompletedRun.edge(completed: true, previous: true, next: true), .middle)
+        XCTAssertEqual(CompletedRun.edge(completed: true, previous: true, next: false), .end)
+        XCTAssertEqual(CompletedRun.edge(completed: false, previous: true, next: true), .none)
+    }
+}

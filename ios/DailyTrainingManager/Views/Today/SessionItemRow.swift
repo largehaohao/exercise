@@ -1,10 +1,41 @@
 import SwiftUI
 
+/// How a completed row sits against its neighbours, so a finished run reads
+/// as one block instead of a stack of separate pills.
+enum CompletedRun: Equatable {
+    case none, single, start, middle, end
+
+    static func edge(completed: Bool, previous: Bool, next: Bool) -> CompletedRun {
+        guard completed else { return .none }
+        switch (previous, next) {
+        case (false, false): return .single
+        case (false, true): return .start
+        case (true, true): return .middle
+        case (true, false): return .end
+        }
+    }
+
+    fileprivate var shape: UnevenRoundedRectangle {
+        let radius: CGFloat = 12
+        switch self {
+        case .none, .single:
+            return UnevenRoundedRectangle(cornerRadii: .init(topLeading: radius, bottomLeading: radius, bottomTrailing: radius, topTrailing: radius), style: .continuous)
+        case .start:
+            return UnevenRoundedRectangle(cornerRadii: .init(topLeading: radius, bottomLeading: 0, bottomTrailing: 0, topTrailing: radius), style: .continuous)
+        case .middle:
+            return UnevenRoundedRectangle(cornerRadii: .init(), style: .continuous)
+        case .end:
+            return UnevenRoundedRectangle(cornerRadii: .init(topLeading: 0, bottomLeading: radius, bottomTrailing: radius, topTrailing: 0), style: .continuous)
+        }
+    }
+}
+
 struct SessionItemRow: View {
     let item: SessionItem
     let selecting: Bool
     var mutatingDisabled: Bool = false
     let isSelected: Bool
+    var completedRun: CompletedRun = .none
     let onToggleSelect: (Bool) -> Void
     let onToggleComplete: (Bool) -> Void
     let onNoteChange: (String) -> Void
@@ -53,10 +84,7 @@ struct SessionItemRow: View {
                     guard !mutatingDisabled else { return }
                     onToggleComplete(!item.completed)
                 } label: {
-                    Image(systemName: item.completed ? "checkmark.circle.fill" : "circle")
-                        .foregroundStyle(item.completed ? AppTheme.teal : AppTheme.muted)
-                        .imageScale(.large)
-                        .frame(width: 44, height: 44)
+                    CompletionMark(checked: item.completed)
                 }
                 .buttonStyle(.plain)
                 .accessibilityLabel("完成 \(item.name)")
@@ -74,7 +102,7 @@ struct SessionItemRow: View {
                         .font(.caption)
                         .foregroundStyle(.secondary)
                 }
-                TextField("备注（组数/次数等）", text: $note)
+                TextField("备注", text: $note)
                     .font(.subheadline)
                     .textFieldStyle(.plain)
                     .padding(.horizontal, 12)
@@ -112,7 +140,8 @@ struct SessionItemRow: View {
             }
         }
         .padding(.vertical, 8)
-        .listRowBackground(item.completed ? AppTheme.tealSoft : AppTheme.surface)
+        .listRowBackground(rowBackground)
+        .listRowSeparator(item.completed ? .hidden : .automatic)
         // `.task(id:)` re-runs when a recycled row is bound to a different
         // item, which `.onAppear` does not — that showed a stale note from
         // another exercise.
@@ -124,5 +153,43 @@ struct SessionItemRow: View {
             cueTask?.cancel()
             commit()
         }
+    }
+
+    private var rowBackground: some View {
+        let run = selecting ? CompletedRun.none : completedRun
+        return ZStack(alignment: .leading) {
+            run.shape
+                .fill(run == .none ? AppTheme.surface : AppTheme.tealSoft)
+            if run != .none {
+                Rectangle()
+                    .fill(AppTheme.teal)
+                    .frame(width: 3)
+            }
+        }
+    }
+}
+
+/// Raised square that fills accent with dark-ink tick. The 44pt frame is the
+/// tap target; the mark itself stays a compact control.
+private struct CompletionMark: View {
+    let checked: Bool
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    var body: some View {
+        ZStack {
+            RoundedRectangle(cornerRadius: 7, style: .continuous)
+                .fill(checked ? AppTheme.teal : Color.clear)
+            RoundedRectangle(cornerRadius: 7, style: .continuous)
+                .stroke(checked ? AppTheme.teal : AppTheme.muted, lineWidth: 1.5)
+            if checked {
+                Image(systemName: "checkmark")
+                    .font(.system(size: 12, weight: .bold))
+                    .foregroundStyle(AppTheme.onAccent)
+                    .transition(reduceMotion ? .identity : .scale.combined(with: .opacity))
+            }
+        }
+        .frame(width: 22, height: 22)
+        .frame(width: 44, height: 44)
+        .animation(reduceMotion ? nil : .snappy(duration: 0.22), value: checked)
     }
 }

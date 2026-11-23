@@ -25,6 +25,34 @@ struct SurfaceCardModifier: ViewModifier {
                 RoundedRectangle(cornerRadius: 18, style: .continuous)
                     .stroke(tint == .clear ? AppTheme.border : tint.opacity(0.26), lineWidth: 1)
             }
+            .overlay(alignment: .top) {
+                // One-pixel top highlight, matching the web cards. No drop shadow.
+                UnevenRoundedRectangle(
+                    cornerRadii: .init(topLeading: 18, bottomLeading: 0, bottomTrailing: 0, topTrailing: 18),
+                    style: .continuous
+                )
+                .stroke(AppTheme.ink.opacity(0.06), lineWidth: 1)
+                .frame(height: 18)
+            }
+    }
+}
+
+extension View {
+    /// Dark canvas plus one restrained accent wash. Child lists should hide
+    /// their own scroll background so this shows through.
+    func sportCanvas() -> some View {
+        background {
+            ZStack {
+                AppTheme.background
+                RadialGradient(
+                    colors: [AppTheme.teal.opacity(0.16), .clear],
+                    center: .topTrailing,
+                    startRadius: 0,
+                    endRadius: 460
+                )
+            }
+            .ignoresSafeArea()
+        }
     }
 }
 
@@ -149,17 +177,53 @@ struct EmptyStateCard: View {
 
 /// One category's slice of a session, used to draw progress per group
 /// instead of as one number a 12-item leg can hide.
-struct GroupProgress: Identifiable {
+struct GroupProgress: Identifiable, Equatable {
     var id: String { name }
     let name: String
     let completed: Int
     let total: Int
 }
 
+struct SessionSlice: Equatable {
+    var categoryName: String
+    var groupLabel: String
+    var completed: Bool
+}
+
+enum SessionProgressGroups {
+    /// One segment per category, sized by item count. A single-category day
+    /// breaks down by training group so the bar cannot collapse into one track.
+    static func make(_ items: [SessionSlice]) -> [GroupProgress] {
+        let categories = Set(items.map { $0.categoryName.isEmpty ? "未分组" : $0.categoryName })
+        func key(_ item: SessionSlice) -> String {
+            if categories.count > 1 {
+                return item.categoryName.isEmpty ? "未分组" : item.categoryName
+            }
+            if !item.groupLabel.isEmpty { return item.groupLabel }
+            return item.categoryName.isEmpty ? "未分组" : item.categoryName
+        }
+        var order: [String] = []
+        var buckets: [String: (completed: Int, total: Int)] = [:]
+        for item in items {
+            let name = key(item)
+            if buckets[name] == nil { order.append(name) }
+            var entry = buckets[name] ?? (completed: 0, total: 0)
+            entry.total += 1
+            if item.completed { entry.completed += 1 }
+            buckets[name] = entry
+        }
+        return order.map { name in
+            let entry = buckets[name] ?? (completed: 0, total: 0)
+            return GroupProgress(name: name, completed: entry.completed, total: entry.total)
+        }
+    }
+}
+
 /// Segments sized by each group's item count and filled by its completion,
 /// so a 12-item leg and a 2-item leg are not drawn the same length.
 struct ProgressSegments: View {
     let groups: [GroupProgress]
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         let items = max(groups.reduce(0) { $0 + $1.total }, 1)
@@ -169,18 +233,19 @@ struct ProgressSegments: View {
                     let share = geo.size.width * CGFloat(group.total) / CGFloat(items)
                     let rate = group.total > 0 ? CGFloat(group.completed) / CGFloat(group.total) : 0
                     ZStack(alignment: .leading) {
-                        Capsule().fill(AppTheme.teal.opacity(0.12))
+                        Capsule().fill(AppTheme.raised)
                         Capsule().fill(AppTheme.teal)
                             .frame(width: max(share * rate, rate > 0 ? 4 : 0))
                     }
                     .frame(width: share)
+                    .animation(reduceMotion ? nil : .easeOut(duration: 0.42), value: group.completed)
                     .accessibilityElement(children: .ignore)
                     .accessibilityLabel("\(group.name) 完成进度")
                     .accessibilityValue("\(group.completed) / \(group.total)")
                 }
             }
         }
-        .frame(height: 6)
+        .frame(height: 8)
         .accessibilityElement(children: .contain)
     }
 }
@@ -191,6 +256,7 @@ struct TrainingProgressCard: View {
     let hint: String
     var groups: [GroupProgress] = []
     @ScaledMetric(relativeTo: .title) private var ringSize = 80.0
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     private var rate: Double { total > 0 ? Double(completed) / Double(total) : 0 }
 
@@ -201,36 +267,56 @@ struct TrainingProgressCard: View {
                 Circle().trim(from: 0, to: min(max(rate, 0), 1))
                     .stroke(AppTheme.teal, style: StrokeStyle(lineWidth: 6, lineCap: .round))
                     .rotationEffect(.degrees(-90))
+                    .animation(reduceMotion ? nil : .easeOut(duration: 0.42), value: rate)
                 Text("\(Int((rate * 100).rounded()))%")
                     .font(.title3.bold()).monospacedDigit()
+                    .foregroundStyle(AppTheme.ink)
             }
             .frame(width: ringSize, height: ringSize)
             .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 8) {
-                Text("完成进度").font(.caption).foregroundStyle(AppTheme.muted)
+                Text("完成进度")
+                    .font(.caption.weight(.semibold))
+                    .foregroundStyle(AppTheme.muted)
                 Text("已完成 \(completed) / \(total)")
                     .font(.headline).monospacedDigit()
-                Text(hint).font(.caption).foregroundStyle(AppTheme.muted)
-                if groups.count > 1 {
+                    .foregroundStyle(AppTheme.ink)
+                if !groups.isEmpty {
                     ProgressSegments(groups: groups)
-                    // The segment widths carry the group sizes, so the labels
-                    // only have to name the order they appear in.
-                    HStack(spacing: 3) {
-                        ForEach(groups) { group in
-                            Text(group.name)
-                                .font(.caption)
-                                .foregroundStyle(AppTheme.muted)
-                                .lineLimit(1)
-                                .truncationMode(.tail)
-                                .frame(maxWidth: .infinity, alignment: .leading)
-                        }
-                    }
+                    ProgressLegend(groups: groups)
                 }
+                Text(hint).font(.caption).foregroundStyle(AppTheme.muted)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
         }
         .padding(20)
         .surfaceCard()
         .accessibilityElement(children: .combine)
+    }
+}
+
+/// Names every segment with the same completed/total pair the bar draws.
+struct ProgressLegend: View {
+    let groups: [GroupProgress]
+
+    var body: some View {
+        LazyVGrid(columns: [GridItem(.adaptive(minimum: 108), alignment: .leading)], spacing: 4) {
+            ForEach(groups) { group in
+                HStack(spacing: 5) {
+                    Circle()
+                        .fill(group.completed == group.total && group.total > 0 ? AppTheme.teal : AppTheme.raised)
+                        .overlay(Circle().stroke(AppTheme.border, lineWidth: 1))
+                        .frame(width: 6, height: 6)
+                    Text(group.name)
+                        .lineLimit(1)
+                    Text("\(group.completed)/\(group.total)")
+                        .monospacedDigit()
+                        .foregroundStyle(AppTheme.ink)
+                }
+                .font(.caption2)
+                .foregroundStyle(AppTheme.muted)
+            }
+        }
+        .accessibilityHidden(true)
     }
 }

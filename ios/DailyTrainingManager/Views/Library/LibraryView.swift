@@ -12,6 +12,7 @@ struct LibraryView: View {
                 }
             }
             .pickerStyle(.segmented)
+            .tint(AppTheme.teal)
             .padding()
 
             switch section {
@@ -24,7 +25,7 @@ struct LibraryView: View {
                 TemplatePanelView()
             }
         }
-        .background(AppTheme.background)
+        .sportCanvas()
     }
 }
 
@@ -88,7 +89,7 @@ struct ExerciseLibraryView: View {
                 .onMove(perform: moveCategories)
             }
             .scrollContentBackground(.hidden)
-            .background(AppTheme.background)
+            .sportCanvas()
             .navigationTitle("动作库")
             .toolbar {
                 ToolbarItem(placement: .topBarTrailing) {

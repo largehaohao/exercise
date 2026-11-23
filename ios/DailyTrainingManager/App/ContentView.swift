@@ -63,18 +63,23 @@ struct ContentView: View {
             VStack(spacing: 0) {
                 DatabaseErrorBanner()
                 if let text = syncStatusText {
-                    Button {
-                        if syncStatusIsWarning { showAccount = true }
-                    } label: {
-                        Text(text)
-                            .font(.caption.weight(.medium))
-                            .foregroundStyle(syncStatusIsWarning ? AppTheme.warm : AppTheme.teal)
-                            .padding(.vertical, 8)
-                            .frame(maxWidth: .infinity, minHeight: 44)
-                            .background(syncStatusIsWarning ? AppTheme.warmSoft : AppTheme.tealSoft)
+                    HStack {
+                        Spacer(minLength: 0)
+                        Button {
+                            showAccount = true
+                        } label: {
+                            Label(text, systemImage: syncStatusIsWarning ? "exclamationmark.icloud" : "icloud")
+                                .font(.caption.weight(.medium))
+                                .foregroundStyle(syncStatusIsWarning ? AppTheme.warm : AppTheme.teal)
+                                .padding(.horizontal, 12)
+                                .frame(minHeight: 44)
+                                .background(syncStatusIsWarning ? AppTheme.warmSoft : AppTheme.tealSoft, in: Capsule())
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityHint("打开账号与同步")
                     }
-                    .buttonStyle(.plain)
-                    .disabled(!syncStatusIsWarning)
+                    .padding(.horizontal, 16)
+                    .padding(.vertical, 6)
                 }
             }
         }

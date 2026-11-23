@@ -59,7 +59,7 @@ struct HistoryView: View {
                 .frame(maxWidth: 700)
                 .frame(maxWidth: .infinity)
             }
-            .background(AppTheme.background)
+            .sportCanvas()
             .navigationTitle("历史统计")
             .tint(AppTheme.teal)
         }
@@ -118,26 +118,29 @@ struct StatsCardsView: View {
 
     var body: some View {
         LazyVGrid(columns: Array(repeating: GridItem(.flexible()), count: dynamicTypeSize.isAccessibilitySize ? 1 : 2), spacing: 12) {
-            statCard(title: "7 日完成率", value: percent(stats.avg7))
-            statCard(title: "30 日完成率", value: percent(stats.avg30))
-            statCard(title: "训练天数", value: "\(stats.trainingDays)")
-            statCard(title: "总完成项", value: "\(stats.totalCompleted)")
+            statCard(title: "7 日完成率", value: percent(stats.avg7), hint: "近 7 天", systemImage: "chart.line.uptrend.xyaxis", highlight: true)
+            statCard(title: "30 日完成率", value: percent(stats.avg30), hint: "近 30 天", systemImage: "clock")
+            statCard(title: "训练天数", value: "\(stats.trainingDays)", hint: "有记录的日子", systemImage: "calendar")
+            statCard(title: "总完成项", value: "\(stats.totalCompleted)", hint: "累计完成动作", systemImage: "checkmark")
         }
     }
 
-    private func statCard(title: String, value: String) -> some View {
+    private func statCard(title: String, value: String, hint: String, systemImage: String, highlight: Bool = false) -> some View {
         VStack(alignment: .leading, spacing: 8) {
-            Text(title)
+            Label(title, systemImage: systemImage)
                 .font(.caption)
-                .foregroundStyle(.secondary)
+                .foregroundStyle(highlight ? AppTheme.teal : AppTheme.muted)
             Text(value)
                 .font(.system(.largeTitle, design: .rounded, weight: .bold))
                 .monospacedDigit()
-                .foregroundStyle(AppTheme.teal)
+                .foregroundStyle(highlight ? AppTheme.teal : AppTheme.ink)
+            Text(hint)
+                .font(.caption2)
+                .foregroundStyle(AppTheme.muted)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding()
-        .surfaceCard()
+        .surfaceCard(tint: highlight ? AppTheme.teal : .clear)
     }
 
     private func percent(_ value: Double) -> String {
@@ -147,6 +150,8 @@ struct StatsCardsView: View {
 
 struct RecentProgressChartView: View {
     let points: [RecentProgressPoint]
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var revealed = false
 
     private var bars: [HistoryBar] { HistoryChart.bars(from: points) }
     private var maxPlanned: Int { HistoryChart.maxPlanned(bars) }
@@ -157,6 +162,10 @@ struct RecentProgressChartView: View {
                 .font(.headline)
             Text("柱高是当天安排的项数，填充是完成的项数")
                 .font(.caption).foregroundStyle(AppTheme.muted)
+            Text(summary)
+                .font(.caption)
+                .foregroundStyle(AppTheme.muted)
+                .monospacedDigit()
             HStack(alignment: .bottom, spacing: 8) {
                 ForEach(bars) { bar in
                     VStack(spacing: 6) {
@@ -177,17 +186,27 @@ struct RecentProgressChartView: View {
                 }
             }
             .frame(height: 120)
+            .animation(reduceMotion ? nil : .easeOut(duration: 0.42), value: revealed)
+            .onAppear { revealed = true }
             ChartLegendView()
         }
         .padding()
         .surfaceCard()
     }
 
+    private var summary: String {
+        let trained = points.filter { $0.planned > 0 }.count
+        let planned = points.reduce(0) { $0 + $1.planned }
+        let completed = points.reduce(0) { $0 + $1.completed }
+        return "\(trained) 天有安排 · 共 \(planned) 项 · 完成 \(completed) 项"
+    }
+
     /// One mark per state, so every legend entry has a bar that draws it. A
     /// recorded 0% day is warm, not the same grey as a half-finished day.
     @ViewBuilder
     private func barContent(_ bar: HistoryBar, available: CGFloat) -> some View {
-        let plannedHeight = HistoryChart.height(for: bar.planned, in: available, maxPlanned: maxPlanned)
+        let full = HistoryChart.height(for: bar.planned, in: available, maxPlanned: maxPlanned)
+        let plannedHeight = (revealed || reduceMotion) ? full : min(full, 8)
         switch bar.kind {
         case .unscheduled:
             // No plan is "no data", not a zero-scored day.
@@ -289,10 +308,15 @@ struct SessionHistoryRow: View {
                 HStack {
                     Text(DateFormatting.formatYmdLong(row.session.date))
                         .font(.subheadline.weight(.medium))
+                        .foregroundStyle(AppTheme.ink)
                     Spacer()
                     Text("\(row.completed)/\(row.total)")
                         .font(.subheadline)
-                        .foregroundStyle(.secondary)
+                        .monospacedDigit()
+                        .foregroundStyle(AppTheme.muted)
+                    Image(systemName: "chevron.right")
+                        .font(.caption.weight(.semibold))
+                        .foregroundStyle(AppTheme.muted)
                 }
                 ProgressBar(rate: row.rate)
             }

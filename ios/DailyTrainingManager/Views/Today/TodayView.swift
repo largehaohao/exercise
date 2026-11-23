@@ -72,12 +72,19 @@ struct TodayView: View {
                 } else {
                     ForEach(groupedItems, id: \.category) { group in
                         Section {
-                            ForEach(group.items, id: \.persistentModelID) { item in
+                            ForEach(Array(group.items.enumerated()), id: \.element.persistentModelID) { index, item in
+                                let previous = index > 0 && group.items[index - 1].completed
+                                let next = index + 1 < group.items.count && group.items[index + 1].completed
                                 SessionItemRow(
                                     item: item,
                                     selecting: selecting,
                                     mutatingDisabled: appState.mutatingDisabled,
                                     isSelected: selectedIDs.contains(item.persistentModelID),
+                                    completedRun: CompletedRun.edge(
+                                        completed: item.completed,
+                                        previous: previous,
+                                        next: next
+                                    ),
                                     onToggleSelect: { toggleSelect(item, selected: $0) },
                                     onToggleComplete: { toggleComplete(item, completed: $0) },
                                     onNoteChange: { updateNote(item, note: $0) }
@@ -100,7 +107,7 @@ struct TodayView: View {
             .contentMargins(.top, 0)
             .frame(maxWidth: 700)
             .frame(maxWidth: .infinity)
-            .background(AppTheme.background)
+            .sportCanvas()
             .navigationTitle(isToday ? "今日训练" : "训练计划")
             .tint(AppTheme.teal)
             .toolbar {
@@ -130,7 +137,7 @@ struct TodayView: View {
                     .padding(.vertical, 12)
                     .frame(maxWidth: 700)
                     .frame(maxWidth: .infinity)
-                    .background(AppTheme.background)
+                    .background(.ultraThinMaterial)
                     .sensoryFeedback(.selection, trigger: completionTick)
                 }
             }
@@ -268,6 +275,67 @@ struct TodayView: View {
     }
 
     private var weekStrip: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            HStack(alignment: .firstTextBaseline) {
+                Text("本周").font(.subheadline.weight(.semibold))
+                Text("\(DateFormatting.formatYmdShort(weekDates[0])) – \(DateFormatting.formatYmdShort(weekDates[6]))")
+                    .font(.caption)
+                    .foregroundStyle(AppTheme.muted)
+                    .monospacedDigit()
+            }
+            weekLegend
+            weekDays
+        }
+    }
+
+    private var weekLegend: some View {
+        ViewThatFits(in: .horizontal) {
+            HStack(spacing: 12) {
+                legendDot(WeekLegendMark.done, "全部完成")
+                legendDot(WeekLegendMark.partial, "部分完成")
+                legendDot(WeekLegendMark.zero, "已记录")
+                legendDot(WeekLegendMark.none, "未安排")
+            }
+            VStack(alignment: .leading, spacing: 4) {
+                HStack(spacing: 12) {
+                    legendDot(WeekLegendMark.done, "全部完成")
+                    legendDot(WeekLegendMark.partial, "部分完成")
+                }
+                HStack(spacing: 12) {
+                    legendDot(WeekLegendMark.zero, "已记录")
+                    legendDot(WeekLegendMark.none, "未安排")
+                }
+            }
+        }
+        .font(.caption2)
+        .foregroundStyle(AppTheme.muted)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("每日状态图例：全部完成、部分完成、已记录、未安排")
+    }
+
+    private enum WeekLegendMark { case done, partial, zero, none }
+
+    private func legendDot(_ kind: WeekLegendMark, _ title: String) -> some View {
+        HStack(spacing: 4) {
+            mark(kind).frame(width: 10, height: 10)
+            Text(title)
+        }
+    }
+
+    @ViewBuilder private func mark(_ kind: WeekLegendMark) -> some View {
+        switch kind {
+        case .done:
+            Circle().fill(AppTheme.teal)
+        case .partial:
+            Circle().fill(AngularGradient(colors: [AppTheme.teal, AppTheme.border], center: .center, angle: .degrees(180)))
+        case .zero:
+            Circle().stroke(AppTheme.warm, lineWidth: 1.5)
+        case .none:
+            Circle().stroke(AppTheme.border, style: StrokeStyle(lineWidth: 1, dash: [2, 2]))
+        }
+    }
+
+    private var weekDays: some View {
         ScrollView(.horizontal, showsIndicators: false) {
             HStack(spacing: 6) {
                 ForEach(Array(weekDates.enumerated()), id: \.element) { index, day in
@@ -367,7 +435,8 @@ struct TodayView: View {
     private var progressHint: String {
         if progress.total == 0 { return "从动作库开始创建训练" }
         if progress.completed == progress.total { return isToday ? "今天的计划已完成" : "这一天的计划已完成" }
-        return "剩余 \(progress.total - progress.completed) 项"
+        let left = progress.total - progress.completed
+        return groupProgress.count > 1 ? "分段对应下方各项 · 剩余 \(left) 项" : "剩余 \(left) 项"
     }
 
     private var swipeDeleteMessage: String {
@@ -419,15 +488,12 @@ struct TodayView: View {
         }
     }
 
-    /// Each category’s slice of this session, for the per-group progress row.
+    /// Category slices, or training groups when the day has only one category.
     private var groupProgress: [GroupProgress] {
-        groupedItems.map { group in
-            GroupProgress(
-                name: group.category,
-                completed: group.items.filter(\.completed).count,
-                total: group.items.count
-            )
-        }
+        _ = completionTick
+        return SessionProgressGroups.make(items.map {
+            SessionSlice(categoryName: $0.categoryName, groupLabel: $0.groupLabel, completed: $0.completed)
+        })
     }
 
     /// Clusters by category on first appearance so a category whose items are
