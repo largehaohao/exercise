@@ -15,6 +15,9 @@ const LEGEND = [
  */
 export function RecentProgressChart(props: { points: RecentProgressPoint[] }) {
   const maxPlanned = Math.max(1, ...props.points.map((point) => point.planned))
+  const plannedTotal = props.points.reduce((sum, p) => sum + p.planned, 0)
+  const completedTotal = props.points.reduce((sum, p) => sum + p.completed, 0)
+  const trainedDays = props.points.filter((p) => p.planned > 0).length
 
   return (
     <section className="recent-progress" aria-labelledby="recent-progress-title">
@@ -32,8 +35,19 @@ export function RecentProgressChart(props: { points: RecentProgressPoint[] }) {
           ))}
         </ul>
       </div>
+      <p className="recent-progress-summary">
+        {trainedDays} 天有安排 · 共 {plannedTotal} 项 · 完成 {completedTotal} 项
+      </p>
       <div className="recent-progress-plot">
+        <div className="recent-progress-axis" aria-hidden="true">
+          <span>{maxPlanned} 项</span>
+          <span>{Math.round(maxPlanned / 2)}</span>
+          <span>0</span>
+        </div>
         <div className="recent-progress-grid">
+          <span className="recent-progress-gridline" aria-hidden="true" />
+          <span className="recent-progress-gridline" aria-hidden="true" />
+          <span className="recent-progress-gridline" aria-hidden="true" />
           <div className="recent-progress-bars">
             {props.points.map((point) => {
               const scheduled = point.planned > 0
@@ -51,6 +65,7 @@ export function RecentProgressChart(props: { points: RecentProgressPoint[] }) {
                           height: `${Math.max(6, Math.round((point.planned / maxPlanned) * 100))}%`,
                         }}
                         role="img"
+                        title={`${formatYmdShort(point.date)} 计划 ${point.planned} 项 · 完成 ${point.completed} 项`}
                         aria-label={`${formatYmdShort(point.date)} 计划 ${point.planned} 项 · 完成 ${point.completed} 项`}
                       >
                         <span

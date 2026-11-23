@@ -20,7 +20,14 @@ export function SessionHistoryList(props: {
   }
 
   return (
-    <ul className="session-history-list">
+    <>
+      <div className="session-history-columns" aria-hidden="true">
+        <span>日期</span>
+        <span>完成</span>
+        <span>完成率</span>
+        <span>进度</span>
+      </div>
+      <ul className="session-history-list">
       {props.rows.map((row) => {
         const date = row.session.date
         const pct = formatPercent(row.rate)
@@ -48,6 +55,9 @@ export function SessionHistoryList(props: {
                   style={{ width: `${Math.round(row.rate * 100)}%` }}
                 />
               </span>
+              <span className="session-history-open" aria-hidden="true">
+                <Icon name="chevronRight" size={16} />
+              </span>
             </button>
             <button
               type="button"
@@ -61,6 +71,7 @@ export function SessionHistoryList(props: {
           </li>
         )
       })}
-    </ul>
+      </ul>
+    </>
   )
 }

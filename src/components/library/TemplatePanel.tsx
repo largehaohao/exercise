@@ -234,7 +234,7 @@ export function TemplatePanel(props: {
         </div>
 
         {templates.length === 0 ? (
-          <p className="library-hint">还没有训练模板</p>
+          <p className="library-hint">共 0 个模板</p>
         ) : (
           <ul className="library-category-list">
             {templates.map((template) => {
@@ -492,14 +492,13 @@ export function TemplatePanel(props: {
             </span>
             <h2>还没有训练模板</h2>
             <p>将常用动作组合保存为模板，减少每天重复设置。</p>
-            <button
-              type="button"
-              className="button-primary"
-              disabled={props.mutatingDisabled}
-              onClick={startCreate}
-            >
-              新建第一个模板
-            </button>
+            {/* The panel header already owns the single create action; a second
+                button here made the empty state look like two broken panels. */}
+            <ol className="empty-steps" aria-label="创建模板的步骤">
+              <li><span aria-hidden="true">1</span>点击左侧「新建模板」</li>
+              <li><span aria-hidden="true">2</span>勾选动作组合并命名</li>
+              <li><span aria-hidden="true">3</span>保存后即可一键应用到某天</li>
+            </ol>
           </div>
         ) : (
           <p className="library-hint">选择左侧模板查看详情，或点击「新建模板」。</p>

@@ -10,10 +10,10 @@ import type { Session, SessionItem } from '../db/types'
 import * as sessionsRepo from '../db/sessionsRepo'
 import { listSessionsWithProgress } from '../db/stats'
 import { useMutation, useReportUndo } from '../lib/errors'
-import { formatYmdShort, isYmd, shiftYmd, todayYmd } from '../lib/dates'
+import { formatYmdLong, formatYmdShort, isYmd, shiftYmd, todayYmd } from '../lib/dates'
 
-/** The two entry points into building a session. Rendered both in the empty
- *  state and in the toolbar, so they stay identical in label and order. */
+/** The two entry points into building a session. They live in the always-visible
+ *  toolbar, so an empty day and a populated day offer the same first action. */
 function SessionCtas(props: {
   mutatingDisabled: boolean
   onAdd: () => void
@@ -175,10 +175,22 @@ export function TodayView(props: {
 
   const progress = sessionsRepo.getSessionProgress(items)
   const isToday = props.date === todayYmd()
+  // DESIGN.md calls for one segment per category, sized by that category's
+  // item count — kept for multi-category days. A single-category day is the
+  // common case though, and one full-width segment says nothing about which
+  // part of the session is lagging, so those days break down by training group
+  // instead. The legend always names the same keys the bar draws.
   const groupProgress = useMemo(() => {
+    const categories = new Set(
+      items.map((item) => item.categoryName || '未分组'),
+    )
+    const keyOf = (item: SessionItem) =>
+      categories.size > 1
+        ? item.categoryName || '未分组'
+        : item.groupLabel || item.categoryName || '未分组'
     const map = new Map<string, { completed: number; total: number }>()
     for (const item of items) {
-      const key = item.categoryName || '未分组'
+      const key = keyOf(item)
       const entry = map.get(key) ?? { completed: 0, total: 0 }
       entry.total += 1
       if (item.completed) entry.completed += 1
@@ -288,7 +300,8 @@ export function TodayView(props: {
   return (
     <div className="today-view">
       <header className="today-header">
-        <div>
+        <div className="today-heading">
+          <p className="eyebrow">每日工作台</p>
           <div className="page-title-row">
             <h1>{isToday ? '今日训练' : '训练计划'}</h1>
             {props.date !== todayYmd() ? (
@@ -300,11 +313,19 @@ export function TodayView(props: {
               ? '专注当下的动作，积累下一次的进步。'
               : '查看并编辑这一天的训练安排。'}
           </p>
-          <p className="today-header-meta">
-            {progress.total === 0
-              ? `${isToday ? '今天' : '这一天'}还没有安排动作`
-              : `${progress.total} 项动作 · ${progress.completed > 0 ? `已完成 ${progress.completed} 项` : '准备开始'}`}
-          </p>
+          <div className="today-header-meta">
+            <span className="meta-chip">{formatYmdLong(props.date)}</span>
+            <span className="meta-chip">{progress.total} 项动作</span>
+            <span className={`meta-chip${progress.total > 0 && progress.completed === progress.total ? ' is-done' : ''}`}>
+              {progress.total === 0
+                ? '尚未安排'
+                : progress.completed === progress.total
+                  ? '全部完成'
+                  : progress.completed > 0
+                    ? `进行中 · 已完成 ${progress.completed}`
+                    : '准备开始'}
+            </span>
+          </div>
         </div>
         <div className="today-progress-card">
           <div className="progress-ring" aria-hidden="true">
@@ -312,50 +333,68 @@ export function TodayView(props: {
             <span>{progress.total ? Math.round(progress.completed / progress.total * 100) : 0}<small>%</small></span>
           </div>
           <div className="progress-copy">
-          <span className="today-progress-label">完成进度</span>
-          <strong>已完成 {progress.completed} / {progress.total}</strong>
-          <div
-            className="today-progress-groups"
-            role="progressbar"
-            aria-valuemin={0}
-            aria-valuemax={Math.max(progress.total, 1)}
-            aria-valuenow={progress.completed}
-            aria-label={`${isToday ? '今日' : formatYmdShort(props.date)}完成进度`}
-          >
-            {groupProgress.map(([name, group]) => (
-              <span
-                key={name}
-                aria-hidden="true"
-                className={
-                  group.total > 0 && group.completed === group.total
-                    ? 'today-progress-seg complete'
-                    : 'today-progress-seg'
-                }
-                style={{
-                  flexGrow: group.total,
-                  flexBasis: 0,
-                  ['--seg' as string]: `${Math.round(
-                    (group.completed / group.total) * 100,
-                  )}%`,
-                }}
-                title={`${name} 完成 ${group.completed} / ${group.total}`}
-              />
-            ))}
-          </div>
-          <span className="today-progress-hint">
-            {progress.total === 0
-              ? '从动作库开始创建训练'
-              : progress.completed === progress.total
-                ? `${isToday ? '今天' : '这一天'}的计划已完成`
-                : `分段对应各分组完成量 · 还剩 ${progress.total - progress.completed} 项`}
-          </span>
+            <span className="today-progress-label">完成进度</span>
+            <strong>已完成 {progress.completed} / {progress.total}</strong>
+            <div
+              className="today-progress-groups"
+              role="progressbar"
+              aria-valuemin={0}
+              aria-valuemax={Math.max(progress.total, 1)}
+              aria-valuenow={progress.completed}
+              aria-label={`${isToday ? '今日' : formatYmdShort(props.date)}完成进度`}
+            >
+              {groupProgress.map(([name, group]) => (
+                <span
+                  key={name}
+                  aria-hidden="true"
+                  className={
+                    group.total > 0 && group.completed === group.total
+                      ? 'today-progress-seg complete'
+                      : 'today-progress-seg'
+                  }
+                  style={{
+                    flexGrow: group.total,
+                    flexBasis: 0,
+                    ['--seg' as string]: `${Math.round(
+                      (group.completed / group.total) * 100,
+                    )}%`,
+                  }}
+                  title={`${name} 完成 ${group.completed} / ${group.total}`}
+                />
+              ))}
+            </div>
+            {groupProgress.length > 0 ? (
+              <ul className="today-progress-legend" aria-label="进度分段说明">
+                {groupProgress.map(([name, group]) => (
+                  <li key={name}>
+                    <span
+                      className={
+                        group.completed === group.total
+                          ? 'legend-dot is-done'
+                          : 'legend-dot'
+                      }
+                      aria-hidden="true"
+                    />
+                    <span className="legend-name">{name}</span>
+                    <b>{group.completed}/{group.total}</b>
+                  </li>
+                ))}
+              </ul>
+            ) : null}
+            <span className="today-progress-hint">
+              {progress.total === 0
+                ? '从动作库开始创建训练'
+                : progress.completed === progress.total
+                  ? `${isToday ? '今天' : '这一天'}的计划已完成`
+                  : `分段对应下方各项 · 还剩 ${progress.total - progress.completed} 项`}
+            </span>
           </div>
         </div>
       </header>
 
       <div className="today-toolbar">
         <div className="today-date-control">
-          <span>训练日期</span>
+          <span className="today-control-label">训练日期</span>
           <div className="date-navigator">
             {!isToday ? (
               <button
@@ -399,51 +438,55 @@ export function TodayView(props: {
             </span>
           </div>
         </div>
-        {items.length > 0 ? (
-          <div className="today-actions">
-            <SessionCtas
-              mutatingDisabled={props.mutatingDisabled}
-              onAdd={() => setAddOpen(true)}
-              onCopy={() => setCopyOpen(true)}
-            />
-            {showGdongLink() ? (
-            <a
-              className="toolbar-link"
-              href="http://localhost:3000/"
-              target="_blank"
-              rel="noopener noreferrer"
-            >
-              Gdong
-            </a>
-            ) : null}
-            {selecting ? (
-              <>
-                <span className="selection-status">已选 {selectedIds.size} 项</span>
-                <button type="button" onClick={exitSelecting}>
-                  取消选择
-                </button>
-                {selectedIds.size > 0 ? (
-                  <button
-                    type="button"
-                    className="danger"
-                    disabled={props.mutatingDisabled}
-                    onClick={() => setPendingBatchDelete(true)}
-                  >
-                    批量删除
-                  </button>
-                ) : null}
-              </>
-            ) : (
-              <button
-                type="button"
-                disabled={props.mutatingDisabled}
-                onClick={() => setSelecting(true)}
-              >
-                选择
-              </button>
-            )}
-          </div>
+      {/* Actions live here for every state. Previously they only appeared once
+          a day had items, so on a phone the empty state's only CTA sat behind
+          the fixed bottom navigation and had to be scrolled into view. */}
+      <div className="today-actions">
+        <SessionCtas
+          mutatingDisabled={props.mutatingDisabled}
+          onAdd={() => setAddOpen(true)}
+          onCopy={() => setCopyOpen(true)}
+        />
+        {showGdongLink() ? (
+          <a
+            className="toolbar-link toolbar-dev-link"
+            href="http://localhost:3000/"
+            target="_blank"
+            rel="noopener noreferrer"
+            title="本地开发工具"
+          >
+            Gdong
+          </a>
         ) : null}
+        {items.length > 0 ? (
+          selecting ? (
+            <>
+              <span className="selection-status">已选 {selectedIds.size} 项</span>
+              <button type="button" onClick={exitSelecting}>
+                取消选择
+              </button>
+              {selectedIds.size > 0 ? (
+                <button
+                  type="button"
+                  className="danger"
+                  disabled={props.mutatingDisabled}
+                  onClick={() => setPendingBatchDelete(true)}
+                >
+                  批量删除
+                </button>
+              ) : null}
+            </>
+          ) : (
+            <button
+              type="button"
+              disabled={props.mutatingDisabled}
+              onClick={() => setSelecting(true)}
+            >
+              选择
+            </button>
+          )
+        ) : null}
+      </div>
       </div>
 
       <WeekDateStrip
@@ -459,13 +502,24 @@ export function TodayView(props: {
           </span>
           <h2>{emptyCopy(props.date).title}</h2>
           <p>{emptyCopy(props.date).body}</p>
-          <div className="empty-ctas">
-            <SessionCtas
-              mutatingDisabled={props.mutatingDisabled}
-              onAdd={() => setAddOpen(true)}
-              onCopy={() => setCopyOpen(true)}
-            />
-          </div>
+          {/* The two actions stay in the always-visible toolbar above. Repeating
+              them here only pushed the primary action below the phone's bottom
+              navigation, so this card explains the flow instead. */}
+          <ol className="empty-steps" aria-label="开始训练的步骤">
+            <li>
+              <span aria-hidden="true">1</span>
+              用上方「从库添加」挑选动作
+            </li>
+            <li>
+              <span aria-hidden="true">2</span>
+              或用「复制/模板」复用已有安排
+            </li>
+            <li>
+              <span aria-hidden="true">3</span>
+              逐项勾选完成，随手记录备注
+            </li>
+          </ol>
+          <p className="empty-footnote">也可以切换日期，为其他日子提前安排。</p>
         </div>
       ) : (
         <SortableSessionList

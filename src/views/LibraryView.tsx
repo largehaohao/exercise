@@ -76,6 +76,7 @@ export function LibraryView(props: {
     <div className="library-view">
       <header className="page-header">
         <div>
+          <p className="eyebrow">动作资源</p>
           <h1>动作库</h1>
           <p className="page-description">
             按分类沉淀动作，让每日训练的安排更快、更一致。
@@ -98,13 +99,17 @@ export function LibraryView(props: {
             ?.focus()
         }}
       >
+        {/* Only the mounted panel is referenced: the inactive one is not in
+            the DOM, so a fixed aria-controls would point at a missing id. */}
         {SECTIONS.map((item) => (
           <button
             key={item.id}
             type="button"
             role="tab"
             id={`library-tab-${item.id}`}
-            aria-controls={`library-panel-${item.id}`}
+            aria-controls={
+              section === item.id ? `library-panel-${item.id}` : undefined
+            }
             aria-selected={section === item.id}
             tabIndex={section === item.id ? 0 : -1}
             onClick={() => setSection(item.id)}

@@ -45,10 +45,13 @@ function SyncStatus(props: {
   const iconClass = `sync-status-icon${
     props.state.status === 'syncing' ? ' is-syncing' : ''
   }`
+  // The status stays a live region even when it is also a button; otherwise
+  // sync state changes would be silent to screen readers.
   return (
     <p
       className={`sync-status sync-status-${tone}${interactive ? ' sync-status-action' : ''}`}
-      role={interactive ? undefined : 'status'}
+      role="status"
+      aria-live="polite"
       title={
         props.state.status === 'error'
           ? `${props.state.message}（更改已保存在本机，联网后会自动上传）`
@@ -111,6 +114,7 @@ export function AppShell(props: {
           </div>
         </div>
         <nav aria-label="主导航">
+          <p className="sidebar-section-label">工作区</p>
           {NAV.map((item) => (
             <button
               key={item.id}
@@ -131,6 +135,11 @@ export function AppShell(props: {
       <main className="main">
         {props.onOpenAccount ? (
           <div className="main-header">
+            <div className="main-context" aria-hidden="true">
+              <span>工作台</span>
+              <Icon name="chevronRight" size={12} />
+              <strong>{NAV.find((item) => item.id === props.view)?.label}</strong>
+            </div>
             {props.syncState ? (
               <SyncStatus
                 state={props.syncState}

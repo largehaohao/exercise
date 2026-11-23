@@ -32,7 +32,7 @@ The user selected **深色专业运动风** on 2026-10-08. Both Web and iOS now 
 
 Audience: people planning and completing daily mobility and strength sessions. The main task is to select a date, assemble a plan, record completion and notes, and review real training history. Keep product copy in natural Chinese. Do not invent performance metrics, streaks, scores, or marketing claims.
 
-Genre: modern-minimal. App macrostructure: Workbench. No decorative hero imagery, gradients, confetti, or repeated entrance animations. Bright green identifies selected dates and primary actions; surfaces stay dark and quiet. Do not use bright fills with white labels: the on-accent role is dark ink.
+Genre: modern-minimal. App macrostructure: Workbench. No decorative hero imagery, confetti, or repeated celebratory motion. A single accent wash sits behind the canvas; surfaces stay dark, with a one-pixel top highlight instead of heavy shadows. Bright green identifies selected dates and primary actions. Do not use bright fills with white labels: the on-accent role is dark ink.
 
 ## Runtime ownership
 
@@ -66,8 +66,8 @@ Use the named 4-point spacing scale in `tokens.css`. Controls have at least 44px
 - Desktop Web: persistent 232px sidebar; labeled account control in the top-right; centered content column.
 - Web at ≤900px: labeled bottom navigation, with content padding for its height and safe-area inset. Never hide navigation labels at 320px. The document owns scrolling.
 - iOS: native TabView and NavigationStack; preserve native back navigation, edit, sheets, and swipe actions.
-- Today: title → progress summary → date controls / Monday-first week strip → exercise groups. Progress is computed from actual session items. The ring is decorative; text conveys completed and total counts. A populated session also shows one progress segment per category, the segment width carrying that category’s item count. The week strip reports each day’s own record — finished, a completion share, recorded at zero, nothing scheduled — with the state in the accessible name.
-- Web populated sessions retain a visible add button. iOS populated sessions have an always reachable bottom action area for adding and copying; batch selection replaces it with cancel/delete controls.
+- Today: title → progress summary → date controls / Monday-first week strip → exercise groups. Progress is computed from actual session items. The ring is decorative; text conveys completed and total counts. A populated session shows one progress segment per category (width carrying that category’s item count); a single-category day instead breaks down by training group so the bar does not degenerate into one full-width track. A compact legend names every segment and its completed/total pair. The week strip reports each day’s own record — finished, a completion share, recorded at zero, nothing scheduled — with the state in the accessible name, and sits under a week-range heading with a four-state legend.
+- Web keeps 从库添加 and 复制/模板 in a sticky action bar for both empty and populated sessions. The empty state explains the three-step flow instead of repeating those buttons; this keeps the primary action above the fixed bottom navigation on every phone width. iOS populated sessions have an always reachable bottom action area for adding and copying; batch selection replaces it with cancel/delete controls.
 - Previous / next day, date picker and return-to-today remain available. Week shortcuts use local calendar dates and full accessible labels. At accessibility Dynamic Type sizes iOS uses the date controls without the dense seven-column strip.
 - Empty states explain the next action. Both adding from the library and reusing a template remain available.
 - Library: consistent peer tabs, category selection, exercise editing and template management.
@@ -77,9 +77,11 @@ Use the named 4-point spacing scale in `tokens.css`. Controls have at least 44px
 
 Keep existing local persistence, synchronization, note autosave, drag reordering and deletion recovery semantics. A visual change must not silently change these behaviors.
 
-Focus rings are immediate and high contrast. Dates expose selected state, dialogs trap and restore focus, and icon controls have explicit Chinese accessible names. Existing category emoji is user content; structural icons use the repository stroke icon family and native SF Symbols. Native sync warnings are buttons, not unlabeled tap gestures.
+Focus rings are immediate and high contrast. Dates expose selected state, dialogs trap and restore focus, and icon controls have explicit Chinese accessible names. The selected weekday uses dark ink on the bright accent fill. A hovered checklist row is a neutral raised surface; only a completed row is accent-tinted, so pointer position is never mistaken for completion. Existing category emoji is user content; structural icons use the repository stroke icon family and native SF Symbols. Native sync warnings are buttons, not unlabeled tap gestures; the Web sync status stays a live region even when it is interactive.
 
-Motion is limited to short color/opacity feedback and existing modal transitions. Respect reduced motion. No progress-width animation or repeated celebratory feedback. Primary buttons use dark labels on the bright accent in every presentation, including account forms.
+Motion is short and tied to a state change: color and opacity, the checkbox tick drawing in, the progress ring and segment fill, history bars rising once, stat cards entering once, and a directional content slide when switching 今日 / 动作库 / 历史 (forward moves right-to-left, back reverses). After a view switch, focus lands on the new page heading so keyboard and screen-reader users keep their place. Respect reduced motion. No looping celebration and no motion that changes what a number means. Primary buttons use dark labels on the bright accent in every presentation, including account forms.
+
+Checkboxes are app-drawn: a raised square with a strong border that fills accent with dark-ink tick when checked, and an ink dash when indeterminate; forced-colors falls back to the native control. Adjacent completed rows merge into one accent block with a continuous inset rail. Group headings carry a hairline rail to their right. Drag handles are a hover/focus affordance on fine pointers and stay visible on touch. History chart columns expose their planned/completed pair through a native tooltip as well as the accessible name.
 
 Validate at 320, 375, 414, 768 and desktop widths. Check date switching across year/month boundaries, keyboard navigation, long notes, modal scrolling, safe areas and accessibility text sizes. Root horizontal clipping is a guard, not a substitute for fixing overflowing controls.
 

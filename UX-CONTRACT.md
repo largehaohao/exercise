@@ -93,7 +93,7 @@ This contract records observable product behavior for the multi-screen 每日训
 - **Focus restoration and sticky-obstruction policy:** Modal triggers regain focus on close; Escape closes the topmost layer; no sticky page control may cover focused content.
 - **Date navigation:** `←`/`→` step the training day by one when focus is not inside a field and no dialog is open; inside 本周 the same keys move between days and focus follows the new day. The shortcut is advertised on the date control itself.
 - **Week strip semantics:** Each day dot reports that day’s own record: solid = every scheduled item done, ring = completion share, warning outline = recorded with nothing completed, no dot = nothing scheduled. Accessible names append `完成 n / m`; a day never implies progress it does not have.
-- **Progress encodings:** The ring and the per-group segments show the same session from two angles — overall share, and one segment per category sized by that category’s item count. The history chart encodes scheduled volume in bar height and completion in its fill; days with nothing scheduled render as a hatched “no data” track, never as a 0% result.
+- **Progress encodings:** The ring and the segments show the same session from two angles — overall share, and one segment per category sized by that category’s item count. A single-category day breaks the bar down by training group instead, so it cannot collapse into one uninformative track; a legend names every segment with its completed/total pair. The history chart encodes scheduled volume in bar height and completion in its fill, with an explicit item-count axis; days with nothing scheduled render as a slim hatched “no data” track, never as a 0% result.
 
 ## Overlays and feedback
 

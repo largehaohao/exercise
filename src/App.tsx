@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
+import { flushSync } from 'react-dom'
 import { displayName, fetchMe, resolveAvatarUrl, type CloudUser } from './api/auth'
 import { getStoredToken } from './api/client'
 import { AccountPanel } from './components/AccountPanel'
@@ -12,6 +13,32 @@ import { useAutoSync } from './sync/useAutoSync'
 import { HistoryView } from './views/HistoryView'
 import { LibraryView } from './views/LibraryView'
 import { TodayView } from './views/TodayView'
+
+
+const VIEW_ORDER: ViewId[] = ['today', 'library', 'history']
+
+function focusPageHeading() {
+  const heading = document.querySelector<HTMLElement>('.page-content h1')
+  if (!heading) return
+  heading.tabIndex = -1
+  heading.focus({ preventScroll: true })
+}
+
+function commitView(update: () => void, direction: 'forward' | 'back') {
+  const reduceMotion =
+    typeof window.matchMedia === 'function' &&
+    window.matchMedia('(prefers-reduced-motion: reduce)').matches
+  if (reduceMotion || typeof document.startViewTransition !== 'function') {
+    flushSync(update)
+    focusPageHeading()
+    return
+  }
+  document.documentElement.dataset.navDirection = direction
+  const transition = document.startViewTransition(() => {
+    flushSync(update)
+  })
+  transition.finished.then(focusPageHeading, focusPageHeading)
+}
 
 export default function App() {
   const [view, setView] = useState<ViewId>('today')
@@ -88,15 +115,25 @@ export default function App() {
     setAccountOpen(true)
   }, [])
 
-  if (!ready) return <div className="boot">加载中…</div>
+  if (!ready) return (
+    <div className="boot" role="status">
+      加载中…
+    </div>
+  )
 
   return (
     <ErrorProvider>
       <AppShell
         view={view}
         onNavigate={(next) => {
-          if (next === 'today' && view === 'today') setSelectedDate(todayYmd())
-          setView(next)
+          const direction =
+            VIEW_ORDER.indexOf(next) >= VIEW_ORDER.indexOf(view)
+              ? 'forward'
+              : 'back'
+          commitView(() => {
+            if (next === 'today' && view === 'today') setSelectedDate(todayYmd())
+            setView(next)
+          }, direction)
         }}
         banner={dbError}
         accountLabel={

@@ -1,5 +1,5 @@
 import type { KeyboardEvent } from 'react'
-import { formatYmdLong, shiftYmd, todayYmd } from '../../lib/dates'
+import { formatYmdLong, formatYmdShort, shiftYmd, todayYmd } from '../../lib/dates'
 
 export type WeekDayProgress = { completed: number; total: number }
 
@@ -53,43 +53,62 @@ export function WeekDateStrip(props: {
   }
 
   return (
-    <div
-      className="week-strip"
-      role="group"
-      aria-label="本周训练日期"
-      onKeyDown={onKeyDown}
-    >
-      {WEEKDAYS.map((label, index) => {
-        const date = dates[index]
-        const progress = props.plan?.[date]
-        const state = planState(progress)
-        const selected = date === props.date
-        const pct = progress
-          ? Math.round((progress.completed / progress.total) * 100)
-          : 0
-        const label_suffix =
-          progress == null
-            ? ''
-            : progress.total === 0
-              ? ' · 未安排'
-              : ` · 完成 ${progress.completed} / ${progress.total}`
-        return (
-          <button
-            key={date}
-            type="button"
-            data-ymd={date}
-            className={`week-day${date === today ? ' is-today' : ''} plan-${state}`}
-            style={{ ['--plan' as string]: `${pct}%` }}
-            aria-label={`${formatYmdLong(date)}${label_suffix}`}
-            aria-pressed={selected}
-            onClick={() => props.onDateChange(date)}
-          >
-            <span>{date === today ? '今天' : `周${label}`}</span>
-            <strong>{Number(date.slice(-2))}</strong>
-            <span className="week-day-marker" aria-hidden="true" />
-          </button>
-        )
-      })}
-    </div>
+    <section className="week-block" aria-label="本周概览">
+      <div className="week-block-head">
+        <h2 className="week-block-title">
+          本周
+          <span className="week-range">
+            {formatYmdShort(dates[0])} – {formatYmdShort(dates[6])}
+          </span>
+        </h2>
+        <ul className="week-legend" aria-label="每日状态图例">
+          <li><span className="week-legend-dot is-done" aria-hidden="true" />全部完成</li>
+          <li><span className="week-legend-dot is-partial" aria-hidden="true" />部分完成</li>
+          <li><span className="week-legend-dot is-zero" aria-hidden="true" />已记录</li>
+          <li><span className="week-legend-dot is-none" aria-hidden="true" />未安排</li>
+        </ul>
+      </div>
+      <div
+        className="week-strip"
+        role="group"
+        aria-label="本周训练日期"
+        onKeyDown={onKeyDown}
+      >
+        {WEEKDAYS.map((label, index) => {
+          const date = dates[index]
+          const progress = props.plan?.[date]
+          const state = planState(progress)
+          const selected = date === props.date
+          // A recorded day with zero scheduled items would otherwise produce
+          // NaN% in the conic gradient used by the partial marker.
+          const pct =
+            progress && progress.total > 0
+              ? Math.round((progress.completed / progress.total) * 100)
+              : 0
+          const label_suffix =
+            progress == null
+              ? ''
+              : progress.total === 0
+                ? ' · 未安排'
+                : ` · 完成 ${progress.completed} / ${progress.total}`
+          return (
+            <button
+              key={date}
+              type="button"
+              data-ymd={date}
+              className={`week-day${date === today ? ' is-today' : ''} plan-${state}`}
+              style={{ ['--plan' as string]: `${pct}%` }}
+              aria-label={`${formatYmdLong(date)}${label_suffix}`}
+              aria-pressed={selected}
+              onClick={() => props.onDateChange(date)}
+            >
+              <span>{date === today ? '今天' : `周${label}`}</span>
+              <strong>{Number(date.slice(-2))}</strong>
+              <span className="week-day-marker" aria-hidden="true" />
+            </button>
+          )
+        })}
+      </div>
+    </section>
   )
 }
