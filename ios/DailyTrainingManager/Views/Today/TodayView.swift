@@ -147,7 +147,7 @@ struct TodayView: View {
         .sheet(item: $addSheetSession) { session in
             AddFromLibrarySheet(
                 session: session,
-                existingExerciseIDs: Set(items.compactMap { $0.exercise?.persistentModelID }),
+                existingExerciseIDs: ExerciseLinks.exerciseIDs(for: items, in: context),
                 onAdded: reload
             )
         }
@@ -517,10 +517,6 @@ struct TodayView: View {
         } catch {
             errorMessage = error.localizedDescription
         }
-    }
-
-    private func deleteItems(at offsets: IndexSet, in groupItems: [SessionItem]) {
-        confirmDeleteItems(at: offsets, in: groupItems)
     }
 
     private func batchDelete() {

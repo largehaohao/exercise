@@ -35,6 +35,20 @@
                ReferencedContainer = "container:DailyTrainingManager.xcodeproj">
             </BuildableReference>
          </BuildActionEntry>
+         <BuildActionEntry
+            buildForTesting = "YES"
+            buildForRunning = "NO"
+            buildForProfiling = "NO"
+            buildForArchiving = "NO"
+            buildForAnalyzing = "NO">
+            <BuildableReference
+               BuildableIdentifier = "primary"
+               BlueprintIdentifier = "766F9DABB7DED5FC7982818D"
+               BuildableName = "DailyTrainingManagerUITests.xctest"
+               BlueprintName = "DailyTrainingManagerUITests"
+               ReferencedContainer = "container:DailyTrainingManager.xcodeproj">
+            </BuildableReference>
+         </BuildActionEntry>
       </BuildActionEntries>
    </BuildAction>
    <TestAction
@@ -61,6 +75,17 @@
                BlueprintIdentifier = "17C9BE9F784FF261465F8BE9"
                BuildableName = "DailyTrainingManagerTests.xctest"
                BlueprintName = "DailyTrainingManagerTests"
+               ReferencedContainer = "container:DailyTrainingManager.xcodeproj">
+            </BuildableReference>
+         </TestableReference>
+         <TestableReference
+            skipped = "NO"
+            parallelizable = "NO">
+            <BuildableReference
+               BuildableIdentifier = "primary"
+               BlueprintIdentifier = "766F9DABB7DED5FC7982818D"
+               BuildableName = "DailyTrainingManagerUITests.xctest"
+               BlueprintName = "DailyTrainingManagerUITests"
                ReferencedContainer = "container:DailyTrainingManager.xcodeproj">
             </BuildableReference>
          </TestableReference>

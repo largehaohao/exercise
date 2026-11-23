@@ -99,6 +99,12 @@ struct AddFromLibrarySheet: View {
                     }
                 }
             }
+            if hiddenSelectionCount > 0 {
+                Text("已选择 \(selectedIDs.count) 个动作，其中 \(hiddenSelectionCount) 个不在当前搜索结果里")
+                    .font(.caption)
+                    .foregroundStyle(AppTheme.muted)
+                    .listRowBackground(Color.clear)
+            }
         }
         .searchable(text: $search, prompt: "搜索动作")
         .toolbar { exerciseToolbar }
@@ -124,12 +130,18 @@ struct AddFromLibrarySheet: View {
         }
         ToolbarItem(placement: .topBarTrailing) {
             Button(selectAllTitle) { toggleSelectAll() }
-                .disabled(selectableIDs.isEmpty)
+                .disabled(selectableIDs.isEmpty || appState.mutatingDisabled)
         }
     }
 
     private var selectAllTitle: String {
-        selectedIDs.count == selectableIDs.count && !selectableIDs.isEmpty ? "取消全选" : "全选"
+        LibrarySelectionRules.title(selected: selectedIDs, visible: selectableIDs)
+    }
+
+    /// Picks the current search hides, so the add button count is never read
+    /// as "the rows on screen".
+    private var hiddenSelectionCount: Int {
+        LibrarySelectionRules.hiddenSelectionCount(selected: selectedIDs, visible: selectableIDs)
     }
 
     private var errorBinding: Binding<Bool> {
@@ -144,11 +156,7 @@ struct AddFromLibrarySheet: View {
     }
 
     private func toggleSelectAll() {
-        if selectedIDs.count == selectableIDs.count {
-            selectedIDs.removeAll()
-        } else {
-            selectedIDs = Set(selectableIDs)
-        }
+        selectedIDs = LibrarySelectionRules.toggled(selected: selectedIDs, visible: selectableIDs)
     }
 
     private func loadCategories() {

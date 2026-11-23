@@ -86,27 +86,31 @@ enum SessionsRepository {
     }
 
     static func setCompleted(context: ModelContext, item: SessionItem, completed: Bool) throws {
+        guard isLive(item, in: context) else { return }
         item.completed = completed
         item.session?.updatedAt = .now
         try SyncClock.save(context: context)
     }
 
     static func setNote(context: ModelContext, item: SessionItem, note: String?) throws {
+        guard isLive(item, in: context) else { return }
         item.note = note?.trimmingCharacters(in: .whitespacesAndNewlines).nilIfEmpty
         item.session?.updatedAt = .now
         try SyncClock.save(context: context)
     }
 
     static func deleteItem(context: ModelContext, item: SessionItem) throws {
+        guard isLive(item, in: context) else { return }
         item.session?.updatedAt = .now
         context.delete(item)
         try SyncClock.save(context: context)
     }
 
     static func deleteItems(context: ModelContext, items: [SessionItem]) throws {
-        guard let session = items.first?.session else { return }
+        let live = items.filter { isLive($0, in: context) }
+        guard let session = live.first?.session else { return }
         session.updatedAt = .now
-        for item in items {
+        for item in live {
             context.delete(item)
         }
         try SyncClock.save(context: context)
@@ -131,6 +135,14 @@ enum SessionsRepository {
         }
         session.updatedAt = .now
         try SyncClock.save(context: context)
+    }
+
+    /// A row whose store object is still alive. The note field keeps a debounce
+    /// timer and an `onDisappear` commit alive after a swipe delete has
+    /// removed the row; writing to a deleted model is at best a resurrection
+    /// risk and at worst a crash, so the row-level writers drop the write.
+    static func isLive(_ item: SessionItem, in context: ModelContext) -> Bool {
+        (context.registeredModel(for: item.persistentModelID) as SessionItem?) != nil
     }
 }
 

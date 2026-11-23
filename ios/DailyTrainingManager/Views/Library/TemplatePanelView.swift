@@ -130,6 +130,7 @@ struct TemplatePanelView: View {
                 } label: {
                     Image(systemName: "plus")
                 }
+                .accessibilityLabel("新建模板")
                 .disabled(appState.mutatingDisabled || editing != nil)
             }
         }
@@ -363,6 +364,11 @@ struct TemplateEditorView: View {
                     Text("已选择 \(selectedExerciseIDs.count) 个动作")
                         .font(.caption)
                         .foregroundStyle(.secondary)
+                    if hiddenSelectionCount > 0 {
+                        Text("其中 \(hiddenSelectionCount) 个不在当前分类/搜索结果里")
+                            .font(.caption)
+                            .foregroundStyle(AppTheme.muted)
+                    }
                 }
             }
             .frame(maxHeight: 120)
@@ -395,9 +401,14 @@ struct TemplateEditorView: View {
             }
 
             HStack {
-                Button(allSelected ? "取消全选" : "全选当前分类") {
-                    if allSelected { selectableIDs.forEach { selectedExerciseIDs.remove($0) } }
-                    else { selectableIDs.forEach { selectedExerciseIDs.insert($0) } }
+                Button(LibrarySelectionRules.title(
+                    selected: selectedExerciseIDs,
+                    visible: selectableIDs
+                )) {
+                    selectedExerciseIDs = LibrarySelectionRules.toggled(
+                        selected: selectedExerciseIDs,
+                        visible: selectableIDs
+                    )
                 }
                 .disabled(selectableIDs.isEmpty || appState.mutatingDisabled)
                 Spacer()
@@ -446,8 +457,8 @@ struct TemplateEditorView: View {
         }
     }
 
-    private var allSelected: Bool {
-        !selectableIDs.isEmpty && selectableIDs.allSatisfy { selectedExerciseIDs.contains($0) }
+    private var hiddenSelectionCount: Int {
+        LibrarySelectionRules.hiddenSelectionCount(selected: selectedExerciseIDs, visible: selectableIDs)
     }
 
     private var canSave: Bool {

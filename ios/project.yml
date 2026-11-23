@@ -43,12 +43,25 @@ targets:
       PRODUCT_BUNDLE_IDENTIFIER: com.dailytraining.managerTests
       GENERATE_INFOPLIST_FILE: YES
       TEST_HOST: "$(BUILT_PRODUCTS_DIR)/DailyTrainingManager.app/$(BUNDLE_EXECUTABLE_FOLDER_PATH)/DailyTrainingManager"
+  DailyTrainingManagerUITests:
+    type: bundle.ui-testing
+    platform: iOS
+    sources:
+      - DailyTrainingManagerUITests
+    dependencies:
+      - target: DailyTrainingManager
+    settings:
+      PRODUCT_BUNDLE_IDENTIFIER: com.dailytraining.managerUITests
+      GENERATE_INFOPLIST_FILE: YES
+      TEST_TARGET_NAME: DailyTrainingManager
 schemes:
   DailyTrainingManager:
     build:
       targets:
         DailyTrainingManager: all
         DailyTrainingManagerTests: [test]
+        DailyTrainingManagerUITests: [test]
     test:
       targets:
         - DailyTrainingManagerTests
+        - DailyTrainingManagerUITests

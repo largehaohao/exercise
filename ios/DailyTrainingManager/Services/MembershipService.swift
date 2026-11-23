@@ -44,9 +44,15 @@ final class MembershipStatusModel: ObservableObject {
         generation += 1
         let requestGeneration = generation
         let token = KeychainStore.loadToken()
-        membership = nil
         error = nil
-        guard LocalStore.activeUserId == userID else { return }
+        // A read for an account this device is not holding can never answer, so
+        // it ends in a stated state; leaving both fields nil left the section
+        // spinning forever.
+        guard LocalStore.activeUserId == userID else {
+            membership = nil
+            error = "暂无法确认会员状态"
+            return
+        }
         do {
             let result = try await fetch()
             try Task.checkCancellation()

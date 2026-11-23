@@ -148,7 +148,8 @@ struct StatsCardsView: View {
 struct RecentProgressChartView: View {
     let points: [RecentProgressPoint]
 
-    private var maxPlanned: Int { max(points.map(\.planned).max() ?? 0, 1) }
+    private var bars: [HistoryBar] { HistoryChart.bars(from: points) }
+    private var maxPlanned: Int { HistoryChart.maxPlanned(bars) }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
@@ -157,37 +158,22 @@ struct RecentProgressChartView: View {
             Text("柱高是当天安排的项数，填充是完成的项数")
                 .font(.caption).foregroundStyle(AppTheme.muted)
             HStack(alignment: .bottom, spacing: 8) {
-                ForEach(points) { point in
+                ForEach(bars) { bar in
                     VStack(spacing: 6) {
                         GeometryReader { geo in
                             ZStack(alignment: .bottom) {
-                                if point.planned == 0 {
-                                    // No plan is "no data", not a zero-scored day.
-                                    Capsule()
-                                        .fill(Color.secondary.opacity(0.12))
-                                        .overlay(Capsule().strokeBorder(style: StrokeStyle(lineWidth: 1, dash: [4, 3])).foregroundStyle(AppTheme.border))
-                                        .frame(height: 8)
-                                } else {
-                                    RoundedRectangle(cornerRadius: 5)
-                                        .fill(Color.secondary.opacity(0.16))
-                                        .frame(height: height(for: point.planned, in: geo.size.height))
-                                    RoundedRectangle(cornerRadius: 5)
-                                        .fill(AppTheme.teal)
-                                        .frame(height: height(for: point.completed, in: geo.size.height))
-                                }
+                                barContent(bar, available: geo.size.height)
                             }
                             .frame(maxWidth: .infinity, alignment: .bottom)
                         }
-                        Text(shortLabel(for: point.date))
+                        Text(shortLabel(for: bar.date))
                             .font(.caption)
                             .foregroundStyle(.secondary)
                     }
                     .frame(maxWidth: .infinity)
                     .accessibilityElement(children: .ignore)
-                    .accessibilityLabel(DateFormatting.formatYmdLong(point.date))
-                    .accessibilityValue(point.planned == 0
-                        ? "未安排训练"
-                        : "安排 \(point.planned) 项，完成 \(point.completed) 项")
+                    .accessibilityLabel(DateFormatting.formatYmdLong(bar.date))
+                    .accessibilityValue(accessibilityValue(for: bar))
                 }
             }
             .frame(height: 120)
@@ -197,9 +183,44 @@ struct RecentProgressChartView: View {
         .surfaceCard()
     }
 
-    private func height(for items: Int, in available: CGFloat) -> CGFloat {
-        guard items > 0 else { return 0 }
-        return max(6, available * CGFloat(items) / CGFloat(maxPlanned))
+    /// One mark per state, so every legend entry has a bar that draws it. A
+    /// recorded 0% day is warm, not the same grey as a half-finished day.
+    @ViewBuilder
+    private func barContent(_ bar: HistoryBar, available: CGFloat) -> some View {
+        let plannedHeight = HistoryChart.height(for: bar.planned, in: available, maxPlanned: maxPlanned)
+        switch bar.kind {
+        case .unscheduled:
+            // No plan is "no data", not a zero-scored day.
+            Capsule()
+                .fill(Color.secondary.opacity(0.12))
+                .overlay(Capsule().strokeBorder(style: StrokeStyle(lineWidth: 1, dash: [4, 3])).foregroundStyle(AppTheme.border))
+                .frame(height: 8)
+        case .recordedNoCompletion:
+            RoundedRectangle(cornerRadius: 5)
+                .fill(AppTheme.warmSoft)
+                .overlay(RoundedRectangle(cornerRadius: 5).strokeBorder(AppTheme.warm, lineWidth: 1))
+                .frame(height: plannedHeight)
+        case .finished:
+            RoundedRectangle(cornerRadius: 5)
+                .fill(AppTheme.teal)
+                .frame(height: plannedHeight)
+        case .partial:
+            RoundedRectangle(cornerRadius: 5)
+                .fill(Color.secondary.opacity(0.16))
+                .frame(height: plannedHeight)
+            RoundedRectangle(cornerRadius: 5)
+                .fill(AppTheme.teal)
+                .frame(height: HistoryChart.height(for: bar.completed, in: available, maxPlanned: maxPlanned))
+        }
+    }
+
+    private func accessibilityValue(for bar: HistoryBar) -> String {
+        switch bar.kind {
+        case .unscheduled: return "未安排训练"
+        case .recordedNoCompletion: return "安排 \(bar.planned) 项，完成 0 项"
+        case .finished: return "安排 \(bar.planned) 项，全部完成"
+        case .partial: return "安排 \(bar.planned) 项，完成 \(bar.completed) 项"
+        }
     }
 
     private func shortLabel(for ymd: String) -> String {

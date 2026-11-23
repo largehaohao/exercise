@@ -100,6 +100,7 @@ struct ExerciseLibraryView: View {
                     } label: {
                         Image(systemName: "plus")
                     }
+                    .accessibilityLabel("新建分类")
                     .disabled(appState.mutatingDisabled)
                 }
             }
@@ -271,6 +272,7 @@ struct ExerciseListView: View {
             } label: {
                 Image(systemName: "plus")
             }
+            .accessibilityLabel("新建动作")
             .disabled(appState.mutatingDisabled)
         }
         .overlay {

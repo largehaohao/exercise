@@ -90,6 +90,9 @@ enum ExercisesRepository {
     }
 
     static func delete(context: ModelContext, exercise: Exercise) throws {
+        // Detach the rows that reference it first: SwiftData leaves the link
+        // behind, and reading any attribute off it afterwards traps.
+        try ExerciseLinks.detachReferences(to: exercise, in: context)
         context.delete(exercise)
         try SyncClock.save(context: context)
     }

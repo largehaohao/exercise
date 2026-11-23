@@ -40,13 +40,17 @@ struct CopyTemplateSheet: View {
                 .pickerStyle(.segmented)
                 .padding(.horizontal)
 
-                Picker("写入方式", selection: $mode) {
-                    ForEach(ApplyMode.allCases) { item in
-                        Text(item.label).tag(item)
+                // 写入方式 only steers the two writes that touch a day; the
+                // 存模板 tab saves a template by name and ignores the mode.
+                if tab != .save {
+                    Picker("写入方式", selection: $mode) {
+                        ForEach(ApplyMode.allCases) { item in
+                            Text(item.label).tag(item)
+                        }
                     }
+                    .pickerStyle(.segmented)
+                    .padding(.horizontal)
                 }
-                .pickerStyle(.segmented)
-                .padding(.horizontal)
 
                 switch tab {
                 case .copy:
@@ -167,13 +171,24 @@ struct CopyTemplateSheet: View {
     }
 
     /// Identity set of the target day, using the same match the write dedupes on.
+    /// Exercise ids still in the library. Reading `uuid` off a row whose
+    /// exercise was deleted traps, so links are resolved through this set.
+    private var liveExerciseIDs: Set<PersistentIdentifier> {
+        ExerciseLinks.liveIDs(in: context)
+    }
+
     private var targetKeys: Set<String> {
-        Set(SessionsRepository.listItems(session: session).map {
-            TemplatesRepository.matchKey(exerciseUUID: $0.exercise?.uuid, name: $0.name)
+        let live = liveExerciseIDs
+        return Set(SessionsRepository.listItems(session: session).map {
+            TemplatesRepository.matchKey(
+                exerciseUUID: ExerciseLinks.exercise(for: $0, live: live)?.uuid,
+                name: $0.name
+            )
         })
     }
 
     private var preview: CopyPreview? {
+        let live = liveExerciseIDs
         let targetCount = SessionsRepository.listItems(session: session).count
         switch tab {
         case .copy:
@@ -182,7 +197,10 @@ struct CopyTemplateSheet: View {
                     index: index,
                     name: item.name,
                     existing: targetKeys.contains(
-                        TemplatesRepository.matchKey(exerciseUUID: item.exercise?.uuid, name: item.name)
+                        TemplatesRepository.matchKey(
+                            exerciseUUID: ExerciseLinks.exercise(for: item, live: live)?.uuid,
+                            name: item.name
+                        )
                     )
                 )
             }

@@ -80,9 +80,10 @@ enum TemplatesRepository {
         overwrite: Bool = false
     ) throws {
         let trimmed = name.trimmingCharacters(in: .whitespacesAndNewlines)
+        let live = ExerciseLinks.liveIDs(in: context)
         let items = SessionsRepository.listItems(session: session)
             .compactMap { item -> TemplateItemSnapshot? in
-                guard let exercise = item.exercise else { return nil }
+                guard let exercise = ExerciseLinks.exercise(for: item, live: live) else { return nil }
                 return snapshot(for: exercise, nameOverride: item.name)
             }
 
@@ -172,24 +173,25 @@ enum TemplatesRepository {
             try SessionsRepository.clearItems(context: context, session: target)
         }
 
+        let live = ExerciseLinks.liveIDs(in: context)
         let sourceItems = SessionsRepository.listItems(session: source)
         let addResult = try SessionsRepository.addExercises(
             context: context,
             session: target,
-            exercises: sourceItems.compactMap(\.exercise)
+            exercises: sourceItems.compactMap { ExerciseLinks.exercise(for: $0, live: live) }
         )
 
         // Items whose library exercise was deleted survive only as name
         // snapshots; copy those across by name so history stays intact.
         var existingNames = Set(
             SessionsRepository.listItems(session: target)
-                .filter { $0.exercise == nil }
+                .filter { ExerciseLinks.exercise(for: $0, live: live) == nil }
                 .map { normalized($0.name) }
         )
         var sortOrder = (SessionsRepository.listItems(session: target).map(\.sortOrder).max() ?? -1) + 1
         var snapshotAdded = 0
 
-        for item in sourceItems where item.exercise == nil {
+        for item in sourceItems where ExerciseLinks.exercise(for: item, live: live) == nil {
             guard existingNames.insert(normalized(item.name)).inserted else { continue }
             let copy = SessionItem(
                 session: target,

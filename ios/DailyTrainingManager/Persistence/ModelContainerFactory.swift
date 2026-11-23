@@ -33,6 +33,7 @@ enum ModelContainerFactory {
         try SyncClock.withSuppressed {
             try SeedService.seedIfNeeded(context: context)
             try StableIdentifierBackfill.run(context: context)
+            try ExerciseLinks.repairDangling(in: context)
             try CategoriesNormalizer.normalize(context: context)
         }
         return container

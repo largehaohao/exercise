@@ -8,7 +8,10 @@ struct DailyTrainingManagerApp: App {
     @State private var container: ModelContainer
 
     init() {
-        let made = MainActor.assumeIsolated { DatabaseBootstrap.makeContainer() }
+        let made = MainActor.assumeIsolated {
+            UITestSupport.resetForUITestIfNeeded()
+            return DatabaseBootstrap.makeContainer()
+        }
         _container = State(initialValue: made)
         _appState = State(initialValue: AppState.shared)
     }

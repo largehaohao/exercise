@@ -38,6 +38,16 @@ final class MembershipTests: XCTestCase {
         XCTAssertEqual(LocalStore.activeUserId, 7)
     }
 
+    func testLoadForAnAccountThisDeviceDoesNotHoldStatesItself() async {
+        let original = LocalStore.activeUserId
+        defer { LocalStore.activeUserId = original }
+        LocalStore.claim(userId: 7)
+        let model = MembershipStatusModel()
+        await model.load(userID: 8) { MembershipDTO(status: "active", expiresAt: 2000, serverNow: 1000, environment: "live") }
+        XCTAssertNil(model.membership, "a read for another account must not present an entitlement")
+        XCTAssertEqual(model.error, "暂无法确认会员状态", "the section must not stay in the loading state forever")
+    }
+
     func testOldAccountResponseCannotReplaceCurrentMembership() async {
         let original = LocalStore.activeUserId
         defer { LocalStore.activeUserId = original }
