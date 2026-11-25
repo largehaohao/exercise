@@ -3,6 +3,7 @@ import {
   useCallback,
   useContext,
   useEffect,
+  useRef,
   useState,
   type ReactNode,
 } from 'react'
@@ -13,38 +14,59 @@ type ToastAction = {
   onAction: () => void
 }
 type Toast = {
+  id: number
   kind: ToastKind
   message: string
   action?: ToastAction
   delayMs?: number
 }
 
-const ReportContext = createContext<(toast: Toast) => void>(() => {})
+const ReportContext = createContext<(toast: Omit<Toast, 'id'>) => void>(() => {})
 
 const ERROR_MS = 6000
 const SUCCESS_MS = 2600
 const UNDO_MS = 8000
+const EXIT_MS = 180
 
 export function ErrorProvider(props: { children: ReactNode }) {
   const [toast, setToast] = useState<Toast | null>(null)
+  const [exiting, setExiting] = useState(false)
+  const nextIdRef = useRef(1)
+  const exitTimerRef = useRef(0)
+
+  const duration = toast
+    ? (toast.delayMs ??
+      (toast.kind === 'error' ? ERROR_MS : toast.action ? UNDO_MS : SUCCESS_MS))
+    : 0
 
   useEffect(() => {
     if (!toast) return
-    const t = window.setTimeout(
-      () => setToast(null),
-      toast.delayMs ??
-        (toast.kind === 'error' ? ERROR_MS : toast.action ? UNDO_MS : SUCCESS_MS),
-    )
-    return () => window.clearTimeout(t)
-  }, [toast])
+    setExiting(false)
+    window.clearTimeout(exitTimerRef.current)
+    const t = window.setTimeout(() => {
+      setExiting(true)
+      exitTimerRef.current = window.setTimeout(() => {
+        setToast(null)
+        setExiting(false)
+      }, EXIT_MS)
+    }, Math.max(200, duration - EXIT_MS))
+    return () => {
+      window.clearTimeout(t)
+      window.clearTimeout(exitTimerRef.current)
+    }
+  }, [toast, duration])
 
-  const report = useCallback((next: Toast) => setToast(next), [])
+  const report = useCallback((next: Omit<Toast, 'id'>) => {
+    setExiting(false)
+    setToast({ ...next, id: nextIdRef.current++ })
+  }, [])
 
   return (
     <ReportContext.Provider value={report}>
       {toast ? (
         <div
-          className={`error-banner error-banner-toast toast-${toast.kind}`}
+          key={toast.id}
+          className={`error-banner error-banner-toast toast-${toast.kind}${exiting ? ' is-exiting' : ''}`}
           role={toast.kind === 'error' ? 'alert' : 'status'}
         >
           <span className="toast-message">{toast.message}</span>
@@ -53,12 +75,21 @@ export function ErrorProvider(props: { children: ReactNode }) {
               type="button"
               className="toast-undo"
               onClick={() => {
+                const action = toast.action!
                 setToast(null)
-                toast.action!.onAction()
+                setExiting(false)
+                action.onAction()
               }}
             >
               {toast.action.label}
             </button>
+          ) : null}
+          {toast.action ? (
+            <span
+              className="toast-countdown"
+              aria-hidden="true"
+              style={{ animationDuration: `${duration}ms` }}
+            />
           ) : null}
         </div>
       ) : null}

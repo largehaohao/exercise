@@ -124,25 +124,32 @@ export function SessionItemRow(props: {
       </button>
       {/* Stays in the DOM and the a11y tree; CSS keeps it narrow until it has
           content or focus, so an empty note never outweighs the exercise name. */}
-      <input
-        type="text"
-        className={noteDraft ? 'item-note filled' : 'item-note'}
-        data-saved={saved ? 'true' : undefined}
-        placeholder="备注"
-        value={noteDraft}
-        disabled={props.mutatingDisabled}
-        onChange={(e) => setNoteDraft(e.target.value)}
-        onBlur={() => void commitNote(noteDraft)}
-        onKeyDown={(e) => {
-          // Enter means "I am done with this note", and blur is what commits
-          // it — the row is dense enough that it should not look multiline.
-          if (e.key === 'Enter') {
-            e.preventDefault()
-            e.currentTarget.blur()
-          }
-        }}
-        aria-label={`${item.name} 备注`}
-      />
+      <div
+        className={`item-note-wrap${noteDraft ? ' filled' : ''}${saved ? ' is-saved' : ''}`}
+      >
+        <input
+          type="text"
+          className={noteDraft ? 'item-note filled' : 'item-note'}
+          data-saved={saved ? 'true' : undefined}
+          placeholder="备注"
+          value={noteDraft}
+          disabled={props.mutatingDisabled}
+          onChange={(e) => setNoteDraft(e.target.value)}
+          onBlur={() => void commitNote(noteDraft)}
+          onKeyDown={(e) => {
+            // Enter means "I am done with this note", and blur is what commits
+            // it — the row is dense enough that it should not look multiline.
+            if (e.key === 'Enter') {
+              e.preventDefault()
+              e.currentTarget.blur()
+            }
+          }}
+          aria-label={`${item.name} 备注`}
+        />
+        <span className="item-note-saved-badge" aria-hidden="true">
+          <Icon name="check" size={12} />
+        </span>
+      </div>
       <span className="item-note-state" aria-live="polite">
         {saved ? '已保存' : ''}
       </span>

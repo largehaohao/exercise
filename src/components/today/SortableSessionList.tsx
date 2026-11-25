@@ -2,12 +2,14 @@ import type { ReactNode } from 'react'
 import { useEffect, useState } from 'react'
 import {
   DndContext,
+  DragOverlay,
   closestCenter,
   KeyboardSensor,
   PointerSensor,
   useSensor,
   useSensors,
   type DragEndEvent,
+  type DragStartEvent,
 } from '@dnd-kit/core'
 import {
   SortableContext,
@@ -18,6 +20,7 @@ import {
 } from '@dnd-kit/sortable'
 import { CSS } from '@dnd-kit/utilities'
 import type { SessionItem } from '../../db/types'
+import { Icon } from '../Icon'
 import { SessionItemRow } from './SessionItemRow'
 
 function SortableRow(props: {
@@ -30,12 +33,13 @@ function SortableRow(props: {
   onNoteChange: (note: string) => void
   onDelete: () => void
 }) {
-  const { attributes, listeners, setNodeRef, transform, transition } =
+  const { attributes, listeners, setNodeRef, transform, transition, isDragging } =
     useSortable({ id: props.item.id! })
 
   return (
     <div
       ref={setNodeRef}
+      className={isDragging ? 'sortable-row-slot is-dragging' : 'sortable-row-slot'}
       style={{
         transform: CSS.Transform.toString(transform),
         transition,
@@ -78,16 +82,12 @@ export function SortableSessionList(props: {
     }),
   )
 
-  // Group by categoryName (first-appearance order); within category keep sortOrder.
-  // Avoids duplicate headers when same-category items are non-contiguous in sortOrder.
   const byCategory = new Map<string, SessionItem[]>()
   for (const item of props.items) {
     const list = byCategory.get(item.categoryName)
     if (list) list.push(item)
     else byCategory.set(item.categoryName, [item])
   }
-  // Cluster by groupLabel inside each category the same way, so each group
-  // heading is emitted once even when its items are non-contiguous.
   function clusterByGroup(items: SessionItem[]): SessionItem[] {
     const byGroup = new Map<string, SessionItem[]>()
     for (const item of items) {
@@ -101,13 +101,24 @@ export function SortableSessionList(props: {
     .map(clusterByGroup)
     .flat()
   const [optimistic, setOptimistic] = useState<SessionItem[] | null>(null)
+  const [activeId, setActiveId] = useState<number | null>(null)
   useEffect(() => {
     setOptimistic(null)
   }, [props.items])
   const displayItems = optimistic ?? clustered
   const ids = displayItems.map((i) => i.id!)
+  const activeItem =
+    activeId != null
+      ? displayItems.find((item) => item.id === activeId) ?? null
+      : null
+
+  function handleDragStart(event: DragStartEvent) {
+    if (props.mutatingDisabled) return
+    setActiveId(Number(event.active.id))
+  }
 
   function handleDragEnd(event: DragEndEvent) {
+    setActiveId(null)
     if (props.mutatingDisabled) return
     const { active, over } = event
     if (!over || active.id === over.id) return
@@ -193,6 +204,8 @@ export function SortableSessionList(props: {
     <DndContext
       sensors={sensors}
       collisionDetection={closestCenter}
+      onDragStart={handleDragStart}
+      onDragCancel={() => setActiveId(null)}
       onDragEnd={handleDragEnd}
     >
       <SortableContext items={ids} strategy={verticalListSortingStrategy}>
@@ -206,6 +219,19 @@ export function SortableSessionList(props: {
           {rows}
         </div>
       </SortableContext>
+      <DragOverlay>
+        {activeItem ? (
+          <div className="session-drag-overlay">
+            <span className="drag-handle" aria-hidden="true">
+              <Icon name="grip" size={16} />
+            </span>
+            <span className="session-drag-overlay-name">{activeItem.name}</span>
+            {activeItem.note ? (
+              <span className="session-drag-overlay-note">{activeItem.note}</span>
+            ) : null}
+          </div>
+        ) : null}
+      </DragOverlay>
     </DndContext>
   )
 }

@@ -17,6 +17,7 @@ const SECTIONS: { id: SectionId; label: string }[] = [
 export function LibraryView(props: {
   db?: TrainingDB
   mutatingDisabled: boolean
+  onOpenToday?: () => void
 }) {
   const db = props.db ?? getDb()
   const [categories, setCategories] = useState<Category[]>([])
@@ -76,7 +77,6 @@ export function LibraryView(props: {
     <div className="library-view">
       <header className="page-header">
         <div>
-          <p className="eyebrow">动作资源</p>
           <h1>动作库</h1>
           <p className="page-description">
             按分类沉淀动作，让每日训练的安排更快、更一致。
@@ -93,14 +93,11 @@ export function LibraryView(props: {
           const next: SectionId =
             section === 'exercises' ? 'templates' : 'exercises'
           setSection(next)
-          // Roving tabindex: focus must follow selection.
           e.currentTarget
             .querySelector<HTMLButtonElement>(`#library-tab-${next}`)
             ?.focus()
         }}
       >
-        {/* Only the mounted panel is referenced: the inactive one is not in
-            the DOM, so a fixed aria-controls would point at a missing id. */}
         {SECTIONS.map((item) => (
           <button
             key={item.id}
@@ -121,26 +118,34 @@ export function LibraryView(props: {
       {section === 'exercises' ? (
         <>
           <div className="mobile-category-picker">
-            <label htmlFor="mobile-library-category">
-              当前分类
-              <select
-                id="mobile-library-category"
-                value={selectedId ?? ''}
-                onChange={(event) => setSelectedId(Number(event.target.value))}
-              >
-                {categories.map((category) => (
-                  <option key={category.id} value={category.id}>
-                    {[category.emoji, category.name].filter(Boolean).join(' ')}
-                  </option>
-                ))}
-              </select>
-            </label>
+            <div
+              className="mobile-category-pills"
+              role="group"
+              aria-label="动作分类切换"
+            >
+              {categories.map((category) => (
+                <button
+                  key={category.id}
+                  type="button"
+                  className={
+                    selectedId === category.id
+                      ? 'mobile-category-pill is-active'
+                      : 'mobile-category-pill'
+                  }
+                  aria-label={`切换至 ${category.name}`}
+                  aria-pressed={selectedId === category.id}
+                  onClick={() => setSelectedId(category.id!)}
+                >
+                  {[category.emoji, category.name].filter(Boolean).join(' ')}
+                </button>
+              ))}
+            </div>
             <button
               type="button"
               className="mobile-category-manager-toggle"
               onClick={() => setMobileCategoryManagerOpen((open) => !open)}
             >
-              {mobileCategoryManagerOpen ? '收起分类管理' : '管理分类'}
+              {mobileCategoryManagerOpen ? '收起分类' : '管理分类'}
             </button>
           </div>
           <div
@@ -181,7 +186,11 @@ export function LibraryView(props: {
           id="library-panel-templates"
           aria-labelledby="library-tab-templates"
         >
-          <TemplatePanel db={db} mutatingDisabled={props.mutatingDisabled} />
+          <TemplatePanel
+            db={db}
+            mutatingDisabled={props.mutatingDisabled}
+            onOpenToday={props.onOpenToday}
+          />
         </div>
       )}
     </div>

@@ -14,7 +14,6 @@ import { HistoryView } from './views/HistoryView'
 import { LibraryView } from './views/LibraryView'
 import { TodayView } from './views/TodayView'
 
-
 const VIEW_ORDER: ViewId[] = ['today', 'library', 'history']
 
 function focusPageHeading() {
@@ -50,8 +49,6 @@ export default function App() {
   const [cloudUser, setCloudUser] = useState<CloudUser | null>(null)
   const [avatarVersion, setAvatarVersion] = useState(0)
   const [dataEpoch, setDataEpoch] = useState(0)
-  // Identifies which user's database is live; changing it re-initialises the
-  // app and remounts the views against the new store.
   const [dbName, setDbName] = useState(activeDbName)
   const mutatingDisabled = Boolean(dbError)
   const autoSync = useAutoSync(dataEpoch, dbName, () =>
@@ -70,8 +67,6 @@ export default function App() {
     }
   }, [])
 
-  // Re-runs when the account changes: signing in or out swaps the underlying
-  // database, and the new one still needs opening, seeding and normalising.
   useEffect(() => {
     let cancelled = false
     setReady(false)
@@ -160,6 +155,12 @@ export default function App() {
           <LibraryView
             key={`library-${dbName}-${dataEpoch}`}
             mutatingDisabled={mutatingDisabled}
+            onOpenToday={() => {
+              commitView(() => {
+                setSelectedDate(todayYmd())
+                setView('today')
+              }, 'back')
+            }}
           />
         )}
         {view === 'history' && (
@@ -167,12 +168,16 @@ export default function App() {
             key={`history-${dbName}-${dataEpoch}`}
             asOfDate={todayYmd()}
             onStartTraining={() => {
-              setSelectedDate(todayYmd())
-              setView('today')
+              commitView(() => {
+                setSelectedDate(todayYmd())
+                setView('today')
+              }, 'back')
             }}
             onOpenDate={(date) => {
-              setSelectedDate(date)
-              setView('today')
+              commitView(() => {
+                setSelectedDate(date)
+                setView('today')
+              }, 'back')
             }}
           />
         )}
@@ -185,7 +190,6 @@ export default function App() {
         onClose={() => {
           setAccountOpen(false)
           setWechatTicket(null)
-          // Signing in or out inside the panel swaps the active database.
           setDbName(activeDbName())
           void refreshCloudUser()
         }}

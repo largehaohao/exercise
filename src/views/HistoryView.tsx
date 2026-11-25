@@ -78,7 +78,6 @@ export function HistoryView(props: {
     <div className="history-view">
       <header className="page-header">
         <div>
-          <p className="eyebrow">训练洞察</p>
           <h1>历史统计</h1>
           <p className="page-description">
             回看你的训练节奏，了解每一份坚持带来的积累。
@@ -103,7 +102,10 @@ export function HistoryView(props: {
         </div>
       ) : (
         <>
-          <RecentProgressChart points={recentProgress(rows, props.asOfDate)} />
+          <RecentProgressChart
+            points={recentProgress(rows, props.asOfDate)}
+            onSelectDate={props.onOpenDate}
+          />
           <div className="history-section-header">
             <h2 className="history-list-heading">训练记录</h2>
             <span>{rows.length} 条记录</span>

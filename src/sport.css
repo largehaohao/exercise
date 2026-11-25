@@ -1052,3 +1052,529 @@ button:not(.button-primary):not(.nav-item):not(.week-day):hover:not(:disabled) {
   input[type='checkbox']:not(:disabled)::before { transition: none; }
   .stats-card:hover .stats-card-icon { transform: none; }
 }
+
+/* ════════════════════════════════════════════════════════════════════════
+   UI modernize & polish · 2026-11-24
+   - Low-noise hairline surfaces with subtle glass depth
+   - Custom dark calendar popover replacing native date popup
+   - Celebratory one-shot pulse on 100% session completion
+   - Inline note-saved checkmark micro-feedback
+   - DragOverlay lift & drop-slot placeholder
+   - Interactive chart tooltips + click-through
+   - Toast exit transition & undo countdown bar
+   - Mobile horizontal category pills & Bottom Sheet modals
+   ════════════════════════════════════════════════════════════════════════ */
+
+/* ── Low-noise surface hierarchy ─────────────────────────────────────── */
+.today-progress-card,
+.stats-card,
+.session-list.sortable,
+.recent-progress,
+.session-history-list,
+.today-empty,
+.history-empty-card,
+.library-categories,
+.library-exercises,
+.week-day,
+.date-step {
+  border-color: color-mix(in srgb, var(--text) 9%, transparent);
+}
+
+.today-progress-card {
+  position: relative;
+  overflow: hidden;
+  background:
+    radial-gradient(240px 140px at 0% 0%, color-mix(in srgb, var(--accent) 8%, transparent), transparent 72%),
+    var(--surface);
+  transition:
+    border-color var(--dur-short) var(--ease-out),
+    box-shadow var(--dur-long) var(--ease-out);
+}
+.today-progress-card.is-complete {
+  border-color: color-mix(in srgb, var(--accent) 36%, transparent);
+}
+.today-progress-card.is-celebrating {
+  animation: progress-celebrate 850ms var(--ease-out) both;
+}
+@keyframes progress-celebrate {
+  0% {
+    box-shadow:
+      inset 0 1px 0 color-mix(in srgb, var(--text) 12%, transparent),
+      0 0 0 0 color-mix(in srgb, var(--accent) 35%, transparent);
+  }
+  45% {
+    box-shadow:
+      inset 0 1px 0 color-mix(in srgb, var(--text) 14%, transparent),
+      0 0 0 8px color-mix(in srgb, var(--accent) 0%, transparent),
+      0 12px 32px color-mix(in srgb, var(--accent) 22%, transparent);
+  }
+  100% {
+    box-shadow: inset 0 1px 0 color-mix(in srgb, var(--text) 7%, transparent);
+  }
+}
+
+/* ── Custom dark DatePickerPopover ───────────────────────────────────── */
+.date-popover-wrap {
+  position: relative;
+}
+.date-trigger {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: var(--tap-target);
+  padding: 0 var(--space-xs);
+  border: 1px solid color-mix(in srgb, var(--text) 10%, transparent);
+  border-radius: var(--radius-input);
+  background: var(--surface);
+  color: var(--text);
+  font-size: var(--text-sm);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  transition:
+    background-color var(--dur-micro) var(--ease-out),
+    border-color var(--dur-micro) var(--ease-out);
+}
+.date-trigger:hover:not(:disabled),
+.date-trigger.is-open {
+  background: var(--surface-muted);
+  border-color: color-mix(in srgb, var(--accent) 42%, var(--border));
+}
+.date-trigger svg {
+  color: var(--accent);
+  flex-shrink: 0;
+}
+.date-popover {
+  position: absolute;
+  top: calc(100% + 8px);
+  left: 0;
+  z-index: 45;
+  width: min(22.5rem, calc(100vw - 1.5rem));
+  padding: var(--space-sm);
+  border: 1px solid color-mix(in srgb, var(--text) 14%, transparent);
+  border-radius: var(--radius-card);
+  background: color-mix(in srgb, var(--surface) 94%, transparent);
+  backdrop-filter: blur(18px);
+  box-shadow: 0 24px 64px rgba(0, 0, 0, 0.55);
+  animation: popover-in var(--dur-short) var(--ease-out) both;
+}
+@keyframes popover-in {
+  from {
+    opacity: 0;
+    transform: translateY(-6px) scale(0.98);
+  }
+}
+.date-popover-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: var(--space-xs);
+}
+.date-popover-head strong {
+  font-size: var(--text-sm);
+  font-weight: 700;
+  color: var(--text);
+  font-variant-numeric: tabular-nums;
+}
+.date-popover-nav {
+  display: grid;
+  place-items: center;
+  width: var(--tap-target);
+  min-width: var(--tap-target);
+  height: var(--tap-target);
+  min-height: var(--tap-target);
+  padding: 0;
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--text-muted);
+}
+.date-popover-nav:hover {
+  background: var(--surface-muted);
+  color: var(--text);
+}
+.date-popover-weekdays {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  margin-bottom: 4px;
+  text-align: center;
+  font-size: 0.7rem;
+  color: var(--text-subtle);
+}
+.date-popover-grid {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  gap: 2px;
+}
+.date-popover-empty {
+  height: var(--tap-target);
+}
+.date-popover-day {
+  position: relative;
+  display: grid;
+  place-items: center;
+  min-width: 0;
+  height: var(--tap-target);
+  min-height: var(--tap-target);
+  padding: 0;
+  border: 1px solid transparent;
+  border-radius: 10px;
+  background: transparent;
+  color: var(--text);
+  font-size: var(--text-xs);
+  font-variant-numeric: tabular-nums;
+}
+.date-popover-day:hover {
+  background: var(--surface-muted);
+}
+.date-popover-day.is-today {
+  border-color: var(--border-strong);
+}
+.date-popover-day.has-plan::after {
+  content: '';
+  position: absolute;
+  bottom: 4px;
+  width: 4px;
+  height: 4px;
+  border-radius: 50%;
+  background: var(--text-muted);
+}
+.date-popover-day.is-done::after {
+  background: var(--accent);
+}
+.date-popover-day[aria-pressed='true'] {
+  background: var(--accent);
+  color: var(--on-accent);
+  font-weight: 700;
+}
+.date-popover-day[aria-pressed='true']::after {
+  background: var(--on-accent);
+}
+.date-popover-foot {
+  display: flex;
+  justify-content: flex-end;
+  margin-top: var(--space-xs);
+  padding-top: var(--space-xs);
+  border-top: 1px solid color-mix(in srgb, var(--text) 8%, transparent);
+}
+.date-popover-today {
+  min-height: var(--tap-target);
+  padding: 0 var(--space-xs);
+  font-size: var(--text-xs);
+  color: var(--accent);
+  border-color: transparent;
+  background: transparent;
+}
+.date-popover-today:hover {
+  background: var(--accent-soft);
+}
+
+/* ── Dev link tucked cleanly at footer ───────────────────────────────── */
+.today-dev-footer {
+  display: flex;
+  justify-content: flex-end;
+  margin-top: var(--space-md);
+}
+.today-dev-footer .toolbar-dev-link {
+  font-size: var(--text-xs);
+  color: var(--text-subtle);
+  text-decoration: none;
+  opacity: 0.6;
+}
+.today-dev-footer .toolbar-dev-link:hover {
+  opacity: 1;
+  color: var(--accent);
+}
+
+/* ── Note saved checkmark micro-feedback ─────────────────────────────── */
+.item-note-wrap {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  flex: 0 0 auto;
+}
+.item-note-wrap .item-note {
+  padding-right: 1.65rem;
+}
+.item-note-saved-badge {
+  position: absolute;
+  right: 0.45rem;
+  display: grid;
+  place-items: center;
+  color: var(--accent);
+  opacity: 0;
+  transform: scale(0.7);
+  pointer-events: none;
+  transition:
+    opacity var(--dur-short) var(--ease-out),
+    transform var(--dur-short) var(--ease-out);
+}
+.item-note-wrap.is-saved .item-note-saved-badge {
+  opacity: 1;
+  transform: scale(1);
+}
+
+/* ── DragOverlay & placeholder slot ──────────────────────────────────── */
+.sortable-row-slot.is-dragging {
+  opacity: 0.32;
+  border-radius: var(--radius-input);
+  outline: 1.5px dashed color-mix(in srgb, var(--accent) 45%, transparent);
+  outline-offset: -2px;
+}
+.session-drag-overlay {
+  display: flex;
+  align-items: center;
+  gap: var(--space-xs);
+  padding: var(--space-xs) var(--space-sm);
+  border: 1px solid color-mix(in srgb, var(--accent) 48%, transparent);
+  border-radius: var(--radius-input);
+  background: color-mix(in srgb, var(--surface-muted) 94%, transparent);
+  backdrop-filter: blur(12px);
+  box-shadow: 0 18px 42px rgba(0, 0, 0, 0.55);
+  color: var(--text);
+  transform: scale(1.015);
+  cursor: grabbing;
+}
+.session-drag-overlay-name {
+  font-size: var(--text-sm);
+  font-weight: 600;
+}
+.session-drag-overlay-note {
+  margin-left: auto;
+  font-size: var(--text-xs);
+  color: var(--text-muted);
+}
+
+/* ── Toast exit & undo countdown bar ─────────────────────────────────── */
+.error-banner-toast {
+  overflow: hidden;
+  padding-bottom: 0.85rem;
+  transition:
+    opacity 180ms var(--ease-in),
+    transform 180ms var(--ease-in);
+}
+.error-banner-toast.is-exiting {
+  opacity: 0;
+  transform: translate(-50%, -0.5rem);
+}
+.toast-countdown {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  height: 3px;
+  background: color-mix(in srgb, var(--on-accent) 45%, transparent);
+  transform-origin: left center;
+  animation-name: toast-countdown;
+  animation-timing-function: linear;
+  animation-fill-mode: forwards;
+}
+@keyframes toast-countdown {
+  from { transform: scaleX(1); }
+  to { transform: scaleX(0); }
+}
+
+/* ── Interactive chart tooltips & click-through ──────────────────────── */
+.recent-progress-day {
+  position: relative;
+}
+.recent-progress-column-btn {
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 0.4rem;
+  background: transparent;
+  cursor: pointer;
+}
+.recent-progress-column-btn:hover:not(:disabled) {
+  background: transparent;
+  border-color: transparent;
+}
+.recent-progress-day.is-interactive:hover .recent-progress-stack {
+  filter: brightness(1.12);
+  transform: translateY(-2px);
+}
+.chart-tooltip {
+  position: absolute;
+  bottom: calc(100% + 6px);
+  left: 50%;
+  z-index: 15;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  padding: 5px 9px;
+  border: 1px solid color-mix(in srgb, var(--text) 14%, transparent);
+  border-radius: 8px;
+  background: color-mix(in srgb, var(--surface-muted) 94%, transparent);
+  backdrop-filter: blur(12px);
+  box-shadow: 0 12px 28px rgba(0, 0, 0, 0.45);
+  color: var(--text);
+  font-size: 0.72rem;
+  white-space: nowrap;
+  pointer-events: none;
+  transform: translateX(-50%);
+  animation: tooltip-in var(--dur-micro) var(--ease-out) both;
+}
+.chart-tooltip.is-start {
+  left: 0;
+  transform: none;
+}
+.chart-tooltip.is-end {
+  left: auto;
+  right: 0;
+  transform: none;
+}
+.chart-tooltip span {
+  color: var(--text-muted);
+  font-variant-numeric: tabular-nums;
+}
+@keyframes tooltip-in {
+  from {
+    opacity: 0;
+    transform: translate(-50%, 4px);
+  }
+}
+.chart-tooltip.is-start,
+.chart-tooltip.is-end {
+  animation-name: tooltip-in-edge;
+}
+@keyframes tooltip-in-edge {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+}
+
+/* ── Template applied notice quick-jump ──────────────────────────────── */
+.template-applied-notice {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-sm);
+  flex-wrap: wrap;
+}
+.notice-action {
+  min-height: var(--tap-target);
+  padding: 0 var(--space-xs);
+  border: 1px solid color-mix(in srgb, var(--accent) 40%, transparent);
+  background: var(--accent-soft);
+  color: var(--accent);
+  font-size: var(--text-xs);
+  font-weight: 600;
+}
+.notice-action:hover {
+  background: var(--accent);
+  color: var(--on-accent);
+}
+
+/* ── Mobile horizontal category pill rail ────────────────────────────── */
+@media (max-width: 900px) {
+  .mobile-category-picker {
+    display: flex;
+    align-items: center;
+    gap: var(--space-xs);
+    margin-bottom: var(--space-sm);
+  }
+  .mobile-category-pills {
+    display: flex;
+    flex: 1 1 auto;
+    min-width: 0;
+    gap: 6px;
+    overflow-x: auto;
+    padding-bottom: 4px;
+    scrollbar-width: none;
+  }
+  .mobile-category-pills::-webkit-scrollbar {
+    display: none;
+  }
+  .mobile-category-pill {
+    flex: 0 0 auto;
+    min-height: var(--tap-target);
+    padding: 0 12px;
+    border: 1px solid color-mix(in srgb, var(--text) 10%, transparent);
+    border-radius: var(--radius-pill);
+    background: var(--surface);
+    color: var(--text-muted);
+    font-size: var(--text-xs);
+    font-weight: 600;
+    white-space: nowrap;
+  }
+  .mobile-category-pill.is-active {
+    background: var(--accent-soft);
+    border-color: color-mix(in srgb, var(--accent) 42%, transparent);
+    color: var(--accent);
+  }
+}
+
+/* ── Mobile Bottom Sheet presentation for modals ─────────────────────── */
+@media (max-width: 600px) {
+  .modal-backdrop {
+    align-items: flex-end;
+    padding: 0;
+  }
+  .modal,
+  .account-modal {
+    position: relative;
+    max-width: 100%;
+    max-height: 88dvh;
+    padding-top: 0.45rem;
+    border-bottom: 0;
+    border-radius: var(--radius-xl) var(--radius-xl) 0 0;
+    animation: sheet-in var(--dur-short) var(--ease-out) both;
+  }
+  .modal::before,
+  .account-modal::before {
+    content: '';
+    position: absolute;
+    top: 8px;
+    left: 50%;
+    width: 36px;
+    height: 4px;
+    border-radius: var(--radius-pill);
+    background: color-mix(in srgb, var(--text) 20%, transparent);
+    transform: translateX(-50%);
+    pointer-events: none;
+  }
+  @keyframes sheet-in {
+    from {
+      opacity: 0;
+      transform: translateY(24px);
+    }
+  }
+}
+
+@media (max-width: 560px) {
+  .date-navigator {
+    position: relative;
+  }
+  .date-popover-wrap {
+    position: static;
+  }
+  .date-popover {
+    left: 0;
+    right: 0;
+    width: auto;
+  }
+  .item-note-wrap {
+    grid-column: 2 / 4;
+    grid-row: 2;
+    width: 100%;
+  }
+  .item-note-wrap .item-note {
+    width: 100%;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .today-progress-card.is-celebrating,
+  .date-popover,
+  .chart-tooltip,
+  .modal,
+  .account-modal {
+    animation: none !important;
+  }
+  .toast-countdown {
+    animation: none !important;
+  }
+}

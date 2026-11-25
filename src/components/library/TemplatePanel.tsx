@@ -12,6 +12,7 @@ import { todayYmd } from '../../lib/dates'
 export function TemplatePanel(props: {
   db: TrainingDB
   mutatingDisabled: boolean
+  onOpenToday?: () => void
 }) {
   const [templates, setTemplates] = useState<Template[]>([])
   const [categories, setCategories] = useState<Category[]>([])
@@ -434,7 +435,20 @@ export function TemplatePanel(props: {
                 <h2>{selectedTemplate.name}</h2>
               </div>
             </div>
-            {notice ? <p className="notice">{notice}</p> : null}
+            {notice ? (
+              <div className="notice template-applied-notice">
+                <span>{notice}</span>
+                {props.onOpenToday ? (
+                  <button
+                    type="button"
+                    className="notice-action"
+                    onClick={props.onOpenToday}
+                  >
+                    前往今日训练 →
+                  </button>
+                ) : null}
+              </div>
+            ) : null}
             <div className="template-detail-actions">
               <button
                 type="button"
@@ -492,8 +506,6 @@ export function TemplatePanel(props: {
             </span>
             <h2>还没有训练模板</h2>
             <p>将常用动作组合保存为模板，减少每天重复设置。</p>
-            {/* The panel header already owns the single create action; a second
-                button here made the empty state look like two broken panels. */}
             <ol className="empty-steps" aria-label="创建模板的步骤">
               <li><span aria-hidden="true">1</span>点击左侧「新建模板」</li>
               <li><span aria-hidden="true">2</span>勾选动作组合并命名</li>

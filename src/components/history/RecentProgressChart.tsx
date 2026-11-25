@@ -1,5 +1,7 @@
+import { useState } from 'react'
 import type { RecentProgressPoint } from '../../db/stats'
 import { formatYmdShort } from '../../lib/dates'
+import { formatPercent } from '../../lib/format'
 
 const LEGEND = [
   { key: 'done', label: '已完成' },
@@ -10,10 +12,14 @@ const LEGEND = [
 
 /**
  * Height encodes how much was scheduled, the fill encodes how much was
- * completed. A completion-rate-only bar made an 8-item 50% day look the same
- * as a 2-item 50% day, which is not the same training day.
+ * completed. Interactive hover/focus reveals exact counts and completion rate;
+ * clicking or activating any day opens that day in the training workbench.
  */
-export function RecentProgressChart(props: { points: RecentProgressPoint[] }) {
+export function RecentProgressChart(props: {
+  points: RecentProgressPoint[]
+  onSelectDate?: (date: string) => void
+}) {
+  const [activeDate, setActiveDate] = useState<string | null>(null)
   const maxPlanned = Math.max(1, ...props.points.map((point) => point.planned))
   const plannedTotal = props.points.reduce((sum, p) => sum + p.planned, 0)
   const completedTotal = props.points.reduce((sum, p) => sum + p.completed, 0)
@@ -24,7 +30,9 @@ export function RecentProgressChart(props: { points: RecentProgressPoint[] }) {
       <div className="recent-progress-header">
         <div>
           <h2 id="recent-progress-title">近 7 天完成量</h2>
-          <p className="recent-progress-note">柱高表示当天的安排量，实心部分表示完成。</p>
+          <p className="recent-progress-note">
+            柱高表示当天的安排量，实心部分表示完成；点击任意柱条可直达当天。
+          </p>
         </div>
         <ul className="recent-progress-legend" aria-label="图表图例">
           {LEGEND.map((item) => (
@@ -49,44 +57,88 @@ export function RecentProgressChart(props: { points: RecentProgressPoint[] }) {
           <span className="recent-progress-gridline" aria-hidden="true" />
           <span className="recent-progress-gridline" aria-hidden="true" />
           <div className="recent-progress-bars">
-            {props.points.map((point) => {
+            {props.points.map((point, index) => {
               const scheduled = point.planned > 0
+              const isActive = activeDate === point.date
+              const pct =
+                scheduled && point.rate != null ? formatPercent(point.rate) : null
+              const interactive = Boolean(props.onSelectDate)
+              const edgeClass =
+                index === 0
+                  ? ' is-start'
+                  : index === props.points.length - 1
+                    ? ' is-end'
+                    : ''
+              const columnContent = scheduled ? (
+                <span
+                  className={
+                    point.completed === point.planned
+                      ? 'recent-progress-stack complete'
+                      : 'recent-progress-stack'
+                  }
+                  style={{
+                    height: `${Math.max(6, Math.round((point.planned / maxPlanned) * 100))}%`,
+                  }}
+                  role="img"
+                  title={`${formatYmdShort(point.date)} 计划 ${point.planned} 项 · 完成 ${point.completed} 项`}
+                  aria-label={`${formatYmdShort(point.date)} 计划 ${point.planned} 项 · 完成 ${point.completed} 项`}
+                >
+                  <span
+                    className="recent-progress-fill"
+                    aria-hidden="true"
+                    style={{
+                      height: `${Math.round((point.completed / point.planned) * 100)}%`,
+                    }}
+                  />
+                </span>
+              ) : (
+                <span
+                  className="recent-progress-bar empty"
+                  style={{ height: '100%' }}
+                  role="img"
+                  aria-label={`${formatYmdShort(point.date)} 未安排训练`}
+                />
+              )
+
               return (
-                <div key={point.date} className="recent-progress-day">
-                  <span className="recent-progress-column">
-                    {scheduled ? (
-                      <span
-                        className={
-                          point.completed === point.planned
-                            ? 'recent-progress-stack complete'
-                            : 'recent-progress-stack'
-                        }
-                        style={{
-                          height: `${Math.max(6, Math.round((point.planned / maxPlanned) * 100))}%`,
-                        }}
-                        role="img"
-                        title={`${formatYmdShort(point.date)} 计划 ${point.planned} 项 · 完成 ${point.completed} 项`}
-                        aria-label={`${formatYmdShort(point.date)} 计划 ${point.planned} 项 · 完成 ${point.completed} 项`}
-                      >
-                        <span
-                          className="recent-progress-fill"
-                          aria-hidden="true"
-                          style={{
-                            height: `${Math.round((point.completed / point.planned) * 100)}%`,
-                          }}
-                        />
-                      </span>
-                    ) : (
-                      /* Days with nothing scheduled read as "no data" at a
-                         fraction of the contrast, never as a 0% result. */
-                      <span
-                        className="recent-progress-bar empty"
-                        style={{ height: '100%' }}
-                        role="img"
-                        aria-label={`${formatYmdShort(point.date)} 未安排训练`}
-                      />
-                    )}
-                  </span>
+                <div
+                  key={point.date}
+                  className={`recent-progress-day${isActive ? ' is-active' : ''}${interactive ? ' is-interactive' : ''}`}
+                  onMouseEnter={() => setActiveDate(point.date)}
+                  onMouseLeave={() => setActiveDate(null)}
+                >
+                  {isActive ? (
+                    <div className={`chart-tooltip${edgeClass}`} role="presentation">
+                      <strong>{formatYmdShort(point.date)}</strong>
+                      {scheduled ? (
+                        <span>
+                          完成 {point.completed}/{point.planned} ({pct})
+                        </span>
+                      ) : (
+                        <span>未安排训练</span>
+                      )}
+                    </div>
+                  ) : null}
+                  {interactive ? (
+                    <button
+                      type="button"
+                      className="recent-progress-column recent-progress-column-btn"
+                      aria-label={
+                        scheduled
+                          ? `打开 ${formatYmdShort(point.date)} 训练，计划 ${point.planned} 项，完成 ${point.completed} 项`
+                          : `打开 ${formatYmdShort(point.date)} 训练，未安排训练`
+                      }
+                      onFocus={() => setActiveDate(point.date)}
+                      onBlur={() => setActiveDate(null)}
+                      onClick={() => props.onSelectDate!(point.date)}
+                    >
+                      {columnContent}
+                    </button>
+                  ) : (
+                    <span className="recent-progress-column">
+                      {columnContent}
+                    </span>
+                  )}
                   <span className="recent-progress-label">
                     {formatYmdShort(point.date)}
                   </span>

@@ -39,8 +39,8 @@ This contract records observable product behavior for the multi-screen 每日训
 | Capability | Canonical owner | Source of truth | Allowed variants | Verification |
 |---|---|---|---|---|
 | Table Selection | `SortableSessionList` + `SessionItemRow` checkboxes | This contract + training design spec | session list / category select-all | RTL component tests + browser keyboard check |
-| Select/Listbox | Native `<select>` in `LibraryView` mobile category picker | This contract + DESIGN.md | native only; OS popup accepted | keyboard/value change + narrow viewport |
-| Date | Typed/native date input in `TodayView` | This contract + `src/lib/dates.ts` | native date-only | typed value + previous/next controls + date tests |
+| Select/Listbox | Horizontal scrollable category pills in `LibraryView` mobile category picker | This contract + DESIGN.md | scrollable pills + category manager toggle | keyboard/click selection + narrow viewport |
+| Date | Custom dark `DatePickerPopover` in `TodayView` | This contract + `src/lib/dates.ts` | date-only calendar popover | calendar selection + previous/next controls + date tests |
 | Form | Existing account forms with app-owned validation and inline library editors | This contract + `AccountPanel`/repo behavior | login / SMS / register / inline CRUD | RTL tests + noValidate/static audit |
 | Scrollbar | Global `src/styles.css` baseline | DESIGN.md + this contract | stable gutter/density exceptions only | standards properties + browser inspection |
 | Toast | `ErrorProvider` in `src/lib/errors.tsx` | This contract | success / error / undo | live-region RTL tests + failure-path inspection |

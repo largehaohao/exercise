@@ -1,5 +1,6 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { render, screen } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
 import { RecentProgressChart } from './RecentProgressChart'
 
 describe('RecentProgressChart', () => {
@@ -36,5 +37,23 @@ describe('RecentProgressChart', () => {
     expect(
       screen.getByRole('list', { name: '图表图例' }).querySelectorAll('li'),
     ).toHaveLength(4)
+  })
+
+  it('calls onSelectDate when clicking a day bar', async () => {
+    const user = userEvent.setup()
+    const onSelectDate = vi.fn()
+    render(
+      <RecentProgressChart
+        points={[
+          { date: '2026-07-24', rate: 0.5, planned: 4, completed: 2 },
+        ]}
+        onSelectDate={onSelectDate}
+      />,
+    )
+
+    await user.click(
+      screen.getByRole('img', { name: '7月24日 计划 4 项 · 完成 2 项' }),
+    )
+    expect(onSelectDate).toHaveBeenCalledWith('2026-07-24')
   })
 })
