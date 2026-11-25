@@ -1065,6 +1065,34 @@ button:not(.button-primary):not(.nav-item):not(.week-day):hover:not(:disabled) {
    - Mobile horizontal category pills & Bottom Sheet modals
    ════════════════════════════════════════════════════════════════════════ */
 
+/* ── Top header: keep sync status cleanly paired with account on right ─ */
+.main-header {
+  gap: 8px;
+}
+.sync-status {
+  margin-right: 0;
+}
+.sync-status-action .sync-status-button {
+  border-color: transparent;
+  background: transparent;
+  color: var(--text-subtle);
+  padding: 0 0.55rem;
+  border-radius: var(--radius-input);
+}
+.sync-status-action .sync-status-button:hover:not(:disabled) {
+  background: var(--surface);
+  color: var(--text);
+  border-color: color-mix(in srgb, var(--text) 9%, transparent);
+}
+.sync-status-warn .sync-status-button {
+  border-color: color-mix(in srgb, var(--warning) 48%, transparent);
+  background: var(--warning-soft);
+  color: var(--warning);
+}
+.account-button {
+  border-color: color-mix(in srgb, var(--text) 10%, transparent);
+}
+
 /* ── Low-noise surface hierarchy ─────────────────────────────────────── */
 .today-progress-card,
 .stats-card,
