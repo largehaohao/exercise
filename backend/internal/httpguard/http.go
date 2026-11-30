@@ -5,13 +5,17 @@ import (
 	"database/sql"
 	"encoding/json"
 	"errors"
-	"github.com/gin-gonic/gin"
-	"github.com/zhanghao/daily-training/backend/internal/auth"
 	"io"
 	"net/http"
 	"strings"
+	"sync/atomic"
 	"time"
+
+	"github.com/gin-gonic/gin"
+	"github.com/zhanghao/daily-training/backend/internal/auth"
 )
+
+var lastRateLimitCleanupMs atomic.Int64
 
 func JSON(c *gin.Context, out any) bool {
 	d := json.NewDecoder(http.MaxBytesReader(c.Writer, c.Request.Body, 8<<10))
@@ -49,6 +53,15 @@ func Allow(ctx context.Context, db *sql.DB, key string, max int, window time.Dur
 	if err != nil {
 		return false, err
 	}
-	_, err = db.ExecContext(ctx, `DELETE FROM feature_rate_limits WHERE window_start < ?`, now.Add(-24*time.Hour).UnixMilli())
-	return count <= max, err
+	// Throttle expired-row pruning to at most once per minute instead of
+	// running a DELETE on every single rate-limited request.
+	nowMs := now.UnixMilli()
+	prev := lastRateLimitCleanupMs.Load()
+	if nowMs-prev >= int64(time.Minute/time.Millisecond) && lastRateLimitCleanupMs.CompareAndSwap(prev, nowMs) {
+		_, err = db.ExecContext(ctx, `DELETE FROM feature_rate_limits WHERE window_start < ?`, now.Add(-24*time.Hour).UnixMilli())
+		if err != nil {
+			return count <= max, err
+		}
+	}
+	return count <= max, nil
 }

@@ -39,3 +39,21 @@ func TestRegisterLoginAndToken(t *testing.T) {
 	require.Equal(t, user.ID, claims.UserID)
 	require.Equal(t, "alice", claims.Username)
 }
+
+func TestFindOrCreateByPhoneWithSameMaskedDigits(t *testing.T) {
+	sqlDB, err := db.Open(config.Config{DBPath: filepath.Join(t.TempDir(), "test.db")})
+	require.NoError(t, err)
+	t.Cleanup(func() { _ = sqlDB.Close() })
+
+	store := auth.NewStore(sqlDB)
+	u1, err := store.FindOrCreateByPhone("13800001234")
+	require.NoError(t, err)
+	u2, err := store.FindOrCreateByPhone("13899991234")
+	require.NoError(t, err)
+	require.NotEqual(t, u1.ID, u2.ID)
+	require.NotEqual(t, u1.Username, u2.Username)
+
+	again, err := store.FindOrCreateByPhone("13899991234")
+	require.NoError(t, err)
+	require.Equal(t, u2.ID, again.ID)
+}

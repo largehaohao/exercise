@@ -1,7 +1,9 @@
 package auth
 
 import (
+	"crypto/rand"
 	"database/sql"
+	"encoding/hex"
 	"errors"
 	"fmt"
 	"strings"
@@ -83,21 +85,39 @@ func (s *Store) FindOrCreateByPhone(phone string) (User, error) {
 		return User{}, err
 	}
 
-	username := MaskPhone(phone)
+	masked := MaskPhone(phone)
 	now := time.Now().UnixMilli()
-	var id int64
-	err := s.db.QueryRow(
-		`INSERT INTO users (username, password_hash, phone, created_at) VALUES (?, '', ?, ?) RETURNING id`,
-		username, phone, now,
-	).Scan(&id)
-	if err != nil {
+	// First try the clean masked phone; if another user already owns the same
+	// masked prefix/suffix (e.g. 13800001234 vs 13899991234), fall back to a
+	// unique random suffix so the second phone can still register.
+	for attempt := 0; attempt < 5; attempt++ {
+		username := masked
+		if attempt > 0 {
+			var suffix [3]byte
+			if _, err := rand.Read(suffix[:]); err != nil {
+				return User{}, fmt.Errorf("generate phone username: %w", err)
+			}
+			username = fmt.Sprintf("%s_%s", masked, hex.EncodeToString(suffix[:]))
+		}
+		var id int64
+		err := s.db.QueryRow(
+			`INSERT INTO users (username, password_hash, phone, created_at) VALUES (?, '', ?, ?) RETURNING id`,
+			username, phone, now,
+		).Scan(&id)
+		if err == nil {
+			return s.GetByID(id)
+		}
 		if strings.Contains(strings.ToLower(err.Error()), "unique") {
-			// Race: another request created the user.
-			return s.GetByPhone(phone)
+			// If another request raced for the exact same phone, return it.
+			if existing, getErr := s.GetByPhone(phone); getErr == nil {
+				return existing, nil
+			}
+			// Otherwise it was a masked-username collision; retry with suffix.
+			continue
 		}
 		return User{}, fmt.Errorf("insert phone user: %w", err)
 	}
-	return s.GetByID(id)
+	return User{}, fmt.Errorf("insert phone user: exhausted unique username retries")
 }
 
 func validateCredentials(username, password string) error {

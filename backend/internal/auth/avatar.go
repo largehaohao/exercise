@@ -47,14 +47,20 @@ func (s *Store) SaveAvatar(userID int64, file *multipart.FileHeader) (User, erro
 	}
 
 	var buf bytes.Buffer
-	buf.Grow(int(file.Size))
+	if file.Size > 0 && file.Size <= maxAvatarBytes {
+		buf.Grow(int(file.Size))
+	}
 	if _, err := buf.Write(sniff[:n]); err != nil {
 		return User{}, fmt.Errorf("buffer avatar: %w", err)
 	}
-	if _, err := io.Copy(&buf, src); err != nil {
+	remaining := int64(maxAvatarBytes - n + 1)
+	if _, err := io.Copy(&buf, io.LimitReader(src, remaining)); err != nil {
 		return User{}, fmt.Errorf("read avatar: %w", err)
 	}
 	data := buf.Bytes()
+	if len(data) > maxAvatarBytes {
+		return User{}, fmt.Errorf("%w: avatar must be at most 2 MiB", ErrValidation)
+	}
 
 	avatarURL := AvatarURLFor(userID)
 	_, err = s.db.Exec(

@@ -33,6 +33,7 @@ func migrateFeatures(db *sql.DB) error {
  user_id INTEGER NOT NULL REFERENCES users(id), environment TEXT NOT NULL, expires_at INTEGER NOT NULL,
  updated_at INTEGER NOT NULL, PRIMARY KEY(user_id,environment))`,
 		`CREATE TABLE IF NOT EXISTS feature_rate_limits (key TEXT PRIMARY KEY, window_start INTEGER NOT NULL, count INTEGER NOT NULL)`,
+		`CREATE INDEX IF NOT EXISTS feature_rate_limits_window ON feature_rate_limits(window_start)`,
 		`CREATE INDEX IF NOT EXISTS wechat_sessions_expiry ON wechat_auth_sessions(expires_at)`,
 		`CREATE INDEX IF NOT EXISTS wechat_handoffs_expiry ON wechat_handoffs(expires_at)`,
 	}

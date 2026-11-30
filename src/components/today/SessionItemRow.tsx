@@ -74,6 +74,8 @@ export function SessionItemRow(props: {
     }
   }, [])
 
+  const checkboxId = `session-item-check-${item.id ?? item.name}`
+
   return (
     <li className={`session-item ${item.completed ? 'completed' : ''}`}>
       {props.dragHandleProps ? (
@@ -90,6 +92,7 @@ export function SessionItemRow(props: {
       ) : null}
       {props.selecting ? (
         <input
+          id={checkboxId}
           type="checkbox"
           checked={props.selected}
           disabled={props.mutatingDisabled}
@@ -98,6 +101,7 @@ export function SessionItemRow(props: {
         />
       ) : (
         <input
+          id={checkboxId}
           type="checkbox"
           checked={item.completed}
           disabled={props.mutatingDisabled}
@@ -105,23 +109,12 @@ export function SessionItemRow(props: {
           aria-label={`完成 ${item.name}`}
         />
       )}
-      <button
-        type="button"
-        className="item-toggle"
-        disabled={props.mutatingDisabled}
-        aria-pressed={props.selecting ? props.selected : item.completed}
-        aria-label={
-          props.selecting
-            ? `${props.selected ? '取消选择' : '选择'} ${item.name}`
-            : `${item.completed ? '取消完成' : '完成'} ${item.name}`
-        }
-        onClick={() => {
-          if (props.selecting) props.onSelectChange(!props.selected)
-          else props.onToggle(!item.completed)
-        }}
+      <label
+        htmlFor={checkboxId}
+        className={`item-toggle${props.mutatingDisabled ? ' is-disabled' : ''}`}
       >
         <span className="item-name">{item.name}</span>
-      </button>
+      </label>
       {/* Stays in the DOM and the a11y tree; CSS keeps it narrow until it has
           content or focus, so an empty note never outweighs the exercise name. */}
       <div

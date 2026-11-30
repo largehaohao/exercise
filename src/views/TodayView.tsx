@@ -1,18 +1,27 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { AnimatedNumber } from '../components/AnimatedNumber'
 import { ConfirmDialog } from '../components/ConfirmDialog'
 import { Icon } from '../components/Icon'
-import { AddFromLibraryModal } from '../components/today/AddFromLibraryModal'
-import { CopyTemplateModal } from '../components/today/CopyTemplateModal'
 import { DatePickerPopover } from '../components/today/DatePickerPopover'
 import { SortableSessionList } from '../components/today/SortableSessionList'
 import { WeekDateStrip, type WeekDayProgress } from '../components/today/WeekDateStrip'
 import { getDb, type TrainingDB } from '../db/database'
 import type { Session, SessionItem } from '../db/types'
 import * as sessionsRepo from '../db/sessionsRepo'
-import { listSessionsWithProgress } from '../db/stats'
+import { listSessionsWithProgressInRange } from '../db/stats'
 import { useMutation, useReportUndo } from '../lib/errors'
 import { formatYmdShort, shiftYmd, todayYmd } from '../lib/dates'
+
+const AddFromLibraryModal = lazy(() =>
+  import('../components/today/AddFromLibraryModal').then((m) => ({
+    default: m.AddFromLibraryModal,
+  })),
+)
+const CopyTemplateModal = lazy(() =>
+  import('../components/today/CopyTemplateModal').then((m) => ({
+    default: m.CopyTemplateModal,
+  })),
+)
 
 /** The two entry points into building a session. They live in the always-visible
  *  toolbar, so an empty day and a populated day offer the same first action. */
@@ -75,6 +84,7 @@ export function TodayView(props: {
   date: string
   onDateChange: (date: string) => void
   mutatingDisabled: boolean
+  dataEpoch?: number
   db?: TrainingDB
 }) {
   const db = props.db ?? getDb()
@@ -114,7 +124,7 @@ export function TodayView(props: {
     return () => {
       cancelled = true
     }
-  }, [db, props.date, tick])
+  }, [db, props.date, tick, props.dataEpoch])
 
   useEffect(() => {
     setSelecting(false)
@@ -140,13 +150,17 @@ export function TodayView(props: {
     })
   }, [items])
 
-  // The week strip reports what each day actually holds, so it is re-read on
-  // every change to the session data.
+  // Query only a 90-day window around the active date for the week strip and
+  // calendar popover instead of scanning all historical sessions and items.
   useEffect(() => {
     let cancelled = false
     ;(async () => {
       try {
-        const rows = await listSessionsWithProgress(db)
+        const rows = await listSessionsWithProgressInRange(
+          db,
+          shiftYmd(props.date, -45),
+          shiftYmd(props.date, 45),
+        )
         const next: Record<string, WeekDayProgress> = {}
         for (const row of rows) {
           next[row.session.date] = { completed: row.completed, total: row.total }
@@ -159,7 +173,7 @@ export function TodayView(props: {
     return () => {
       cancelled = true
     }
-  }, [db, tick, props.date])
+  }, [db, tick, props.date, props.dataEpoch])
 
   // Arrow keys move by a day, which is the verb the date control is for.
   // Fields and open dialogs keep their own arrow keys.
@@ -288,7 +302,10 @@ export function TodayView(props: {
       '保存备注',
     )
     if (!res.ok) throw new Error('保存备注失败')
-    refresh()
+    const normalized = note.trim() ? note.trim() : undefined
+    setItems((prev) =>
+      prev.map((row) => (row.id === id ? { ...row, note: normalized } : row)),
+    )
   }
 
   async function handleReorder(orderedIds: number[]) {
@@ -606,30 +623,34 @@ export function TodayView(props: {
         onCancel={() => setPendingBatchDelete(false)}
       />
 
-      {session ? (
-        <AddFromLibraryModal
-          open={addOpen}
-          onClose={() => setAddOpen(false)}
-          onAdded={refresh}
-          db={db}
-          sessionId={session.id!}
-          existingExerciseIds={existingExerciseIds}
-          mutatingDisabled={props.mutatingDisabled}
-        />
+      {session && addOpen ? (
+        <Suspense fallback={null}>
+          <AddFromLibraryModal
+            open={addOpen}
+            onClose={() => setAddOpen(false)}
+            onAdded={refresh}
+            db={db}
+            sessionId={session.id!}
+            existingExerciseIds={existingExerciseIds}
+            mutatingDisabled={props.mutatingDisabled}
+          />
+        </Suspense>
       ) : null}
 
-      {session ? (
-        <CopyTemplateModal
-          open={copyOpen}
-          onClose={() => setCopyOpen(false)}
-          onApplied={refresh}
-          db={db}
-          date={props.date}
-          sessionId={session.id!}
-          hasItems={items.length > 0}
-          existingExerciseIds={existingExerciseIds}
-          mutatingDisabled={props.mutatingDisabled}
-        />
+      {session && copyOpen ? (
+        <Suspense fallback={null}>
+          <CopyTemplateModal
+            open={copyOpen}
+            onClose={() => setCopyOpen(false)}
+            onApplied={refresh}
+            db={db}
+            date={props.date}
+            sessionId={session.id!}
+            hasItems={items.length > 0}
+            existingExerciseIds={existingExerciseIds}
+            mutatingDisabled={props.mutatingDisabled}
+          />
+        </Suspense>
       ) : null}
     </div>
   )

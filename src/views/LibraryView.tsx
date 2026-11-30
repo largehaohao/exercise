@@ -16,6 +16,7 @@ const SECTIONS: { id: SectionId; label: string }[] = [
 
 export function LibraryView(props: {
   db?: TrainingDB
+  dataEpoch?: number
   mutatingDisabled: boolean
   onOpenToday?: () => void
 }) {
@@ -50,7 +51,7 @@ export function LibraryView(props: {
     return () => {
       cancelled = true
     }
-  }, [db, tick])
+  }, [db, tick, props.dataEpoch])
 
   useEffect(() => {
     if (selectedId == null) {
@@ -69,7 +70,7 @@ export function LibraryView(props: {
     return () => {
       cancelled = true
     }
-  }, [db, selectedId, tick])
+  }, [db, selectedId, tick, props.dataEpoch])
 
   const selected = categories.find((c) => c.id === selectedId) ?? null
 

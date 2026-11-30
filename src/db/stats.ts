@@ -31,6 +31,27 @@ export async function listSessionsWithProgress(
   db: TrainingDB,
 ): Promise<SessionProgressRow[]> {
   const sessions = await db.sessions.orderBy('date').reverse().toArray()
+  return buildProgressRows(db, sessions)
+}
+
+/** Range-scoped progress query using the sessions.date index (avoids full history scans). */
+export async function listSessionsWithProgressInRange(
+  db: TrainingDB,
+  startDate: string,
+  endDate: string,
+): Promise<SessionProgressRow[]> {
+  const sessions = await db.sessions
+    .where('date')
+    .between(startDate, endDate, true, true)
+    .reverse()
+    .toArray()
+  return buildProgressRows(db, sessions)
+}
+
+async function buildProgressRows(
+  db: TrainingDB,
+  sessions: Session[],
+): Promise<SessionProgressRow[]> {
   if (sessions.length === 0) return []
 
   const items = await db.sessionItems

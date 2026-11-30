@@ -1,8 +1,7 @@
-import { useCallback, useEffect, useState } from 'react'
+import { lazy, Suspense, useCallback, useEffect, useState } from 'react'
 import { flushSync } from 'react-dom'
 import { displayName, fetchMe, resolveAvatarUrl, type CloudUser } from './api/auth'
 import { getStoredToken } from './api/client'
-import { AccountPanel } from './components/AccountPanel'
 import { AppShell, type ViewId } from './components/AppShell'
 import { ensureDbReady, getDb } from './db/database'
 import { activeDbName } from './db/scopedDb'
@@ -13,6 +12,10 @@ import { useAutoSync } from './sync/useAutoSync'
 import { HistoryView } from './views/HistoryView'
 import { LibraryView } from './views/LibraryView'
 import { TodayView } from './views/TodayView'
+
+const AccountPanel = lazy(() =>
+  import('./components/AccountPanel').then((m) => ({ default: m.AccountPanel })),
+)
 
 const VIEW_ORDER: ViewId[] = ['today', 'library', 'history']
 
@@ -145,7 +148,8 @@ export default function App() {
       >
         {view === 'today' && (
           <TodayView
-            key={`today-${dbName}-${dataEpoch}`}
+            key={`today-${dbName}`}
+            dataEpoch={dataEpoch}
             date={selectedDate}
             onDateChange={setSelectedDate}
             mutatingDisabled={mutatingDisabled}
@@ -153,7 +157,8 @@ export default function App() {
         )}
         {view === 'library' && (
           <LibraryView
-            key={`library-${dbName}-${dataEpoch}`}
+            key={`library-${dbName}`}
+            dataEpoch={dataEpoch}
             mutatingDisabled={mutatingDisabled}
             onOpenToday={() => {
               commitView(() => {
@@ -165,7 +170,8 @@ export default function App() {
         )}
         {view === 'history' && (
           <HistoryView
-            key={`history-${dbName}-${dataEpoch}`}
+            key={`history-${dbName}`}
+            dataEpoch={dataEpoch}
             asOfDate={todayYmd()}
             onStartTraining={() => {
               commitView(() => {
@@ -182,23 +188,27 @@ export default function App() {
           />
         )}
       </AppShell>
-      <AccountPanel
-        open={accountOpen}
-        wechatTicket={wechatTicket}
-        onWechatConsumed={() => setWechatTicket(null)}
-        syncConflict={autoSync.state.status === 'conflict'}
-        onClose={() => {
-          setAccountOpen(false)
-          setWechatTicket(null)
-          setDbName(activeDbName())
-          void refreshCloudUser()
-        }}
-        onUserUpdated={(user) => {
-          setCloudUser(user)
-          setAvatarVersion((v) => v + 1)
-        }}
-        onDataChanged={() => setDataEpoch((n) => n + 1)}
-      />
+      {accountOpen ? (
+        <Suspense fallback={null}>
+          <AccountPanel
+            open={accountOpen}
+            wechatTicket={wechatTicket}
+            onWechatConsumed={() => setWechatTicket(null)}
+            syncConflict={autoSync.state.status === 'conflict'}
+            onClose={() => {
+              setAccountOpen(false)
+              setWechatTicket(null)
+              setDbName(activeDbName())
+              void refreshCloudUser()
+            }}
+            onUserUpdated={(user) => {
+              setCloudUser(user)
+              setAvatarVersion((v) => v + 1)
+            }}
+            onDataChanged={() => setDataEpoch((n) => n + 1)}
+          />
+        </Suspense>
+      ) : null}
     </ErrorProvider>
   )
 }

@@ -1,10 +1,15 @@
-import { withSyncBumpSuppressed, type TrainingDB } from '../db/database'
+import {
+  flushPendingSyncBump,
+  withSyncBumpSuppressed,
+  type TrainingDB,
+} from '../db/database'
 import { LIBRARY_FROM_SNAPSHOT, SEED_FLAG } from '../db/seed'
 import type { TrainingSnapshotData } from './types'
 
 const META_UPDATED_AT = 'syncUpdatedAt'
 
 export async function getLocalUpdatedAt(db: TrainingDB): Promise<number> {
+  await flushPendingSyncBump(db)
   const row = await db.meta.get(META_UPDATED_AT)
   const n = row ? Number(row.value) : 0
   return Number.isFinite(n) ? n : 0

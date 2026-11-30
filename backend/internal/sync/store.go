@@ -30,6 +30,11 @@ func NewStore(db *sql.DB) *Store {
 	return &Store{db: db}
 }
 
+type RawSnapshot struct {
+	UpdatedAt int64           `json:"updatedAt"`
+	Data      json.RawMessage `json:"data"`
+}
+
 func (s *Store) Get(userID int64) (Snapshot, error) {
 	var payload string
 	var updatedAt int64
@@ -50,6 +55,23 @@ func (s *Store) Get(userID int64) (Snapshot, error) {
 	return Snapshot{UpdatedAt: updatedAt, Data: &data}, nil
 }
 
+// GetRaw returns the stored snapshot JSON without decoding and re-encoding it.
+func (s *Store) GetRaw(userID int64) (RawSnapshot, error) {
+	var payload string
+	var updatedAt int64
+	err := s.db.QueryRow(
+		`SELECT payload, updated_at FROM training_snapshots WHERE user_id = ?`,
+		userID,
+	).Scan(&payload, &updatedAt)
+	if errors.Is(err, sql.ErrNoRows) {
+		return RawSnapshot{UpdatedAt: 0, Data: json.RawMessage("null")}, nil
+	}
+	if err != nil {
+		return RawSnapshot{}, fmt.Errorf("get snapshot: %w", err)
+	}
+	return RawSnapshot{UpdatedAt: updatedAt, Data: json.RawMessage(payload)}, nil
+}
+
 // Put writes the snapshot when clientUpdatedAt >= server updated_at.
 // force=true skips the conflict check (client chose to overwrite cloud).
 func (s *Store) Put(userID int64, clientUpdatedAt int64, data TrainingData, force bool) (Snapshot, error) {
@@ -68,22 +90,22 @@ func (s *Store) Put(userID int64, clientUpdatedAt int64, data TrainingData, forc
 	defer func() { _ = tx.Rollback() }()
 
 	var serverUpdatedAt int64
+	var serverPayload string
 	err = tx.QueryRow(
-		`SELECT updated_at FROM training_snapshots WHERE user_id = ?`,
+		`SELECT updated_at, payload FROM training_snapshots WHERE user_id = ?`,
 		userID,
-	).Scan(&serverUpdatedAt)
+	).Scan(&serverUpdatedAt, &serverPayload)
 	if err != nil && !errors.Is(err, sql.ErrNoRows) {
 		return Snapshot{}, fmt.Errorf("read server snapshot: %w", err)
 	}
 	hasRow := err == nil
 
 	if hasRow && !force && clientUpdatedAt < serverUpdatedAt {
-		_ = tx.Rollback()
-		existing, getErr := s.Get(userID)
-		if getErr != nil {
-			return Snapshot{}, getErr
+		var existingData TrainingData
+		if unmarshalErr := json.Unmarshal([]byte(serverPayload), &existingData); unmarshalErr != nil {
+			return Snapshot{}, fmt.Errorf("decode server snapshot: %w", unmarshalErr)
 		}
-		return existing, ErrConflict
+		return Snapshot{UpdatedAt: serverUpdatedAt, Data: &existingData}, ErrConflict
 	}
 
 	if clientUpdatedAt < 1 {

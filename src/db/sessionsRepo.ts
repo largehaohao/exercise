@@ -50,28 +50,51 @@ export async function addExercisesToSession(
       let sortOrder =
         existing.reduce((m, i) => Math.max(m, i.sortOrder), -1) + 1
 
+      const uniqueCandidates: number[] = []
       for (const exerciseId of exerciseIds) {
         if (existingIds.has(exerciseId)) {
           skipped++
           continue
         }
-        const exercise = await db.exercises.get(exerciseId)
-        if (!exercise) {
-          skipped++
-          continue
-        }
-        const category = await db.categories.get(exercise.categoryId)
-        await db.sessionItems.add({
-          sessionId,
-          exerciseId,
-          name: exercise.name,
-          categoryName: category?.name ?? '未分类',
-          groupLabel: exercise.groupLabel,
-          completed: false,
-          sortOrder: sortOrder++,
-        })
         existingIds.add(exerciseId)
-        added++
+        uniqueCandidates.push(exerciseId)
+      }
+
+      if (uniqueCandidates.length > 0) {
+        const exercises = await db.exercises.bulkGet(uniqueCandidates)
+        const categoryIds = [
+          ...new Set(
+            exercises
+              .filter((e): e is NonNullable<typeof e> => Boolean(e))
+              .map((e) => e.categoryId),
+          ),
+        ]
+        const categories = await db.categories.bulkGet(categoryIds)
+        const categoryNameById = new Map<number, string>()
+        for (const cat of categories) {
+          if (cat?.id != null) categoryNameById.set(cat.id, cat.name)
+        }
+
+        const toAdd: Omit<SessionItem, 'id'>[] = []
+        for (const exercise of exercises) {
+          if (!exercise || exercise.id == null) {
+            skipped++
+            continue
+          }
+          toAdd.push({
+            sessionId,
+            exerciseId: exercise.id,
+            name: exercise.name,
+            categoryName: categoryNameById.get(exercise.categoryId) ?? '未分类',
+            groupLabel: exercise.groupLabel,
+            completed: false,
+            sortOrder: sortOrder++,
+          })
+        }
+        if (toAdd.length > 0) {
+          await db.sessionItems.bulkAdd(toAdd)
+          added = toAdd.length
+        }
       }
       await db.sessions.update(sessionId, { updatedAt: Date.now() })
     },
@@ -84,10 +107,12 @@ export async function setItemCompleted(
   itemId: number,
   completed: boolean,
 ): Promise<void> {
-  const item = await db.sessionItems.get(itemId)
-  if (!item) return
-  await db.sessionItems.update(itemId, { completed })
-  await db.sessions.update(item.sessionId, { updatedAt: Date.now() })
+  await db.transaction('rw', db.sessionItems, db.sessions, async () => {
+    const item = await db.sessionItems.get(itemId)
+    if (!item) return
+    await db.sessionItems.update(itemId, { completed })
+    await db.sessions.update(item.sessionId, { updatedAt: Date.now() })
+  })
 }
 
 export async function setItemNote(
@@ -95,19 +120,23 @@ export async function setItemNote(
   itemId: number,
   note: string | undefined,
 ): Promise<void> {
-  const item = await db.sessionItems.get(itemId)
-  if (!item) return
-  await db.sessionItems.update(itemId, {
-    note: note?.trim() ? note.trim() : undefined,
+  await db.transaction('rw', db.sessionItems, db.sessions, async () => {
+    const item = await db.sessionItems.get(itemId)
+    if (!item) return
+    await db.sessionItems.update(itemId, {
+      note: note?.trim() ? note.trim() : undefined,
+    })
+    await db.sessions.update(item.sessionId, { updatedAt: Date.now() })
   })
-  await db.sessions.update(item.sessionId, { updatedAt: Date.now() })
 }
 
 export async function deleteItem(db: TrainingDB, itemId: number): Promise<void> {
-  const item = await db.sessionItems.get(itemId)
-  if (!item) return
-  await db.sessionItems.delete(itemId)
-  await db.sessions.update(item.sessionId, { updatedAt: Date.now() })
+  await db.transaction('rw', db.sessionItems, db.sessions, async () => {
+    const item = await db.sessionItems.get(itemId)
+    if (!item) return
+    await db.sessionItems.delete(itemId)
+    await db.sessions.update(item.sessionId, { updatedAt: Date.now() })
+  })
 }
 
 /** Puts a deleted row back, preserving its sortOrder and note. Used by the
@@ -139,15 +168,20 @@ export async function deleteItems(
 ): Promise<void> {
   if (itemIds.length === 0) return
   await db.transaction('rw', db.sessionItems, db.sessions, async () => {
-    let sessionId: number | null = null
-    for (const id of itemIds) {
-      const item = await db.sessionItems.get(id)
-      if (!item) continue
-      sessionId = item.sessionId
-      await db.sessionItems.delete(id)
+    const found = await db.sessionItems.bulkGet(itemIds)
+    const sessionIds = new Set<number>()
+    const toDelete: number[] = []
+    for (const item of found) {
+      if (!item || item.id == null) continue
+      sessionIds.add(item.sessionId)
+      toDelete.push(item.id)
     }
-    if (sessionId != null) {
-      await db.sessions.update(sessionId, { updatedAt: Date.now() })
+    if (toDelete.length > 0) {
+      await db.sessionItems.bulkDelete(toDelete)
+      const now = Date.now()
+      await Promise.all(
+        [...sessionIds].map((sid) => db.sessions.update(sid, { updatedAt: now })),
+      )
     }
   })
 }

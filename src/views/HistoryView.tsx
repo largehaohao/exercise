@@ -15,6 +15,7 @@ import { useMutation } from '../lib/errors'
 
 export function HistoryView(props: {
   db?: TrainingDB
+  dataEpoch?: number
   asOfDate: string
   onOpenDate: (date: string) => void
   onStartTraining?: () => void
@@ -61,7 +62,7 @@ export function HistoryView(props: {
     return () => {
       cancelled = true
     }
-  }, [db, props.asOfDate, tick])
+  }, [db, props.asOfDate, tick, props.dataEpoch])
 
   async function confirmDelete() {
     if (pendingDelete == null) return

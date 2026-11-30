@@ -1,23 +1,26 @@
 /* Hallmark portable aliases for the locked 每日训练 runtime token system. */
 :root {
-  /* Professional sport palette, shared with iOS AppTheme. */
-  --sport-bg: #101312;
-  --sport-surface: #191e1b;
-  --sport-raised: #232a25;
-  --sport-ink: #f2f5ef;
-  --sport-muted: #a8b3a9;
-  --sport-border: #323c34;
-  --sport-border-strong: #657368;
-  --sport-accent: #c2f279;
-  --sport-accent-hover: #d3ff94;
-  --sport-accent-soft: #293820;
-  --sport-on-accent: #18220e;
-  --sport-danger: #ff9999;
-  --sport-danger-soft: #382324;
-  --sport-warning: #edc17e;
-  --sport-warning-soft: #332d22;
-  --sport-scrim: #060907c9;
-  --sport-shadow: 0 24px 80px #00000066;
+  /* Editorial Athletic palette: Chalk canvas, pure white surfaces, jet carbon ink, signal vermilion accent. */
+  --sport-bg: #f5f4f0;
+  --sport-surface: #ffffff;
+  --sport-raised: #eceae3;
+  --sport-ink: #111110;
+  --sport-muted: #5c5b56;
+  --sport-border: #dfddd5;
+  --sport-border-strong: #111110;
+  --sport-accent: #e8431b;
+  --sport-accent-hover: #cf3510;
+  --sport-accent-soft: #fdece7;
+  --sport-on-accent: #ffffff;
+  --sport-carbon: #111110;
+  --sport-carbon-muted: #9e9d96;
+  --sport-carbon-border: #2a2a28;
+  --sport-danger: #c62828;
+  --sport-danger-soft: #fdecec;
+  --sport-warning: #b86b00;
+  --sport-warning-soft: #fef5e7;
+  --sport-scrim: rgba(17, 17, 16, 0.56);
+  --sport-shadow: 0 20px 50px rgba(17, 17, 16, 0.12);
   --color-paper: var(--bg);
   --color-paper-2: var(--surface);
   --color-paper-3: var(--surface-muted);

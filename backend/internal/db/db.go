@@ -7,6 +7,7 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"time"
 
 	"github.com/zhanghao/daily-training/backend/internal/config"
 
@@ -30,7 +31,11 @@ func openTurso(databaseURL, authToken string) (*sql.DB, error) {
 	if err != nil {
 		return nil, fmt.Errorf("open turso: %w", err)
 	}
-	sqlDB.SetMaxOpenConns(1)
+	// Turso/libSQL is a remote HTTP/WS database; allow concurrent connections
+	// instead of serializing all requests behind a single connection.
+	sqlDB.SetMaxOpenConns(10)
+	sqlDB.SetMaxIdleConns(5)
+	sqlDB.SetConnMaxLifetime(5 * time.Minute)
 	if err := sqlDB.Ping(); err != nil {
 		_ = sqlDB.Close()
 		return nil, fmt.Errorf("ping turso: %w", err)
@@ -70,6 +75,17 @@ func openLocal(path string) (*sql.DB, error) {
 	if err := sqlDB.Ping(); err != nil {
 		_ = sqlDB.Close()
 		return nil, fmt.Errorf("ping sqlite: %w", err)
+	}
+	for _, pragma := range []string{
+		`PRAGMA journal_mode = WAL`,
+		`PRAGMA busy_timeout = 5000`,
+		`PRAGMA synchronous = NORMAL`,
+		`PRAGMA foreign_keys = ON`,
+	} {
+		if _, err := sqlDB.Exec(pragma); err != nil {
+			_ = sqlDB.Close()
+			return nil, fmt.Errorf("sqlite pragma (%s): %w", pragma, err)
+		}
 	}
 	if err := migrate(sqlDB); err != nil {
 		_ = sqlDB.Close()
@@ -120,12 +136,17 @@ CREATE TABLE IF NOT EXISTS sms_codes (
 
 // migrateLegacyUsers upgrades databases created before SMS login support.
 func migrateLegacyUsers(db *sql.DB) error {
+	var version int
+	if err := db.QueryRow(`PRAGMA user_version`).Scan(&version); err == nil && version >= 1 {
+		return nil
+	}
 	_, _ = db.Exec(`ALTER TABLE users ADD COLUMN phone TEXT`)
 	_, _ = db.Exec(`ALTER TABLE users ADD COLUMN nickname TEXT`)
 	_, _ = db.Exec(`ALTER TABLE users ADD COLUMN avatar_url TEXT`)
 	_, _ = db.Exec(`ALTER TABLE users ADD COLUMN avatar_data BLOB`)
 	_, _ = db.Exec(`ALTER TABLE users ADD COLUMN avatar_content_type TEXT`)
 	_, _ = db.Exec(`CREATE UNIQUE INDEX IF NOT EXISTS idx_users_phone ON users(phone) WHERE phone IS NOT NULL`)
+	_, _ = db.Exec(`PRAGMA user_version = 1`)
 	return nil
 }
 

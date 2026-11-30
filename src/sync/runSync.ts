@@ -16,8 +16,9 @@ export type RunSyncResult =
     }
 
 export async function runSync(db: TrainingDB): Promise<RunSyncResult> {
-  const remote = await getSync()
   const localUpdatedAt = await getLocalUpdatedAt(db)
+  const remote = await getSync(localUpdatedAt > 0 ? localUpdatedAt : undefined)
+  if (remote.notModified) return { status: 'idle' }
   const plan = planSync(
     localUpdatedAt,
     remote.updatedAt,

@@ -73,6 +73,15 @@ function scheduleSyncBump(db: TrainingDB): void {
   notifyLocalDataChanged()
 }
 
+/** Flush any debounced sync clock write so sync reads the latest timestamp. */
+export async function flushPendingSyncBump(db: TrainingDB): Promise<void> {
+  const existing = syncBumpTimers.get(db)
+  if (!existing) return
+  clearTimeout(existing)
+  syncBumpTimers.delete(db)
+  await db.meta.put({ key: 'syncUpdatedAt', value: String(Date.now()) })
+}
+
 function installSyncBumpHooks(db: TrainingDB): void {
   if (syncBumpDbs.has(db)) return
   syncBumpDbs.add(db)

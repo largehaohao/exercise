@@ -35,10 +35,18 @@
   --scrollbar-thumb: var(--sport-border);
   --shadow-sm: none;
   --shadow-md: var(--sport-shadow);
-  --font-display: var(--font-sans);
-  --tracking-display: -0.035em;
-  --text-display: clamp(1.9rem, 3vw, 2.65rem);
-  color-scheme: dark;
+  --font-sans: 'Plus Jakarta Sans', 'Noto Sans SC', -apple-system, BlinkMacSystemFont, sans-serif;
+  --font-display: 'Plus Jakarta Sans', 'Noto Sans SC', -apple-system, BlinkMacSystemFont, sans-serif;
+  --font-num: 'DIN Condensed', 'Barlow Condensed', 'Arial Narrow', 'Plus Jakarta Sans', sans-serif;
+  --tracking-display: -0.04em;
+  --text-display: clamp(2rem, 3.2vw, 2.85rem);
+  --radius-card: 6px;
+  --radius-input: 4px;
+  --radius-sm: 4px;
+  --radius: 6px;
+  --radius-lg: 8px;
+  --radius-xl: 10px;
+  color-scheme: light;
 }
 
 html, body { overflow-x: clip; background: var(--bg); }
@@ -1032,7 +1040,16 @@ input[type='checkbox']:not(:disabled):focus-visible {
 button:not(.button-primary):not(.nav-item):not(.week-day):hover:not(:disabled) {
   border-color: color-mix(in srgb, var(--border-strong) 82%, var(--text));
 }
-.item-toggle:hover:not(:disabled) { border-color: transparent; }
+.item-toggle {
+  display: flex;
+  align-items: center;
+  cursor: pointer;
+}
+.item-toggle.is-disabled {
+  cursor: not-allowed;
+  opacity: 0.6;
+}
+.item-toggle:hover:not(.is-disabled) { border-color: transparent; }
 .sync-status-button:hover:not(:disabled),
 .item-delete:hover:not(:disabled),
 .drag-handle:hover:not(:disabled) { border-color: transparent; }
@@ -1604,5 +1621,469 @@ button:not(.button-primary):not(.nav-item):not(.week-day):hover:not(:disabled) {
   }
   .toast-countdown {
     animation: none !important;
+  }
+}
+
+/* ════════════════════════════════════════════════════════════════════════
+   Editorial Athletic Fashion pass · 2026-11-30
+   Strips AI-dashboard tropes (ambient corner glows, neon ring drop-shadows,
+   glassmorphism blur, tilted logo marks) in favour of a crisp editorial
+   athletic lookbook aesthetic: flat chalk canvas (#F5F4F0), pure white
+   architectural surfaces, jet carbon (#111110) contrast blocks, condensed
+   race-bib numerals, and surgical signal vermilion (#E8431B) accents.
+   ════════════════════════════════════════════════════════════════════════ */
+
+/* ── Flat architectural canvas: zero ambient corner glows ────────────── */
+body {
+  background: var(--bg);
+}
+
+.today-progress-card,
+.stats-card,
+.session-list.sortable,
+.recent-progress,
+.session-history-list,
+.today-empty,
+.history-empty-card,
+.library-categories,
+.library-exercises,
+.week-day,
+.date-step {
+  box-shadow: none;
+  border-color: var(--border);
+}
+
+/* ── Minimalist editorial sidebar ────────────────────────────────────── */
+.app-mark {
+  background: var(--sport-carbon);
+  color: #ffffff;
+  transform: none;
+  box-shadow: none;
+  border-radius: var(--radius-input);
+}
+
+.app-title {
+  font-weight: 700;
+  letter-spacing: -0.04em;
+  color: var(--sport-carbon);
+}
+
+.nav-item {
+  border-radius: var(--radius-input);
+  font-weight: 600;
+  color: var(--text-muted);
+}
+
+.nav-item:hover:not(:disabled) {
+  background: var(--surface-muted);
+  color: var(--sport-carbon);
+  border-color: transparent;
+}
+
+.nav-item.active,
+.nav-item.active:hover:not(:disabled) {
+  background: var(--sport-carbon);
+  color: #ffffff;
+  border-color: var(--sport-carbon);
+}
+
+@media (min-width: 901px) {
+  .sidebar {
+    background: var(--surface);
+    border-right: 1px solid var(--border);
+  }
+  .nav-item.active::after {
+    background: var(--accent);
+    width: 3px;
+    height: 22px;
+    border-radius: 0;
+  }
+}
+
+@media (max-width: 900px) {
+  .nav-item.active,
+  .nav-item.active:hover:not(:disabled) {
+    background: transparent;
+    color: var(--sport-carbon);
+    border-color: transparent;
+  }
+  .nav-item.active::after {
+    background: var(--accent);
+    height: 2.5px;
+    border-radius: 0;
+  }
+}
+
+/* ── Editorial headings & primary sport pills ────────────────────────── */
+.main h1 {
+  color: var(--sport-carbon);
+  font-weight: 700;
+  letter-spacing: -0.045em;
+}
+
+.date-badge {
+  background: var(--sport-carbon);
+  color: #ffffff;
+  border: 0;
+  border-radius: var(--radius-pill);
+  font-family: var(--font-num);
+  font-size: 0.92rem;
+  letter-spacing: 0.04em;
+  padding: 0.18rem 0.7rem;
+}
+
+button.button-primary {
+  background: var(--sport-carbon);
+  border-color: var(--sport-carbon);
+  color: #ffffff;
+  border-radius: var(--radius-pill);
+  padding-inline: 1.15rem;
+  font-weight: 600;
+  box-shadow: none;
+}
+
+button.button-primary:hover:not(:disabled) {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: #ffffff;
+  box-shadow: none;
+  transform: translateY(-1px);
+}
+
+button:not(.button-primary):not(.nav-item):not(.week-day):not(.item-delete):not(.drag-handle):hover:not(:disabled) {
+  border-color: var(--sport-carbon);
+  background: var(--surface);
+  color: var(--sport-carbon);
+}
+
+/* ── Stark Jet-Carbon Hero Scoreboard (zero radial glow / zero blur) ─── */
+.today-progress-card {
+  background: var(--sport-carbon);
+  border: 1px solid var(--sport-carbon);
+  border-radius: var(--radius-card);
+  color: #ffffff;
+}
+
+.today-progress-card.is-complete {
+  border-color: var(--accent);
+}
+
+.today-progress-card .today-progress-label,
+.today-progress-card .today-progress-hint,
+.today-progress-card .today-progress-legend {
+  color: var(--sport-carbon-muted);
+}
+
+.today-progress-card strong,
+.today-progress-card .today-progress-legend b {
+  color: #ffffff;
+}
+
+.today-progress-card .ring-track {
+  stroke: var(--sport-carbon-border);
+}
+
+.today-progress-card .ring-value {
+  stroke: #ff5428;
+  stroke-linecap: butt;
+  filter: none;
+}
+
+.today-progress-card .progress-ring > span {
+  font-family: var(--font-num);
+  font-size: 2.35rem;
+  font-weight: 700;
+  letter-spacing: 0.01em;
+  line-height: 1;
+  color: #ffffff;
+}
+
+.today-progress-card .progress-ring small {
+  font-family: var(--font-sans);
+  font-size: 0.72rem;
+  color: var(--sport-carbon-muted);
+}
+
+.today-progress-card .today-progress-groups {
+  height: 6px;
+  gap: 3px;
+}
+
+.today-progress-card .today-progress-seg {
+  border-radius: 2px;
+  outline: none;
+  background: linear-gradient(90deg, #ff5428 var(--seg, 0%), var(--sport-carbon-border) var(--seg, 0%));
+}
+
+.today-progress-card .today-progress-seg.complete {
+  background: #ff5428;
+}
+
+.today-progress-card .legend-dot {
+  background: var(--sport-carbon-border);
+  border-color: var(--sport-carbon-muted);
+}
+
+.today-progress-card .legend-dot.is-done {
+  background: #ff5428;
+  border-color: #ff5428;
+}
+
+/* ── Sticky toolbar: crisp solid rule, no frosted glass blur ─────────── */
+.today-toolbar {
+  background: var(--bg);
+  backdrop-filter: none;
+  border-bottom: 1.5px solid var(--sport-carbon);
+  padding: var(--space-xs) 0 var(--space-sm);
+}
+
+.date-trigger,
+.date-step {
+  background: var(--surface);
+  border-color: var(--border);
+  color: var(--sport-carbon);
+}
+
+.date-trigger svg {
+  color: var(--sport-carbon);
+}
+
+/* ── Race-schedule Week Strip ────────────────────────────────────────── */
+.week-day {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-input);
+  padding: var(--space-xs) var(--space-3xs);
+}
+
+.week-day strong {
+  font-family: var(--font-num);
+  font-size: 1.55rem;
+  font-weight: 700;
+  line-height: 1;
+  letter-spacing: 0.01em;
+  color: var(--sport-carbon);
+}
+
+.week-day.is-today {
+  border-color: var(--sport-carbon);
+  border-width: 1.5px;
+}
+
+.week-day:hover:not([aria-pressed='true']) {
+  background: var(--surface);
+  border-color: var(--sport-carbon);
+  transform: translateY(-1px);
+}
+
+.week-day[aria-pressed='true'],
+.week-day[aria-pressed='true']:hover {
+  background: var(--sport-carbon);
+  border-color: var(--sport-carbon);
+  color: #ffffff;
+  box-shadow: none;
+}
+
+.week-day[aria-pressed='true'] > span:first-child,
+.week-day[aria-pressed='true'] strong {
+  color: #ffffff;
+}
+
+.week-day[aria-pressed='true'] .week-day-marker {
+  background: #ff5428;
+}
+
+/* ── Editorial Training Sheet Checklist ──────────────────────────────── */
+.session-list.sortable {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-top: 2px solid var(--sport-carbon);
+  border-radius: var(--radius-card);
+}
+
+.category-heading {
+  border-bottom: 1px solid var(--border);
+  color: var(--sport-carbon);
+  font-weight: 700;
+  letter-spacing: -0.01em;
+}
+
+.group-heading {
+  font-family: var(--font-mono);
+  font-size: 0.7rem;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--text-muted);
+}
+
+.session-item:hover {
+  background: #faf9f6;
+}
+
+.session-item.completed {
+  background: var(--bg);
+  box-shadow: inset 3px 0 var(--accent);
+  border-radius: 0;
+}
+
+.session-item.completed:hover {
+  background: var(--surface-muted);
+}
+
+.session-item.completed .item-toggle .item-name {
+  color: var(--text-muted);
+  text-decoration: line-through;
+  text-decoration-color: var(--sport-carbon-muted);
+}
+
+input[type='checkbox']:not(:disabled) {
+  border: 1.5px solid var(--sport-carbon);
+  border-radius: 3px;
+  background: var(--surface);
+}
+
+input[type='checkbox']:not(:disabled):hover {
+  border-color: var(--accent);
+}
+
+input[type='checkbox']:not(:disabled):checked,
+input[type='checkbox']:not(:disabled):indeterminate {
+  border-color: var(--sport-carbon);
+  background: var(--sport-carbon);
+}
+
+input[type='checkbox']:not(:disabled)::before {
+  background: #ffffff;
+}
+
+/* ── History Lookbook Metrics & Crisp Architectural Chart ────────────── */
+.stats-card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-card);
+}
+
+.stats-card-icon {
+  background: var(--bg);
+  color: var(--sport-carbon);
+  border-radius: var(--radius-input);
+}
+
+.stats-card-value {
+  font-family: var(--font-num);
+  font-size: 2.75rem;
+  font-weight: 700;
+  letter-spacing: 0.01em;
+  line-height: 1;
+  color: var(--sport-carbon);
+}
+
+.stats-card-highlight {
+  background: var(--sport-carbon);
+  border-color: var(--sport-carbon);
+  box-shadow: none;
+  color: #ffffff;
+}
+
+.stats-card-highlight .stats-card-icon {
+  background: var(--sport-carbon-border);
+  color: #ff5428;
+}
+
+.stats-card-highlight .stats-card-label,
+.stats-card-highlight .stats-card-hint {
+  color: var(--sport-carbon-muted);
+}
+
+.stats-card-highlight .stats-card-value {
+  color: #ff5428;
+}
+
+.recent-progress {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-top: 2px solid var(--sport-carbon);
+}
+
+.recent-progress-stack {
+  border-radius: 2px 2px 0 0;
+  background: #e5e3db;
+}
+
+.recent-progress-stack.complete {
+  background: var(--accent-soft);
+}
+
+.recent-progress-fill {
+  background: var(--accent);
+  border-radius: 2px 2px 0 0;
+}
+
+.chart-tooltip {
+  background: var(--sport-carbon);
+  border-color: var(--sport-carbon);
+  backdrop-filter: none;
+  color: #ffffff;
+  border-radius: var(--radius-input);
+  box-shadow: 0 10px 24px rgba(17, 17, 16, 0.22);
+}
+
+.chart-tooltip span {
+  color: var(--sport-carbon-muted);
+}
+
+/* ── Library tabs & crisp popovers/modals ────────────────────────────── */
+.library-sections {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-input);
+}
+
+.library-sections button[aria-selected='true'] {
+  background: var(--sport-carbon);
+  color: #ffffff;
+  box-shadow: none;
+}
+
+.date-popover,
+.session-drag-overlay {
+  background: var(--surface);
+  border: 1px solid var(--sport-carbon);
+  backdrop-filter: none;
+  box-shadow: 0 20px 48px rgba(17, 17, 16, 0.16);
+}
+
+.date-popover-day[aria-pressed='true'] {
+  background: var(--sport-carbon);
+  color: #ffffff;
+}
+
+.date-popover-day[aria-pressed='true']::after {
+  background: #ff5428;
+}
+
+.modal,
+.account-modal {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  box-shadow: var(--sport-shadow);
+}
+
+.error-banner-toast.toast-success {
+  background: var(--sport-carbon);
+  color: #ffffff;
+}
+
+.toast-undo {
+  border-color: rgba(255, 255, 255, 0.45);
+  color: #ffffff;
+}
+
+@media (max-width: 560px) {
+  .week-day strong {
+    font-size: 1.35rem;
+  }
+  .stats-card-value {
+    font-size: 2.25rem;
   }
 }
