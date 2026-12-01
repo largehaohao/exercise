@@ -8,7 +8,7 @@ import type { SessionItem } from '../../db/types'
 import { Icon } from '../Icon'
 
 const NOTE_DEBOUNCE_MS = 400
-const QUICK_NOTE_CHIPS = ['3×10', '3×12', '4×8'] as const
+const QUICK_NOTE_CHIPS = ['3×10', '3×12', '4×8', '3×30s'] as const
 
 export function SessionItemRow(props: {
   item: SessionItem
@@ -179,6 +179,19 @@ export function SessionItemRow(props: {
                 {preset}
               </button>
             ))}
+            {noteDraft ? (
+              <button
+                type="button"
+                className="note-chip"
+                onMouseDown={(e) => e.preventDefault()}
+                onClick={() => {
+                  setNoteDraft('')
+                  void commitNote('')
+                }}
+              >
+                清空
+              </button>
+            ) : null}
           </div>
         ) : null}
       </div>

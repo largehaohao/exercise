@@ -73,6 +73,9 @@ export function RecentProgressChart(props: {
       </div>
       <p className="recent-progress-summary">
         {trainedDays} 天有安排 · 共 {plannedTotal} 项 · 完成 {completedTotal} 项
+        {plannedTotal > 0
+          ? ` · 完成率 ${formatPercent(completedTotal / plannedTotal)}`
+          : ''}
       </p>
       <div className="recent-progress-plot">
         <div className="recent-progress-axis" aria-hidden="true">

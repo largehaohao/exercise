@@ -59,16 +59,32 @@ struct TodayView: View {
                 }
                 if items.isEmpty {
                     Section {
-                        EmptyStateCard(
-                            icon: "dumbbell",
-                            title: emptyTitle,
-                            message: emptyMessage,
-                            actionTitle: "从库添加",
-                            action: { presentAddSheet() },
-                            secondaryActionTitle: "复制/模板",
-                            secondaryAction: { presentCopySheet() }
-                        )
-                        .disabled(appState.mutatingDisabled)
+                        VStack(spacing: 12) {
+                            if let lastDate = lastPlannedDate {
+                                Button {
+                                    repeatLastSession(from: lastDate)
+                                } label: {
+                                    Label("重复上次训练（\(DateFormatting.formatYmdShort(lastDate))）", systemImage: "arrow.counterclockwise")
+                                        .font(.subheadline.weight(.bold))
+                                        .frame(maxWidth: .infinity)
+                                        .padding(.vertical, 12)
+                                        .foregroundStyle(AppTheme.onAccent)
+                                        .background(AppTheme.teal, in: RoundedRectangle(cornerRadius: AppTheme.cardRadius))
+                                }
+                                .buttonStyle(.plain)
+                                .disabled(appState.mutatingDisabled)
+                            }
+                            EmptyStateCard(
+                                icon: "dumbbell",
+                                title: emptyTitle,
+                                message: emptyMessage,
+                                actionTitle: "从库添加",
+                                action: { presentAddSheet() },
+                                secondaryActionTitle: "复制/模板",
+                                secondaryAction: { presentCopySheet() }
+                            )
+                            .disabled(appState.mutatingDisabled)
+                        }
                         .listRowInsets(EdgeInsets())
                         .listRowBackground(Color.clear)
                         .listRowSeparator(.hidden)
@@ -333,8 +349,8 @@ struct TodayView: View {
             .padding(.horizontal, 12)
             .padding(.vertical, 6)
             .foregroundStyle(active ? AppTheme.background : AppTheme.muted)
-            .background(active ? AppTheme.ink : AppTheme.surface, in: Capsule())
-            .overlay(Capsule().stroke(active ? AppTheme.ink : AppTheme.border, lineWidth: 1))
+            .background(active ? AppTheme.selectedFill : AppTheme.surface, in: Capsule())
+            .overlay(Capsule().stroke(active ? AppTheme.selectedFill : AppTheme.border, lineWidth: 1))
             .buttonStyle(.plain)
     }
 
@@ -435,15 +451,15 @@ struct TodayView: View {
                         }
                         .frame(minWidth: 44, maxWidth: .infinity)
                         .padding(.vertical, 10)
-                        .foregroundStyle(isSelected ? AppTheme.background : AppTheme.ink)
+                        .foregroundStyle(isSelected ? AppTheme.selectedInk : AppTheme.ink)
                         .background(
-                            isSelected ? AppTheme.ink : AppTheme.surface,
+                            isSelected ? AppTheme.selectedFill : AppTheme.surface,
                             in: RoundedRectangle(cornerRadius: AppTheme.inputRadius)
                         )
                         .overlay {
                             RoundedRectangle(cornerRadius: AppTheme.inputRadius)
                                 .stroke(
-                                    isSelected ? AppTheme.ink : (isTodayTile ? AppTheme.borderStrong : AppTheme.border),
+                                    isSelected ? AppTheme.selectedFill : (isTodayTile ? AppTheme.borderStrong : AppTheme.border),
                                     lineWidth: isTodayTile && !isSelected ? 1.5 : 1
                                 )
                         }
@@ -639,6 +655,27 @@ struct TodayView: View {
     private func presentCopySheet() {
         guard !appState.mutatingDisabled, let session = currentSession() else { return }
         copySheetSession = session
+    }
+
+    private var lastPlannedDate: String? {
+        plan.compactMap { key, value in
+            key < date && value.total > 0 ? key : nil
+        }.max()
+    }
+
+    private func repeatLastSession(from sourceDate: String) {
+        guard !appState.mutatingDisabled else { return }
+        do {
+            _ = try TemplatesRepository.copySessionToDate(
+                context: context,
+                sourceDate: sourceDate,
+                targetDate: date,
+                mode: .append
+            )
+            reload()
+        } catch {
+            errorMessage = error.localizedDescription
+        }
     }
 
     private func toggleComplete(_ item: SessionItem, completed: Bool) {

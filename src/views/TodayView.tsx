@@ -110,6 +110,7 @@ export function TodayView(props: {
   const [timerOpen, setTimerOpen] = useState(false)
   const [timerKey, setTimerKey] = useState(0)
   const [focusMode, setFocusMode] = useState(false)
+  const [copiedSummary, setCopiedSummary] = useState(false)
   const [historyTarget, setHistoryTarget] = useState<{ exerciseId: number; name: string } | null>(null)
   const celebrateTimerRef = useRef(0)
 
@@ -150,6 +151,18 @@ export function TodayView(props: {
   useEffect(() => {
     return () => window.clearTimeout(celebrateTimerRef.current)
   }, [])
+
+  useEffect(() => {
+    if (typeof document === 'undefined' || timerOpen) return
+    const base = isToday ? '今日训练 — 每日训练' : `${formatYmdShort(props.date)} 训练计划 — 每日训练`
+    if (items.length === 0) {
+      document.title = base
+      return
+    }
+    const done = items.filter((i) => i.completed).length
+    document.title =
+      done >= items.length ? `✓ ${base}` : `[${done}/${items.length}] ${base}`
+  }, [items, props.date, timerOpen])
 
   useEffect(() => {
     if (typeof document === 'undefined') return
@@ -232,6 +245,13 @@ export function TodayView(props: {
         props.onDateChange(
           shiftYmd(props.date, event.key === 'ArrowLeft' ? -1 : 1),
         )
+      } else if (!props.mutatingDisabled && event.key.toLowerCase() === 'a') {
+        event.preventDefault()
+        setAddOpen(true)
+      } else if (!props.mutatingDisabled && event.key.toLowerCase() === 'c') {
+        event.preventDefault()
+        setCopyInitialTab('copy')
+        setCopyOpen(true)
       } else if (items.length > 0 && event.key.toLowerCase() === 'r') {
         event.preventDefault()
         setTimerOpen((v) => !v)
@@ -242,7 +262,7 @@ export function TodayView(props: {
     }
     window.addEventListener('keydown', onKeyDown)
     return () => window.removeEventListener('keydown', onKeyDown)
-  }, [props.date, items.length])
+  }, [props.date, props.mutatingDisabled, items.length])
 
   const progress = sessionsRepo.getSessionProgress(items)
   const isToday = props.date === todayYmd()
@@ -341,6 +361,22 @@ export function TodayView(props: {
       '复用上次训练',
     )
     if (res.ok) refresh()
+  }
+
+  async function handleCopyTextLog() {
+    const lines = [
+      `${props.date} 训练完成 (${progress.completed}/${progress.total})`,
+      ...items.map((item) =>
+        item.note ? `✓ ${item.name} · ${item.note}` : `✓ ${item.name}`,
+      ),
+    ]
+    try {
+      await navigator.clipboard.writeText(lines.join('\n'))
+      setCopiedSummary(true)
+      window.setTimeout(() => setCopiedSummary(false), 1800)
+    } catch {
+      // ignore clipboard permission errors
+    }
   }
 
   async function handleToggle(item: SessionItem, completed: boolean) {
@@ -619,6 +655,13 @@ export function TodayView(props: {
               </span>
               {allDone ? (
                 <div className="poster-actions">
+                  <button
+                    type="button"
+                    className="poster-save-tpl-btn"
+                    onClick={() => void handleCopyTextLog()}
+                  >
+                    {copiedSummary ? '已复制' : '复制文字'}
+                  </button>
                   <button
                     type="button"
                     className="poster-save-tpl-btn"

@@ -1,14 +1,15 @@
 import { useEffect, useRef, useState } from 'react'
 import { Icon } from '../Icon'
 
-const PRESETS = [60, 90, 120] as const
+const PRESETS = [30, 60, 90, 120] as const
 const REST_STORAGE_KEY = 'daily-training-rest-sec'
+const REST_MUTE_KEY = 'daily-training-rest-mute'
 
 function readSavedDuration(): number {
   try {
     const raw = window.localStorage.getItem(REST_STORAGE_KEY)
     const parsed = Number(raw)
-    if (parsed === 60 || parsed === 90 || parsed === 120) return parsed
+    if (parsed === 30 || parsed === 60 || parsed === 90 || parsed === 120) return parsed
   } catch {
     // ignore storage restrictions
   }
@@ -18,6 +19,22 @@ function readSavedDuration(): number {
 function saveDuration(sec: number): void {
   try {
     window.localStorage.setItem(REST_STORAGE_KEY, String(sec))
+  } catch {
+    // ignore storage restrictions
+  }
+}
+
+function readSavedMuted(): boolean {
+  try {
+    return window.localStorage.getItem(REST_MUTE_KEY) === '1'
+  } catch {
+    return false
+  }
+}
+
+function saveMuted(muted: boolean): void {
+  try {
+    window.localStorage.setItem(REST_MUTE_KEY, muted ? '1' : '0')
   } catch {
     // ignore storage restrictions
   }
@@ -61,7 +78,10 @@ export function RestTimerBar(props: {
   const [duration, setDuration] = useState<number>(readSavedDuration)
   const [remaining, setRemaining] = useState<number>(duration)
   const [running, setRunning] = useState<boolean>(false)
+  const [muted, setMuted] = useState<boolean>(readSavedMuted)
   const doneRef = useRef(false)
+  const mutedRef = useRef(muted)
+  mutedRef.current = muted
 
   useEffect(() => {
     if (!props.open) return
@@ -78,7 +98,7 @@ export function RestTimerBar(props: {
           setRunning(false)
           if (!doneRef.current) {
             doneRef.current = true
-            playFinishTone()
+            if (!mutedRef.current) playFinishTone()
             if (typeof navigator !== 'undefined' && 'vibrate' in navigator) {
               try {
                 navigator.vibrate([120, 60, 120])
@@ -172,6 +192,22 @@ export function RestTimerBar(props: {
             }}
           >
             {finished ? '重计' : running ? '暂停' : '继续'}
+          </button>
+          <button
+            type="button"
+            className={muted ? 'is-muted' : ''}
+            aria-pressed={muted}
+            aria-label={muted ? '开启提示音' : '静音提示音'}
+            title={muted ? '已静音（点击开启提示音）' : '点击静音'}
+            onClick={() => {
+              setMuted((prev) => {
+                const next = !prev
+                saveMuted(next)
+                return next
+              })
+            }}
+          >
+            {muted ? '静音' : '有声'}
           </button>
           <button
             type="button"

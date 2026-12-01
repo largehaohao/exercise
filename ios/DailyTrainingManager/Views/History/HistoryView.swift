@@ -10,8 +10,36 @@ struct HistoryView: View {
 
     @State private var rows: [SessionProgressRow] = []
     @State private var stats = AggregateStats(avg7: 0, avg30: 0, trainingDays: 0, totalCompleted: 0)
+    @State private var statusFilter: HistoryFilter = .all
     @State private var pendingDelete: SessionProgressRow?
     @State private var errorMessage: String?
+
+    private enum HistoryFilter: String, CaseIterable, Identifiable {
+        case all = "全部"
+        case full = "100% 完赛"
+        case partial = "未完成"
+        var id: String { rawValue }
+    }
+
+    private var filteredRows: [SessionProgressRow] {
+        switch statusFilter {
+        case .all: return rows
+        case .full: return rows.filter { $0.total > 0 && $0.completed >= $0.total }
+        case .partial: return rows.filter { $0.total > 0 && $0.completed < $0.total }
+        }
+    }
+
+    private var streakDays: Int {
+        let active = Set(rows.filter { $0.completed > 0 }.map { $0.session.date })
+        let today = DateFormatting.todayYmd()
+        var cursor = active.contains(today) ? today : DateFormatting.shiftYmd(today, days: -1)
+        var count = 0
+        while active.contains(cursor) {
+            count += 1
+            cursor = DateFormatting.shiftYmd(cursor, days: -1)
+        }
+        return count
+    }
 
     private var chartPoints: [RecentProgressPoint] {
         StatsService.recentProgress(from: rows, asOfDate: DateFormatting.todayYmd())
@@ -21,6 +49,20 @@ struct HistoryView: View {
         NavigationStack {
             ScrollView {
                 VStack(alignment: .leading, spacing: 20) {
+                    HStack(spacing: 8) {
+                        Text(stats.trainingDays > 0 ? "共 \(stats.trainingDays) 次训练 · 累计完成 \(stats.totalCompleted) 项" : "尚无已完成的训练记录")
+                            .font(.caption.monospaced())
+                            .foregroundStyle(AppTheme.muted)
+                        if streakDays > 0 {
+                            Text("STREAK \(streakDays)D")
+                                .font(.system(size: 10, weight: .bold, design: .monospaced))
+                                .padding(.horizontal, 6)
+                                .padding(.vertical, 2)
+                                .foregroundStyle(AppTheme.onAccent)
+                                .background(AppTheme.teal, in: RoundedRectangle(cornerRadius: 2))
+                        }
+                    }
+
                     StatsCardsView(stats: stats)
 
                     if rows.isEmpty {
@@ -34,16 +76,33 @@ struct HistoryView: View {
                     } else {
                         RecentProgressChartView(points: chartPoints)
 
-                        HStack {
-                            Text("训练记录").font(.headline)
-                            Spacer()
-                            Text("\(rows.count) 条记录")
-                                .font(.subheadline)
-                                .foregroundStyle(.secondary)
+                        VStack(alignment: .leading, spacing: 10) {
+                            HStack {
+                                Text("训练记录").font(.headline)
+                                Spacer()
+                                Text("\(filteredRows.count) 条记录")
+                                    .font(.caption.monospacedDigit())
+                                    .foregroundStyle(AppTheme.muted)
+                            }
+                            HStack(spacing: 8) {
+                                ForEach(HistoryFilter.allCases) { option in
+                                    let active = statusFilter == option
+                                    Button(option.rawValue) {
+                                        statusFilter = option
+                                    }
+                                    .font(.caption.weight(.semibold))
+                                    .padding(.horizontal, 12)
+                                    .padding(.vertical, 6)
+                                    .foregroundStyle(active ? AppTheme.background : AppTheme.muted)
+                                    .background(active ? AppTheme.ink : AppTheme.surface, in: Capsule())
+                                    .overlay(Capsule().stroke(active ? AppTheme.ink : AppTheme.border, lineWidth: 1))
+                                    .buttonStyle(.plain)
+                                }
+                            }
                         }
 
                         LazyVStack(spacing: 12) {
-                            ForEach(rows) { row in
+                            ForEach(filteredRows) { row in
                                 SessionHistoryRow(
                                     row: row,
                                     mutatingDisabled: appState.mutatingDisabled,

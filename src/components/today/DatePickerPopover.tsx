@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { formatYmdLong, todayYmd } from '../../lib/dates'
+import { formatYmdLong, shiftYmd, todayYmd } from '../../lib/dates'
 import { Icon } from '../Icon'
 
 const WEEKDAY_SHORT = ['一', '二', '三', '四', '五', '六', '日']
@@ -77,6 +77,20 @@ export function DatePickerPopover(props: {
     }
     return list
   }, [viewYear, viewMonth])
+
+  const monthStats = useMemo(() => {
+    let trained = 0
+    let full = 0
+    for (const cell of cells) {
+      if (!cell) continue
+      const p = props.plan?.[cell.ymd]
+      if (p && p.total > 0) {
+        trained += 1
+        if (p.completed >= p.total) full += 1
+      }
+    }
+    return { trained, full }
+  }, [cells, props.plan])
 
   function shiftMonth(delta: number) {
     const d = new Date(viewYear, viewMonth + delta, 1)
@@ -193,13 +207,34 @@ export function DatePickerPopover(props: {
             })}
           </div>
           <div className="date-popover-foot">
-            <button
-              type="button"
-              className="date-popover-today"
-              onClick={() => selectAndClose(today)}
-            >
-              回到今天
-            </button>
+            <span className="date-popover-meta">
+              {monthStats.trained > 0
+                ? `本月 ${monthStats.trained} 天 · ${monthStats.full} 满勤`
+                : '本月暂无记录'}
+            </span>
+            <div className="date-popover-quick">
+              <button
+                type="button"
+                className="date-popover-today"
+                onClick={() => selectAndClose(shiftYmd(today, -1))}
+              >
+                昨天
+              </button>
+              <button
+                type="button"
+                className="date-popover-today is-primary"
+                onClick={() => selectAndClose(today)}
+              >
+                今天
+              </button>
+              <button
+                type="button"
+                className="date-popover-today"
+                onClick={() => selectAndClose(shiftYmd(today, 1))}
+              >
+                明天
+              </button>
+            </div>
           </div>
         </div>
       ) : null}

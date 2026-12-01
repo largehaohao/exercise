@@ -279,9 +279,16 @@ export function TemplatePanel(props: {
                 模板名称
                 <input
                   type="text"
+                  autoFocus
                   value={name}
                   disabled={props.mutatingDisabled}
                   onChange={(event) => setName(event.target.value)}
+                  onKeyDown={(event) => {
+                    if (event.key === 'Escape') {
+                      event.preventDefault()
+                      cancelEditing()
+                    }
+                  }}
                 />
               </label>
             </div>

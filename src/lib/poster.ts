@@ -39,7 +39,12 @@ export function exportWorkoutPoster(opts: {
   ctx.fillStyle = muted
   ctx.fillText('DAILY TRAINING LOG', pad, 148)
   ctx.textAlign = 'right'
-  ctx.fillText(opts.date.replace(/-/g, ' / '), W - pad, 148)
+  const categories = [...new Set(opts.items.map((i) => i.categoryName).filter(Boolean))]
+  const mastheadRight =
+    categories.length > 0
+      ? `${opts.date.replace(/-/g, ' / ')} · ${categories.slice(0, 2).join(' + ')}`
+      : opts.date.replace(/-/g, ' / ')
+  ctx.fillText(mastheadRight, W - pad, 148)
   ctx.textAlign = 'left'
 
   // Hero 100% editorial scoreboard

@@ -43,12 +43,16 @@ export function SessionHistoryList(props: {
           (monthRows.reduce((sum, r) => sum + r.rate, 0) / monthRows.length) *
             100,
         )
+        const monthFull = monthRows.filter(
+          (r) => r.total > 0 && r.completed >= r.total,
+        ).length
         return (
           <section key={monthKey} className="history-month-group">
             <div className="history-month-header">
               <h3>{formatMonthHeading(monthKey)}</h3>
               <span>
                 {monthRows.length} 次训练 · 均完成 {monthAvg}%
+                {monthFull > 0 ? ` · ${monthFull} 满勤` : ''}
               </span>
             </div>
             <div className="session-history-columns" aria-hidden="true">

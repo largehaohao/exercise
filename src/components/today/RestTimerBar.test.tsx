@@ -20,11 +20,17 @@ describe('RestTimerBar', () => {
     expect(screen.getByRole('region', { name: '组间休息计时器' })).toBeInTheDocument()
     expect(screen.getByText('01:30')).toBeInTheDocument()
 
+    await user.click(screen.getByRole('button', { name: '30s' }))
+    expect(screen.getByText('00:30')).toBeInTheDocument()
+
     await user.click(screen.getByRole('button', { name: '60s' }))
     expect(screen.getByText('01:00')).toBeInTheDocument()
 
     await user.click(screen.getByRole('button', { name: '+15s' }))
     expect(screen.getByText('01:15')).toBeInTheDocument()
+
+    await user.click(screen.getByRole('button', { name: '静音提示音' }))
+    expect(screen.getByRole('button', { name: '开启提示音' })).toBeInTheDocument()
 
     await user.click(screen.getByRole('button', { name: '暂停' }))
     expect(screen.getByRole('button', { name: '继续' })).toBeInTheDocument()

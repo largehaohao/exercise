@@ -20,7 +20,7 @@ export function TrainingHeatmap(props: {
 }) {
   const [hovered, setHovered] = useState<string | null>(null)
 
-  const { columns, activeDays, fullDays } = useMemo(() => {
+  const { columns, monthLabels, activeDays, fullDays } = useMemo(() => {
     const byDate = new Map(props.rows.map((r) => [r.session.date, r]))
     const [y, m, d] = props.asOfDate.split('-').map(Number)
     const endWeekday = (new Date(y, m - 1, d).getDay() + 6) % 7
@@ -28,6 +28,8 @@ export function TrainingHeatmap(props: {
     const start = shiftYmd(props.asOfDate, startOffset)
 
     const cols: { date: string; row?: SessionProgressRow; future: boolean }[][] = []
+    const labels: string[] = []
+    let lastMonth = ''
     let active = 0
     let full = 0
 
@@ -43,9 +45,16 @@ export function TrainingHeatmap(props: {
         }
         col.push({ date, row, future })
       }
+      const monthKey = col[0].date.slice(0, 7)
+      if (monthKey !== lastMonth) {
+        labels.push(`${Number(col[0].date.slice(5, 7))}月`)
+        lastMonth = monthKey
+      } else {
+        labels.push('')
+      }
       cols.push(col)
     }
-    return { columns: cols, activeDays: active, fullDays: full }
+    return { columns: cols, monthLabels: labels, activeDays: active, fullDays: full }
   }, [props.rows, props.asOfDate])
 
   const hoveredCell = useMemo(() => {
@@ -94,6 +103,14 @@ export function TrainingHeatmap(props: {
         </div>
       </div>
 
+      <div className="heatmap-months" aria-hidden="true">
+        <span className="heatmap-month-spacer" />
+        <div className="heatmap-month-row">
+          {monthLabels.map((label, idx) => (
+            <span key={idx}>{label}</span>
+          ))}
+        </div>
+      </div>
       <div className="heatmap-body">
         <div className="heatmap-weekdays" aria-hidden="true">
           {DAY_LABELS.map((label, idx) => (

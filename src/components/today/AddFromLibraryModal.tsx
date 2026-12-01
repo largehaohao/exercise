@@ -139,6 +139,16 @@ export function AddFromLibraryModal(props: {
     selectableIds.length > 0 && selectableIds.every((id) => selected.has(id))
   const someSelected = selectableIds.some((id) => selected.has(id))
 
+  const selectedByCategory = useMemo(() => {
+    const map = new Map<number, number>()
+    for (const ex of allExercises) {
+      if (ex.id != null && selected.has(ex.id)) {
+        map.set(ex.categoryId, (map.get(ex.categoryId) ?? 0) + 1)
+      }
+    }
+    return map
+  }, [allExercises, selected])
+
   if (!props.open) return null
 
   const activeCategory =
@@ -216,6 +226,12 @@ export function AddFromLibraryModal(props: {
         aria-labelledby="add-modal-title"
         aria-describedby="add-modal-description"
         tabIndex={-1}
+        onKeyDown={(e) => {
+          if ((e.metaKey || e.ctrlKey) && e.key === 'Enter' && selected.size > 0 && !props.mutatingDisabled) {
+            e.preventDefault()
+            void handleConfirm()
+          }
+        }}
       >
         <div className="modal-header">
           <h2 id="add-modal-title">从库添加</h2>
@@ -275,7 +291,9 @@ export function AddFromLibraryModal(props: {
                 )
               ) : (
                 <ul className="category-pick-list">
-                  {categories.map((c) => (
+                  {categories.map((c) => {
+                    const picked = selectedByCategory.get(c.id!) ?? 0
+                    return (
                     <li key={c.id}>
                       <button
                         type="button"
@@ -284,12 +302,18 @@ export function AddFromLibraryModal(props: {
                         <span>
                           {[c.emoji, c.name].filter(Boolean).join(' ')}
                         </span>
-                        <span className="category-pick-count">
-                          {counts.get(c.id!) ?? 0} 项
+                        <span className="category-pick-meta">
+                          {picked > 0 ? (
+                            <span className="category-pick-selected">已选 {picked}</span>
+                          ) : null}
+                          <span className="category-pick-count">
+                            {counts.get(c.id!) ?? 0} 项
+                          </span>
                         </span>
                       </button>
                     </li>
-                  ))}
+                    )
+                  })}
                 </ul>
               )}
             </>

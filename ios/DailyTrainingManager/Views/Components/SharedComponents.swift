@@ -36,6 +36,12 @@ enum AppTheme {
     static let heroTrack = adaptive(dark: rgb(38, 38, 36), light: rgb(42, 42, 40))
     static let heroAccent = adaptive(dark: rgb(212, 255, 0), light: rgb(255, 84, 40))
 
+    /// Stable high-contrast pair for selected chips and weekday tiles.
+    /// Does not follow the system trait, so `preferredColorScheme` cannot
+    /// leave a dark surface paired with a light selected fill.
+    static let selectedFill = Color(uiColor: rgb(212, 255, 0))
+    static let selectedInk = Color(uiColor: rgb(10, 10, 10))
+
     static let cardRadius: CGFloat = 6
     static let inputRadius: CGFloat = 4
 }
@@ -371,7 +377,7 @@ struct RestTimerBarView: View {
     @State private var running: Bool = true
     @State private var finishTick: Int = 0
 
-    private let presets = [60, 90, 120]
+    private let presets = [30, 60, 90, 120]
 
     private var clockText: String {
         let s = max(0, remaining)

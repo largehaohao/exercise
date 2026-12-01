@@ -5,6 +5,8 @@ const SHORTCUTS: { keys: string[]; label: string }[] = [
   { keys: ['⌘', 'K'], label: '打开快捷命令面板（搜动作 / 跳转）' },
   { keys: ['←', '→'], label: '切换前一天 / 后一天' },
   { keys: ['T'], label: '快速回到今天' },
+  { keys: ['A'], label: '从动作库添加训练项（今日）' },
+  { keys: ['C'], label: '打开复制训练日 / 模板弹窗（今日）' },
   { keys: ['R'], label: '开启或关闭组间休息计时器（今日）' },
   { keys: ['F'], label: '开启或退出专注训练模式（今日）' },
   { keys: ['1', '2', '3'], label: '切换 今日 / 动作库 / 历史' },

@@ -3619,6 +3619,105 @@ input[type='checkbox']:not(:disabled)::before {
   color: #ffffff;
 }
 
+.date-popover-foot {
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+}
+
+.date-popover-meta {
+  font-family: var(--font-mono);
+  font-size: 0.68rem;
+  color: var(--text-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.date-popover-quick {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+}
+
+.date-popover-today {
+  min-height: 2rem;
+  padding: 0 0.45rem;
+  color: var(--text-muted);
+}
+
+.date-popover-today.is-primary {
+  color: var(--accent);
+  font-weight: 700;
+}
+
+.category-pick-meta {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.category-pick-selected {
+  padding: 1px 6px;
+  border-radius: 2px;
+  background: var(--accent);
+  color: var(--on-accent);
+  font-family: var(--font-mono);
+  font-size: 0.66rem;
+  font-weight: 700;
+}
+
+.week-summary-pill {
+  padding: 1px 6px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-pill);
+  background: var(--surface);
+  color: var(--text-muted);
+  font-family: var(--font-mono);
+  font-size: 0.68rem;
+  font-weight: 600;
+}
+
+.rest-timer-controls button.is-muted {
+  color: var(--text-muted);
+  text-decoration: line-through;
+}
+
+.heatmap-months {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 4px;
+}
+
+.heatmap-month-spacer {
+  width: 0.9rem;
+  flex-shrink: 0;
+}
+
+.heatmap-month-row {
+  display: grid;
+  grid-template-columns: repeat(12, minmax(14px, 1fr));
+  gap: 4px;
+  flex: 1;
+  min-width: 240px;
+  font-family: var(--font-mono);
+  font-size: 0.64rem;
+  color: var(--text-muted);
+}
+
+.history-best-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 1px 7px;
+  border: 1px solid var(--border);
+  border-radius: 2px;
+  background: var(--surface);
+  color: var(--text-muted);
+  font-family: var(--font-mono);
+  font-size: 0.66rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+}
+
 @media (forced-colors: active) {
   .rest-timer-bar,
   .command-palette,

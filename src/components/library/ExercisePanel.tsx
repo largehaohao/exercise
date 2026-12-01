@@ -184,11 +184,23 @@ export function ExercisePanel(props: {
       ) : null}
 
       {adding ? (
-        <div className="library-inline-form">
+        <div
+          className="library-inline-form"
+          onKeyDown={(e) => {
+            if (e.key === 'Escape') {
+              e.preventDefault()
+              resetAddForm()
+            } else if (e.key === 'Enter' && name.trim() && groupLabel.trim()) {
+              e.preventDefault()
+              void handleSaveNew()
+            }
+          }}
+        >
           <label>
             动作名称
             <input
               type="text"
+              autoFocus
               value={name}
               disabled={props.mutatingDisabled}
               onChange={(e) => setName(e.target.value)}
@@ -258,11 +270,23 @@ export function ExercisePanel(props: {
                   return (
                     <li key={ex.id}>
                       {editingId === ex.id ? (
-                        <div className="library-inline-form">
+                        <div
+                          className="library-inline-form"
+                          onKeyDown={(e) => {
+                            if (e.key === 'Escape') {
+                              e.preventDefault()
+                              setEditingId(null)
+                            } else if (e.key === 'Enter' && editName.trim() && editGroup.trim()) {
+                              e.preventDefault()
+                              void handleSaveEdit()
+                            }
+                          }}
+                        >
                           <label>
                             动作名称
                             <input
                               type="text"
+                              autoFocus
                               value={editName}
                               disabled={props.mutatingDisabled}
                               onChange={(e) => setEditName(e.target.value)}

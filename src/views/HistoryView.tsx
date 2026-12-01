@@ -68,19 +68,30 @@ export function HistoryView(props: {
     }
   }, [db, props.asOfDate, tick, props.dataEpoch])
 
-  const streakDays = useMemo(() => {
+  const { streakDays, bestStreak } = useMemo(() => {
     const activeDates = new Set(
       rows.filter((r) => r.completed > 0).map((r) => r.session.date),
     )
     let cursor = activeDates.has(props.asOfDate)
       ? props.asOfDate
       : shiftYmd(props.asOfDate, -1)
-    let count = 0
+    let current = 0
     while (activeDates.has(cursor)) {
-      count += 1
+      current += 1
       cursor = shiftYmd(cursor, -1)
     }
-    return count
+    const sorted = [...activeDates].sort()
+    let best = 0
+    let runLen = 0
+    for (let i = 0; i < sorted.length; i++) {
+      if (i > 0 && shiftYmd(sorted[i - 1], 1) === sorted[i]) {
+        runLen += 1
+      } else {
+        runLen = 1
+      }
+      if (runLen > best) best = runLen
+    }
+    return { streakDays: current, bestStreak: best }
   }, [rows, props.asOfDate])
 
   const filteredRows = useMemo(() => {
@@ -135,6 +146,11 @@ export function HistoryView(props: {
             {streakDays > 0 ? (
               <span className="history-streak-badge">
                 STREAK {streakDays}D
+              </span>
+            ) : null}
+            {bestStreak > streakDays && bestStreak >= 2 ? (
+              <span className="history-best-badge">
+                BEST {bestStreak}D
               </span>
             ) : null}
           </p>
@@ -211,11 +227,25 @@ export function HistoryView(props: {
               </button>
             </div>
           </div>
-          <SessionHistoryList
-            rows={filteredRows}
-            onOpenDate={props.onOpenDate}
-            onDelete={(id, date) => setPendingDelete({ id, date })}
-          />
+          {filteredRows.length === 0 ? (
+            <div className="today-empty today-empty-compact">
+              <h2>当前筛选下没有记录</h2>
+              <p>切换筛选条件可查看全部 {rows.length} 条历史训练。</p>
+              <button
+                type="button"
+                className="secondary-btn"
+                onClick={() => setStatusFilter('all')}
+              >
+                查看全部记录
+              </button>
+            </div>
+          ) : (
+            <SessionHistoryList
+              rows={filteredRows}
+              onOpenDate={props.onOpenDate}
+              onDelete={(id, date) => setPendingDelete({ id, date })}
+            />
+          )}
         </>
       )}
 

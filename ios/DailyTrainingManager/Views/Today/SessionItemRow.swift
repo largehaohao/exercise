@@ -143,7 +143,7 @@ struct SessionItemRow: View {
                     }
                 if noteFocused && !mutatingDisabled {
                     HStack(spacing: 6) {
-                        ForEach(["3×10", "3×12", "4×8"], id: \.self) { preset in
+                        ForEach(["3×10", "3×12", "4×8", "3×30s"], id: \.self) { preset in
                             Button(preset) {
                                 note = preset
                                 commit()

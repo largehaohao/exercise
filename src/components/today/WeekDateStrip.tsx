@@ -30,6 +30,11 @@ export function WeekDateStrip(props: {
   const start = shiftYmd(props.date, -offset)
   const today = todayYmd()
   const dates = WEEKDAYS.map((_, index) => shiftYmd(start, index))
+  const weekTrained = dates.filter((d) => (props.plan?.[d]?.total ?? 0) > 0).length
+  const weekFull = dates.filter((d) => {
+    const p = props.plan?.[d]
+    return Boolean(p && p.total > 0 && p.completed >= p.total)
+  }).length
 
   function onKeyDown(event: KeyboardEvent<HTMLDivElement>) {
     const keys = ['ArrowLeft', 'ArrowRight', 'Home', 'End']
@@ -62,6 +67,11 @@ export function WeekDateStrip(props: {
             <span className="week-range">
               {formatYmdShort(dates[0])} – {formatYmdShort(dates[6])}
             </span>
+            {weekTrained > 0 ? (
+              <span className="week-summary-pill">
+                {weekTrained} 天{weekFull > 0 ? ` · ${weekFull} 满勤` : ''}
+              </span>
+            ) : null}
           </h2>
           <div className="week-step-group">
             <button
