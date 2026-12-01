@@ -220,3 +220,49 @@ export function getSessionProgress(items: SessionItem[]): {
     total: items.length,
   }
 }
+
+/**
+ * Returns the most recent non-empty note recorded for each exercise in
+ * sessions strictly before `beforeDate`, used as a progressive-overload hint.
+ */
+export async function getLatestNotesByExercise(
+  db: TrainingDB,
+  exerciseIds: number[],
+  beforeDate: string,
+): Promise<Record<number, string>> {
+  const uniqueIds = [...new Set(exerciseIds)]
+  if (uniqueIds.length === 0) return {}
+
+  const priorSessions = await db.sessions
+    .where('date')
+    .below(beforeDate)
+    .toArray()
+  if (priorSessions.length === 0) return {}
+
+  const dateBySessionId = new Map<number, string>()
+  for (const s of priorSessions) {
+    if (s.id != null) dateBySessionId.set(s.id, s.date)
+  }
+
+  const items = await db.sessionItems
+    .where('exerciseId')
+    .anyOf(uniqueIds)
+    .toArray()
+
+  const latest = new Map<number, { date: string; note: string }>()
+  for (const item of items) {
+    if (item.exerciseId == null || !item.note?.trim()) continue
+    const date = dateBySessionId.get(item.sessionId)
+    if (!date) continue
+    const prev = latest.get(item.exerciseId)
+    if (!prev || date > prev.date) {
+      latest.set(item.exerciseId, { date, note: item.note.trim() })
+    }
+  }
+
+  const result: Record<number, string> = {}
+  for (const [exId, entry] of latest) {
+    result[exId] = entry.note
+  }
+  return result
+}

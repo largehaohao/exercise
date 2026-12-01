@@ -3,14 +3,18 @@ import { AnimatedNumber } from '../components/AnimatedNumber'
 import { ConfirmDialog } from '../components/ConfirmDialog'
 import { Icon } from '../components/Icon'
 import { DatePickerPopover } from '../components/today/DatePickerPopover'
+import { RestTimerBar } from '../components/today/RestTimerBar'
 import { SortableSessionList } from '../components/today/SortableSessionList'
 import { WeekDateStrip, type WeekDayProgress } from '../components/today/WeekDateStrip'
 import { getDb, type TrainingDB } from '../db/database'
 import type { Session, SessionItem } from '../db/types'
 import * as sessionsRepo from '../db/sessionsRepo'
+import * as templatesRepo from '../db/templatesRepo'
 import { listSessionsWithProgressInRange } from '../db/stats'
 import { useMutation, useReportUndo } from '../lib/errors'
 import { formatYmdShort, shiftYmd, todayYmd } from '../lib/dates'
+import { exportWorkoutPoster } from '../lib/poster'
+import type { ThemeMode } from '../lib/theme'
 
 const AddFromLibraryModal = lazy(() =>
   import('../components/today/AddFromLibraryModal').then((m) => ({
@@ -86,6 +90,7 @@ export function TodayView(props: {
   mutatingDisabled: boolean
   dataEpoch?: number
   db?: TrainingDB
+  theme?: ThemeMode
 }) {
   const db = props.db ?? getDb()
   const [session, setSession] = useState<Session | null>(null)
@@ -97,7 +102,12 @@ export function TodayView(props: {
   const [selectedIds, setSelectedIds] = useState<Set<number>>(new Set())
   const [tick, setTick] = useState(0)
   const [plan, setPlan] = useState<Record<string, WeekDayProgress>>({})
+  const [lastNotes, setLastNotes] = useState<Record<number, string>>({})
+  const [listFilter, setListFilter] = useState<'all' | 'pending'>('all')
   const [celebrating, setCelebrating] = useState(false)
+  const [timerOpen, setTimerOpen] = useState(false)
+  const [timerKey, setTimerKey] = useState(0)
+  const [focusMode, setFocusMode] = useState(false)
   const celebrateTimerRef = useRef(0)
 
   const refresh = useCallback(() => setTick((t) => t + 1), [])
@@ -129,6 +139,7 @@ export function TodayView(props: {
   useEffect(() => {
     setSelecting(false)
     setSelectedIds(new Set())
+    setListFilter('all')
     window.clearTimeout(celebrateTimerRef.current)
     setCelebrating(false)
   }, [props.date])
@@ -136,6 +147,29 @@ export function TodayView(props: {
   useEffect(() => {
     return () => window.clearTimeout(celebrateTimerRef.current)
   }, [])
+
+  useEffect(() => {
+    if (typeof document === 'undefined') return
+    if (focusMode) {
+      document.documentElement.dataset.focusMode = 'true'
+    } else {
+      delete document.documentElement.dataset.focusMode
+    }
+    return () => {
+      delete document.documentElement.dataset.focusMode
+    }
+  }, [focusMode])
+
+  useEffect(() => {
+    if (!focusMode) return
+    function onKey(event: KeyboardEvent) {
+      if (event.key !== 'Escape') return
+      if (document.querySelector('[role="dialog"]')) return
+      setFocusMode(false)
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [focusMode])
 
   useEffect(() => {
     const live = new Set(items.map((i) => i.id!))
@@ -230,6 +264,72 @@ export function TodayView(props: {
     [items],
   )
 
+  useEffect(() => {
+    if (existingExerciseIds.length === 0) {
+      setLastNotes({})
+      return
+    }
+    let cancelled = false
+    void sessionsRepo
+      .getLatestNotesByExercise(db, existingExerciseIds, props.date)
+      .then((notes) => {
+        if (!cancelled) setLastNotes(notes)
+      })
+      .catch(() => {
+        if (!cancelled) setLastNotes({})
+      })
+    return () => {
+      cancelled = true
+    }
+  }, [db, props.date, existingExerciseIds])
+
+  const handleCalendarMonthChange = useCallback(
+    (year: number, month0: number) => {
+      const start = `${year}-${String(month0 + 1).padStart(2, '0')}-01`
+      const end = shiftYmd(start, 35)
+      void listSessionsWithProgressInRange(db, start, end)
+        .then((rows) => {
+          setPlan((prev) => {
+            const next = { ...prev }
+            for (const row of rows) {
+              next[row.session.date] = {
+                completed: row.completed,
+                total: row.total,
+              }
+            }
+            return next
+          })
+        })
+        .catch(() => {})
+    },
+    [db],
+  )
+
+  const pendingCount = progress.total - progress.completed
+  const visibleItems = useMemo(
+    () =>
+      listFilter === 'pending'
+        ? items.filter((item) => !item.completed)
+        : items,
+    [items, listFilter],
+  )
+  const lastSessionDate = useMemo(() => {
+    const candidates = Object.entries(plan)
+      .filter(([d, p]) => d < props.date && p.total > 0)
+      .map(([d]) => d)
+      .sort()
+    return candidates.length > 0 ? candidates[candidates.length - 1] : null
+  }, [plan, props.date])
+
+  async function handleRepeatLastSession() {
+    if (!lastSessionDate || props.mutatingDisabled) return
+    const res = await run(
+      () => templatesRepo.copySessionToDate(db, lastSessionDate, props.date, 'append'),
+      '复用上次训练',
+    )
+    if (res.ok) refresh()
+  }
+
   async function handleToggle(item: SessionItem, completed: boolean) {
     const id = item.id
     if (id == null || props.mutatingDisabled) return
@@ -257,6 +357,9 @@ export function TodayView(props: {
         },
       }
     })
+    if (completed && timerOpen) {
+      setTimerKey((k) => k + 1)
+    }
     if (!wasAllDone && willBeAllDone) {
       setCelebrating(true)
       window.clearTimeout(celebrateTimerRef.current)
@@ -378,7 +481,27 @@ export function TodayView(props: {
   }
 
   return (
-    <div className="today-view">
+    <div className={`today-view${focusMode ? ' is-focus-mode' : ''}`}>
+      {focusMode ? (
+        <div className="focus-exit-bar">
+          <span>
+            专注训练 · {progress.completed}/{progress.total}
+          </span>
+          <div className="focus-exit-actions">
+            <button
+              type="button"
+              className={timerOpen ? 'is-active' : ''}
+              onClick={() => setTimerOpen((v) => !v)}
+            >
+              <Icon name="timer" size={15} />
+              计时
+            </button>
+            <button type="button" onClick={() => setFocusMode(false)}>
+              退出专注
+            </button>
+          </div>
+        </div>
+      ) : null}
       <header className="today-header">
         <div className="today-heading">
           <div className="page-title-row">
@@ -387,10 +510,16 @@ export function TodayView(props: {
               <span className="date-badge">{formatYmdShort(props.date)}</span>
             ) : null}
           </div>
-          <p className="page-description">
-            {isToday
-              ? '专注当下的动作，积累下一次的进步。'
-              : '查看并编辑这一天的训练安排。'}
+          <p className="page-description page-meta-line">
+            <span>{props.date.replace(/-/g, ' / ')}</span>
+            <span aria-hidden="true">·</span>
+            <span>
+              {progress.total === 0
+                ? '待安排训练'
+                : allDone
+                  ? `${progress.total} 项已全部完成`
+                  : `计划 ${progress.total} 项 · 剩余 ${pendingCount} 项`}
+            </span>
           </p>
         </div>
         <div
@@ -467,13 +596,31 @@ export function TodayView(props: {
                 ))}
               </ul>
             ) : null}
-            <span className="today-progress-hint">
-              {progress.total === 0
-                ? '从动作库开始创建训练'
-                : allDone
-                  ? `${isToday ? '今天' : '这一天'}的计划已完成`
-                  : `还剩 ${progress.total - progress.completed} 项`}
-            </span>
+            <div className="today-progress-footer">
+              <span className="today-progress-hint">
+                {progress.total === 0
+                  ? '从动作库开始创建训练'
+                  : allDone
+                    ? `${isToday ? '今天' : '这一天'}的计划已完成`
+                    : `还剩 ${progress.total - progress.completed} 项`}
+              </span>
+              {allDone ? (
+                <button
+                  type="button"
+                  className="poster-share-btn"
+                  onClick={() =>
+                    exportWorkoutPoster({
+                      date: props.date,
+                      items,
+                      theme: props.theme ?? 'dark',
+                    })
+                  }
+                >
+                  <Icon name="share" size={14} />
+                  导出战报
+                </button>
+              ) : null}
+            </div>
           </div>
         </div>
       </header>
@@ -493,6 +640,7 @@ export function TodayView(props: {
               date={props.date}
               onDateChange={props.onDateChange}
               plan={plan}
+              onMonthChange={handleCalendarMonthChange}
             />
             <button
               type="button"
@@ -544,13 +692,33 @@ export function TodayView(props: {
                 ) : null}
               </>
             ) : (
-              <button
-                type="button"
-                disabled={props.mutatingDisabled}
-                onClick={() => setSelecting(true)}
-              >
-                选择
-              </button>
+              <>
+                <button
+                  type="button"
+                  className={timerOpen ? 'today-tool-btn is-active' : 'today-tool-btn'}
+                  aria-pressed={timerOpen}
+                  onClick={() => setTimerOpen((v) => !v)}
+                >
+                  <Icon name="timer" size={15} />
+                  计时
+                </button>
+                <button
+                  type="button"
+                  className={focusMode ? 'today-tool-btn is-active' : 'today-tool-btn'}
+                  aria-pressed={focusMode}
+                  onClick={() => setFocusMode((v) => !v)}
+                >
+                  <Icon name="focus" size={15} />
+                  专注
+                </button>
+                <button
+                  type="button"
+                  disabled={props.mutatingDisabled}
+                  onClick={() => setSelecting(true)}
+                >
+                  选择
+                </button>
+              </>
             )
           ) : null}
         </div>
@@ -569,6 +737,17 @@ export function TodayView(props: {
           </span>
           <h2>{emptyCopy(props.date).title}</h2>
           <p>{emptyCopy(props.date).body}</p>
+          {lastSessionDate ? (
+            <button
+              type="button"
+              className="button-primary empty-repeat-btn"
+              disabled={props.mutatingDisabled}
+              onClick={() => void handleRepeatLastSession()}
+            >
+              <Icon name="library" size={16} />
+              重复上次训练（{formatYmdShort(lastSessionDate)}）
+            </button>
+          ) : null}
           <ol className="empty-steps" aria-label="开始训练的步骤">
             <li>
               <span aria-hidden="true">1</span>
@@ -586,18 +765,54 @@ export function TodayView(props: {
           <p className="empty-footnote">也可以切换日期，为其他日子提前安排。</p>
         </div>
       ) : (
-        <SortableSessionList
-          items={items}
-          mutatingDisabled={props.mutatingDisabled}
-          selecting={selecting}
-          selectedIds={selectedIds}
-          onToggleSelect={handleToggleSelect}
-          onToggleSelectCategory={handleToggleSelectCategory}
-          onReorder={handleReorder}
-          onToggle={handleToggle}
-          onNoteChange={handleNoteChange}
-          onDelete={handleDelete}
-        />
+        <>
+          <div className="session-filter-bar" role="group" aria-label="筛选训练条目">
+            <button
+              type="button"
+              className={listFilter === 'all' ? 'filter-pill is-active' : 'filter-pill'}
+              aria-pressed={listFilter === 'all'}
+              onClick={() => setListFilter('all')}
+            >
+              全部 <b>{progress.total}</b>
+            </button>
+            <button
+              type="button"
+              className={listFilter === 'pending' ? 'filter-pill is-active' : 'filter-pill'}
+              aria-pressed={listFilter === 'pending'}
+              onClick={() => setListFilter('pending')}
+            >
+              未完成 <b>{pendingCount}</b>
+            </button>
+          </div>
+          {visibleItems.length === 0 ? (
+            <div className="today-empty today-empty-compact">
+              <h2>未完成项已清零</h2>
+              <p>今天安排的 {progress.total} 项训练已全部完成。</p>
+              <button
+                type="button"
+                className="secondary-btn"
+                onClick={() => setListFilter('all')}
+              >
+                查看全部动作
+              </button>
+            </div>
+          ) : (
+            <SortableSessionList
+              items={visibleItems}
+              lastNotes={lastNotes}
+              dragDisabled={listFilter === 'pending'}
+              mutatingDisabled={props.mutatingDisabled}
+              selecting={selecting}
+              selectedIds={selectedIds}
+              onToggleSelect={handleToggleSelect}
+              onToggleSelectCategory={handleToggleSelectCategory}
+              onReorder={handleReorder}
+              onToggle={handleToggle}
+              onNoteChange={handleNoteChange}
+              onDelete={handleDelete}
+            />
+          )}
+        </>
       )}
 
       {showGdongLink() ? (
@@ -613,6 +828,12 @@ export function TodayView(props: {
           </a>
         </footer>
       ) : null}
+
+      <RestTimerBar
+        open={timerOpen}
+        triggerKey={timerKey}
+        onClose={() => setTimerOpen(false)}
+      />
 
       <ConfirmDialog
         open={pendingBatchDelete}

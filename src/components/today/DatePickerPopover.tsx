@@ -16,6 +16,7 @@ export function DatePickerPopover(props: {
   date: string
   onDateChange: (date: string) => void
   plan?: Record<string, { completed: number; total: number }>
+  onMonthChange?: (year: number, month0: number) => void
 }) {
   const [open, setOpen] = useState(false)
   const [initY, initM] = props.date.split('-').map(Number)
@@ -81,6 +82,35 @@ export function DatePickerPopover(props: {
     const d = new Date(viewYear, viewMonth + delta, 1)
     setViewYear(d.getFullYear())
     setViewMonth(d.getMonth())
+    props.onMonthChange?.(d.getFullYear(), d.getMonth())
+  }
+
+  function handleGridKeyDown(e: React.KeyboardEvent<HTMLDivElement>) {
+    const delta =
+      e.key === 'ArrowLeft'
+        ? -1
+        : e.key === 'ArrowRight'
+          ? 1
+          : e.key === 'ArrowUp'
+            ? -7
+            : e.key === 'ArrowDown'
+              ? 7
+              : 0
+    if (!delta) return
+    const active = document.activeElement as HTMLElement | null
+    const dayStr = active?.dataset.day
+    if (!dayStr) return
+    e.preventDefault()
+    const nextDay = Number(dayStr) + delta
+    const target = popoverRef.current?.querySelector<HTMLButtonElement>(
+      `[data-day="${nextDay}"]`,
+    )
+    if (target) {
+      target.focus()
+      return
+    }
+    if (delta < 0) shiftMonth(-1)
+    else shiftMonth(1)
   }
 
   function selectAndClose(ymd: string) {
@@ -137,7 +167,7 @@ export function DatePickerPopover(props: {
               <span key={w}>{w}</span>
             ))}
           </div>
-          <div className="date-popover-grid">
+          <div className="date-popover-grid" onKeyDown={handleGridKeyDown}>
             {cells.map((cell, idx) => {
               if (!cell) {
                 return <span key={`empty-${idx}`} className="date-popover-empty" />
@@ -151,6 +181,7 @@ export function DatePickerPopover(props: {
                 <button
                   key={cell.ymd}
                   type="button"
+                  data-day={cell.day}
                   className={`date-popover-day${isTodayCell ? ' is-today' : ''}${hasPlan ? ' has-plan' : ''}${isDone ? ' is-done' : ''}`}
                   aria-pressed={selected}
                   aria-label={formatYmdLong(cell.ymd)}

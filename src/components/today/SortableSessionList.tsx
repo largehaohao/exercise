@@ -25,6 +25,8 @@ import { SessionItemRow } from './SessionItemRow'
 
 function SortableRow(props: {
   item: SessionItem
+  lastNote?: string
+  dragDisabled?: boolean
   mutatingDisabled: boolean
   selecting: boolean
   selected: boolean
@@ -34,7 +36,7 @@ function SortableRow(props: {
   onDelete: () => void
 }) {
   const { attributes, listeners, setNodeRef, transform, transition, isDragging } =
-    useSortable({ id: props.item.id! })
+    useSortable({ id: props.item.id!, disabled: props.dragDisabled })
 
   return (
     <div
@@ -47,6 +49,7 @@ function SortableRow(props: {
     >
       <SessionItemRow
         item={props.item}
+        lastNote={props.lastNote}
         mutatingDisabled={props.mutatingDisabled}
         selecting={props.selecting}
         selected={props.selected}
@@ -55,7 +58,7 @@ function SortableRow(props: {
         onNoteChange={props.onNoteChange}
         onDelete={props.onDelete}
         dragHandleProps={
-          props.selecting ? undefined : { ...attributes, ...listeners }
+          props.selecting || props.dragDisabled ? undefined : { ...attributes, ...listeners }
         }
       />
     </div>
@@ -64,6 +67,8 @@ function SortableRow(props: {
 
 export function SortableSessionList(props: {
   items: SessionItem[]
+  lastNotes?: Record<number, string>
+  dragDisabled?: boolean
   mutatingDisabled: boolean
   selecting: boolean
   selectedIds: Set<number>
@@ -187,6 +192,8 @@ export function SortableSessionList(props: {
       <SortableRow
         key={item.id}
         item={item}
+        lastNote={item.exerciseId != null ? props.lastNotes?.[item.exerciseId] : undefined}
+        dragDisabled={props.dragDisabled}
         mutatingDisabled={props.mutatingDisabled}
         selecting={props.selecting}
         selected={props.selectedIds.has(item.id!)}

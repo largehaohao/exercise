@@ -2,6 +2,7 @@ import { useEffect, useState, type FormEvent } from 'react'
 import type { CloudUser } from '../api/auth'
 import * as cloudAuth from '../api/auth'
 import { ApiError, getStoredToken } from '../api/client'
+import { getSync } from '../api/sync'
 import { ensureDbReady, getDb } from '../db/database'
 import { activeUserId } from '../db/scopedDb'
 import { normalizePhone } from '../lib/phone'
@@ -72,6 +73,13 @@ export function AccountPanel(props: {
   const [message, setMessage] = useState<string | undefined>()
   const [error, setError] = useState<string | undefined>()
   const [conflict, setConflict] = useState(false)
+  const [conflictDiff, setConflictDiff] = useState<{
+    localSessions: number
+    localItems: number
+    remoteSessions: number
+    remoteItems: number
+    remoteUpdatedAt: number
+  } | null>(null)
   const [pendingConflictAction, setPendingConflictAction] = useState<
     'use-cloud' | 'overwrite-cloud' | null
   >(null)
@@ -141,6 +149,35 @@ export function AccountPanel(props: {
     }, 1000)
     return () => window.clearInterval(timer)
   }, [smsCooldown])
+
+  useEffect(() => {
+    if (!props.open || !conflict || !user || user.id <= 0) {
+      setConflictDiff(null)
+      return
+    }
+    let cancelled = false
+    ;(async () => {
+      try {
+        const [local, remote] = await Promise.all([
+          exportSnapshot(getDb()),
+          getSync(),
+        ])
+        if (cancelled) return
+        setConflictDiff({
+          localSessions: local.sessions.length,
+          localItems: local.sessionItems.length,
+          remoteSessions: remote.data?.sessions.length ?? 0,
+          remoteItems: remote.data?.sessionItems.length ?? 0,
+          remoteUpdatedAt: remote.updatedAt,
+        })
+      } catch {
+        if (!cancelled) setConflictDiff(null)
+      }
+    })()
+    return () => {
+      cancelled = true
+    }
+  }, [props.open, conflict, user])
 
   async function completeSignIn(res: { user: CloudUser }) {
     const localSnapshot = await readAnonymousSnapshot().catch(() => null)
@@ -556,22 +593,41 @@ export function AccountPanel(props: {
                     )}
                   </div>
                   {conflict ? (
-                    <div className="account-conflict">
-                      <button
-                        type="button"
-                        disabled={busy}
-                        onClick={() => requestConflictAction('use-cloud')}
-                      >
-                        保留云端（替换本机）
-                      </button>
-                      <button
-                        type="button"
-                        className="secondary-btn"
-                        disabled={busy}
-                        onClick={() => requestConflictAction('overwrite-cloud')}
-                      >
-                        保留本机（覆盖云端）
-                      </button>
+                    <div className="account-conflict-wrap">
+                      {conflictDiff ? (
+                        <div className="conflict-diff-grid" aria-label="本机与云端数据对比">
+                          <div className="conflict-diff-col">
+                            <span className="conflict-diff-label">本机数据</span>
+                            <strong>{conflictDiff.localSessions} 天 · {conflictDiff.localItems} 项</strong>
+                          </div>
+                          <div className="conflict-diff-col">
+                            <span className="conflict-diff-label">云端数据</span>
+                            <strong>{conflictDiff.remoteSessions} 天 · {conflictDiff.remoteItems} 项</strong>
+                            {conflictDiff.remoteUpdatedAt > 0 ? (
+                              <small>
+                                更新于 {new Date(conflictDiff.remoteUpdatedAt).toLocaleString('zh-CN', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' })}
+                              </small>
+                            ) : null}
+                          </div>
+                        </div>
+                      ) : null}
+                      <div className="account-conflict">
+                        <button
+                          type="button"
+                          disabled={busy}
+                          onClick={() => requestConflictAction('use-cloud')}
+                        >
+                          保留云端（替换本机）
+                        </button>
+                        <button
+                          type="button"
+                          className="secondary-btn"
+                          disabled={busy}
+                          onClick={() => requestConflictAction('overwrite-cloud')}
+                        >
+                          保留本机（覆盖云端）
+                        </button>
+                      </div>
                     </div>
                   ) : (
                     <button

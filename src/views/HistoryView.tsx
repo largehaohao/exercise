@@ -4,6 +4,7 @@ import { Icon } from '../components/Icon'
 import { SessionHistoryList } from '../components/history/SessionHistoryList'
 import { StatsCards } from '../components/history/StatsCards'
 import { RecentProgressChart } from '../components/history/RecentProgressChart'
+import { TrainingHeatmap } from '../components/history/TrainingHeatmap'
 import { getDb, type TrainingDB } from '../db/database'
 import {
   aggregateStatsFromRows,
@@ -30,6 +31,7 @@ export function HistoryView(props: {
   const [rows, setRows] = useState<
     Awaited<ReturnType<typeof listSessionsWithProgress>>
   >([])
+  const [chartDays, setChartDays] = useState<7 | 30>(7)
   const [pendingDelete, setPendingDelete] = useState<{
     id: number
     date: string
@@ -80,8 +82,12 @@ export function HistoryView(props: {
       <header className="page-header">
         <div>
           <h1>历史统计</h1>
-          <p className="page-description">
-            回看你的训练节奏，了解每一份坚持带来的积累。
+          <p className="page-description page-meta-line">
+            <span>
+              {stats.trainingDays > 0
+                ? `共 ${stats.trainingDays} 次训练 · 累计完成 ${stats.totalCompleted} 项`
+                : '尚无已完成的训练记录'}
+            </span>
           </p>
         </div>
       </header>
@@ -104,7 +110,14 @@ export function HistoryView(props: {
       ) : (
         <>
           <RecentProgressChart
-            points={recentProgress(rows, props.asOfDate)}
+            points={recentProgress(rows, props.asOfDate, chartDays)}
+            days={chartDays}
+            onDaysChange={setChartDays}
+            onSelectDate={props.onOpenDate}
+          />
+          <TrainingHeatmap
+            rows={rows}
+            asOfDate={props.asOfDate}
             onSelectDate={props.onOpenDate}
           />
           <div className="history-section-header">

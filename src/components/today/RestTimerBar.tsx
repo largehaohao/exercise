@@ -1,0 +1,158 @@
+import { useEffect, useRef, useState } from 'react'
+import { Icon } from '../Icon'
+
+const PRESETS = [60, 90, 120] as const
+
+function formatClock(sec: number): string {
+  const s = Math.max(0, Math.floor(sec))
+  const m = Math.floor(s / 60)
+  const r = s % 60
+  return `${String(m).padStart(2, '0')}:${String(r).padStart(2, '0')}`
+}
+
+function playFinishTone() {
+  try {
+    const AudioCtx =
+      window.AudioContext ||
+      (window as unknown as { webkitAudioContext?: typeof AudioContext })
+        .webkitAudioContext
+    if (!AudioCtx) return
+    const ctx = new AudioCtx()
+    const osc = ctx.createOscillator()
+    const gain = ctx.createGain()
+    osc.type = 'sine'
+    osc.frequency.setValueAtTime(880, ctx.currentTime)
+    gain.gain.setValueAtTime(0.08, ctx.currentTime)
+    gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.35)
+    osc.connect(gain)
+    gain.connect(ctx.destination)
+    osc.start()
+    osc.stop(ctx.currentTime + 0.35)
+  } catch {
+    // ignore audio autoplay restrictions
+  }
+}
+
+export function RestTimerBar(props: {
+  open: boolean
+  triggerKey: number
+  onClose: () => void
+}) {
+  const [duration, setDuration] = useState<number>(90)
+  const [remaining, setRemaining] = useState<number>(90)
+  const [running, setRunning] = useState<boolean>(false)
+  const doneRef = useRef(false)
+
+  useEffect(() => {
+    if (!props.open) return
+    setRemaining(duration)
+    setRunning(true)
+    doneRef.current = false
+  }, [props.open, props.triggerKey, duration])
+
+  useEffect(() => {
+    if (!props.open || !running) return
+    const id = window.setInterval(() => {
+      setRemaining((prev) => {
+        if (prev <= 1) {
+          setRunning(false)
+          if (!doneRef.current) {
+            doneRef.current = true
+            playFinishTone()
+            if (typeof navigator !== 'undefined' && 'vibrate' in navigator) {
+              try {
+                navigator.vibrate([120, 60, 120])
+              } catch {
+                // ignore
+              }
+            }
+          }
+          return 0
+        }
+        return prev - 1
+      })
+    }, 1000)
+    return () => window.clearInterval(id)
+  }, [props.open, running])
+
+  if (!props.open) return null
+
+  const pct = duration > 0 ? Math.round(((duration - remaining) / duration) * 100) : 100
+  const finished = remaining === 0
+
+  return (
+    <div
+      className={`rest-timer-bar${finished ? ' is-finished' : ''}`}
+      role="region"
+      aria-label="组间休息计时器"
+    >
+      <div className="rest-timer-progress" aria-hidden="true">
+        <span style={{ width: `${pct}%` }} />
+      </div>
+      <div className="rest-timer-inner">
+        <div className="rest-timer-readout">
+          <span className="rest-timer-tag">
+            <Icon name="timer" size={14} />
+            {finished ? 'REST DONE' : 'REST'}
+          </span>
+          <strong className="rest-timer-clock">{formatClock(remaining)}</strong>
+        </div>
+
+        <div className="rest-timer-presets" role="group" aria-label="预设时长">
+          {PRESETS.map((sec) => (
+            <button
+              key={sec}
+              type="button"
+              className={duration === sec ? 'is-active' : ''}
+              onClick={() => {
+                setDuration(sec)
+                setRemaining(sec)
+                setRunning(true)
+                doneRef.current = false
+              }}
+            >
+              {sec}s
+            </button>
+          ))}
+        </div>
+
+        <div className="rest-timer-controls">
+          <button
+            type="button"
+            onClick={() => {
+              setRemaining((r) => r + 15)
+              setDuration((d) => Math.max(d, remaining + 15))
+              setRunning(true)
+              doneRef.current = false
+            }}
+          >
+            +15s
+          </button>
+          <button
+            type="button"
+            className="rest-timer-toggle"
+            onClick={() => {
+              if (finished) {
+                setRemaining(duration)
+                setRunning(true)
+                doneRef.current = false
+              } else {
+                setRunning((v) => !v)
+              }
+            }}
+          >
+            {finished ? '重计' : running ? '暂停' : '继续'}
+          </button>
+          <button
+            type="button"
+            className="rest-timer-close"
+            aria-label="关闭休息计时器"
+            onClick={props.onClose}
+          >
+            <Icon name="close" size={15} />
+          </button>
+        </div>
+      </div>
+    </div>
+  )
+}

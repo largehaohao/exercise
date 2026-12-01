@@ -2,8 +2,11 @@ import { useEffect, useMemo, useState } from 'react'
 import type { TrainingDB } from '../../db/database'
 import type { Exercise } from '../../db/types'
 import * as exercisesRepo from '../../db/exercisesRepo'
+import * as sessionsRepo from '../../db/sessionsRepo'
+import { todayYmd } from '../../lib/dates'
 import { ConfirmDialog } from '../ConfirmDialog'
 import { Icon } from '../Icon'
+import { ExerciseHistoryModal } from '../today/ExerciseHistoryModal'
 import { SearchField } from '../SearchField'
 import { useMutation } from '../../lib/errors'
 
@@ -25,6 +28,8 @@ export function ExercisePanel(props: {
   const [editNote, setEditNote] = useState('')
   const [pendingDeleteId, setPendingDeleteId] = useState<number | null>(null)
   const [search, setSearch] = useState('')
+  const [addedTodayIds, setAddedTodayIds] = useState<Set<number>>(new Set())
+  const [historyTarget, setHistoryTarget] = useState<{ id: number; name: string } | null>(null)
   const run = useMutation()
 
   // A filter carried over from the previous category would hide everything in
@@ -32,6 +37,12 @@ export function ExercisePanel(props: {
   useEffect(() => {
     setSearch('')
   }, [props.categoryId])
+
+  const existingGroups = useMemo(
+    () =>
+      [...new Set(props.exercises.map((ex) => ex.groupLabel).filter(Boolean))],
+    [props.exercises],
+  )
 
   const query = search.trim().toLocaleLowerCase('zh-CN')
   const visible = useMemo(
@@ -106,6 +117,16 @@ export function ExercisePanel(props: {
     props.onChanged()
   }
 
+  async function handleQuickAddToToday(exerciseId: number) {
+    if (props.mutatingDisabled) return
+    const res = await run(async () => {
+      const session = await sessionsRepo.getOrCreateSession(props.db, todayYmd())
+      return sessionsRepo.addExercisesToSession(props.db, session.id!, [exerciseId])
+    }, '加入今日训练')
+    if (!res.ok) return
+    setAddedTodayIds((prev) => new Set(prev).add(exerciseId))
+  }
+
   async function confirmDelete() {
     if (pendingDeleteId == null || props.mutatingDisabled) return
     const res = await run(
@@ -125,6 +146,8 @@ export function ExercisePanel(props: {
     )
   }
 
+  const datalistId = `group-suggestions-${props.categoryId}`
+
   return (
     <section className="library-exercises">
       <div className="library-panel-header">
@@ -140,6 +163,12 @@ export function ExercisePanel(props: {
           添加动作
         </button>
       </div>
+
+      <datalist id={datalistId}>
+        {existingGroups.map((g) => (
+          <option key={g} value={g} />
+        ))}
+      </datalist>
 
       {/* Scanning a category of 15-20 exercises by eye was the only way to
           find one; the add-to-session picker already had search, the library
@@ -169,6 +198,7 @@ export function ExercisePanel(props: {
             分组
             <input
               type="text"
+              list={datalistId}
               value={groupLabel}
               disabled={props.mutatingDisabled}
               onChange={(e) => setGroupLabel(e.target.value)}
@@ -223,92 +253,118 @@ export function ExercisePanel(props: {
               <h3>{label}</h3>
               <span className="exercise-group-count">{list.length} 项</span>
               <ul className="library-exercise-list">
-                {sortedList.map((ex) => (
-                <li key={ex.id}>
-                  {editingId === ex.id ? (
-                    <div className="library-inline-form">
-                      <label>
-                        动作名称
-                        <input
-                          type="text"
-                          value={editName}
-                          disabled={props.mutatingDisabled}
-                          onChange={(e) => setEditName(e.target.value)}
-                        />
-                      </label>
-                      <label>
-                        分组
-                        <input
-                          type="text"
-                          value={editGroup}
-                          disabled={props.mutatingDisabled}
-                          onChange={(e) => setEditGroup(e.target.value)}
-                        />
-                      </label>
-                      <label>
-                        备注
-                        <input
-                          type="text"
-                          value={editNote}
-                          disabled={props.mutatingDisabled}
-                          onChange={(e) => setEditNote(e.target.value)}
-                        />
-                      </label>
-                      <div className="library-inline-actions">
-                        <button
-                          type="button"
-                          onClick={() => setEditingId(null)}
-                        >
-                          取消
-                        </button>
-                        <button
-                          type="button"
-                          disabled={
-                            props.mutatingDisabled ||
-                            !editName.trim() ||
-                            !editGroup.trim()
-                          }
-                          onClick={handleSaveEdit}
-                        >
-                          保存
-                        </button>
-                      </div>
-                    </div>
-                  ) : (
-                    <div className="library-exercise-row">
-                      <span className="item-name">{ex.name}</span>
-                      {ex.note ? (
-                        <span className="library-exercise-note">{ex.note}</span>
-                      ) : null}
-                      <button
-                        type="button"
-                        className="icon-button"
-                        disabled={props.mutatingDisabled}
-                        onClick={() => {
-                          setEditingId(ex.id!)
-                          setEditName(ex.name)
-                          setEditGroup(ex.groupLabel)
-                          setEditNote(ex.note ?? '')
-                        }}
-                        aria-label={`编辑 ${ex.name}`}
-                        title="编辑"
-                      >
-                        <Icon name="pencil" size={15} />
-                      </button>
-                      <button
-                        type="button"
-                        className="icon-button icon-button-danger"
-                        disabled={props.mutatingDisabled}
-                        onClick={() => setPendingDeleteId(ex.id!)}
-                        aria-label={`删除 ${ex.name}`}
-                        title="删除"
-                      >
-                        <Icon name="trash" size={15} />
-                      </button>
-                    </div>
-                  )}
-                </li>
-                ))}
+                {sortedList.map((ex) => {
+                  const addedToday = ex.id != null && addedTodayIds.has(ex.id)
+                  return (
+                    <li key={ex.id}>
+                      {editingId === ex.id ? (
+                        <div className="library-inline-form">
+                          <label>
+                            动作名称
+                            <input
+                              type="text"
+                              value={editName}
+                              disabled={props.mutatingDisabled}
+                              onChange={(e) => setEditName(e.target.value)}
+                            />
+                          </label>
+                          <label>
+                            分组
+                            <input
+                              type="text"
+                              list={datalistId}
+                              value={editGroup}
+                              disabled={props.mutatingDisabled}
+                              onChange={(e) => setEditGroup(e.target.value)}
+                            />
+                          </label>
+                          <label>
+                            备注
+                            <input
+                              type="text"
+                              value={editNote}
+                              disabled={props.mutatingDisabled}
+                              onChange={(e) => setEditNote(e.target.value)}
+                            />
+                          </label>
+                          <div className="library-inline-actions">
+                            <button
+                              type="button"
+                              onClick={() => setEditingId(null)}
+                            >
+                              取消
+                            </button>
+                            <button
+                              type="button"
+                              disabled={
+                                props.mutatingDisabled ||
+                                !editName.trim() ||
+                                !editGroup.trim()
+                              }
+                              onClick={handleSaveEdit}
+                            >
+                              保存
+                            </button>
+                          </div>
+                        </div>
+                      ) : (
+                        <div className="library-exercise-row">
+                          <span className="item-name">{ex.name}</span>
+                          {ex.note ? (
+                            <span className="library-exercise-note">{ex.note}</span>
+                          ) : null}
+                          <div className="library-row-actions">
+                            <button
+                              type="button"
+                              className={`quick-today-btn${addedToday ? ' is-added' : ''}`}
+                              disabled={props.mutatingDisabled || addedToday}
+                              onClick={() => void handleQuickAddToToday(ex.id!)}
+                              aria-label={`将 ${ex.name} 加入今日训练`}
+                            >
+                              {addedToday ? '已加今日' : '+ 今日'}
+                            </button>
+                            <button
+                              type="button"
+                              className="icon-button"
+                              onClick={() =>
+                                setHistoryTarget({ id: ex.id!, name: ex.name })
+                              }
+                              aria-label={`查看 ${ex.name} 历史轨迹`}
+                              title="训练轨迹"
+                            >
+                              <Icon name="clock" size={15} />
+                            </button>
+                            <button
+                              type="button"
+                              className="icon-button"
+                              disabled={props.mutatingDisabled}
+                              onClick={() => {
+                                setEditingId(ex.id!)
+                                setEditName(ex.name)
+                                setEditGroup(ex.groupLabel)
+                                setEditNote(ex.note ?? '')
+                              }}
+                              aria-label={`编辑 ${ex.name}`}
+                              title="编辑"
+                            >
+                              <Icon name="pencil" size={15} />
+                            </button>
+                            <button
+                              type="button"
+                              className="icon-button icon-button-danger"
+                              disabled={props.mutatingDisabled}
+                              onClick={() => setPendingDeleteId(ex.id!)}
+                              aria-label={`删除 ${ex.name}`}
+                              title="删除"
+                            >
+                              <Icon name="trash" size={15} />
+                            </button>
+                          </div>
+                        </div>
+                      )}
+                    </li>
+                  )
+                })}
               </ul>
             </section>
           )
@@ -322,6 +378,12 @@ export function ExercisePanel(props: {
         confirmLabel="删除"
         onConfirm={confirmDelete}
         onCancel={() => setPendingDeleteId(null)}
+      />
+      <ExerciseHistoryModal
+        db={props.db}
+        exerciseId={historyTarget?.id ?? null}
+        exerciseName={historyTarget?.name ?? null}
+        onClose={() => setHistoryTarget(null)}
       />
     </section>
   )

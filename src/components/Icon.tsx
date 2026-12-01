@@ -25,6 +25,12 @@ export type IconName =
   | 'close'
   | 'eye'
   | 'eyeOff'
+  | 'sun'
+  | 'moon'
+  | 'timer'
+  | 'focus'
+  | 'share'
+  | 'command'
 
 const STROKE_ICONS: Record<string, ReactNode> = {
   dumbbell: <><path d="m6.5 6.5 11 11M4 9l5-5M15 20l5-5M2 7l5-5M17 22l5-5" /><path d="m3 8 5-5M16 21l5-5" /></>,
@@ -128,6 +134,38 @@ const STROKE_ICONS: Record<string, ReactNode> = {
       <path d="M6.7 6.7C4 8.2 2.5 12 2.5 12S6 18 12 18a10 10 0 0 0 3-.5" />
       <path d="M9.9 9.9a3 3 0 0 0 4.2 4.2" />
     </>
+  ),
+  sun: (
+    <>
+      <circle cx="12" cy="12" r="4" />
+      <path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41" />
+    </>
+  ),
+  moon: <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z" />,
+  timer: (
+    <>
+      <line x1="10" y1="2" x2="14" y2="2" />
+      <line x1="12" y1="14" x2="15" y2="11" />
+      <circle cx="12" cy="14" r="8" />
+    </>
+  ),
+  focus: (
+    <>
+      <polyline points="15 3 21 3 21 9" />
+      <polyline points="9 21 3 21 3 15" />
+      <line x1="21" y1="3" x2="14" y2="10" />
+      <line x1="3" y1="21" x2="10" y2="14" />
+    </>
+  ),
+  share: (
+    <>
+      <path d="M4 12v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8" />
+      <polyline points="16 6 12 2 8 6" />
+      <line x1="12" y1="2" x2="12" y2="15" />
+    </>
+  ),
+  command: (
+    <path d="M18 3a3 3 0 0 0-3 3v12a3 3 0 0 0 3 3 3 3 0 0 0 3-3 3 3 0 0 0-3-3H6a3 3 0 0 0-3 3 3 3 0 0 0 3 3 3 3 0 0 0 3-3V6a3 3 0 0 0-3-3 3 3 0 0 0-3 3 3 3 0 0 0 3 3h12a3 3 0 0 0 3-3 3 3 0 0 0-3-3z" />
   ),
   trash: (
     <>

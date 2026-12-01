@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import { ConfirmDialog } from '../ConfirmDialog'
+import { Icon } from '../Icon'
 import type { TrainingDB } from '../../db/database'
 import type { SessionItem, Template } from '../../db/types'
 import * as templatesRepo from '../../db/templatesRepo'
@@ -386,12 +387,13 @@ export function CopyTemplateModal(props: {
                   </label>
                   <button
                     type="button"
-                    className="danger"
+                    className="icon-button icon-button-danger"
                     disabled={props.mutatingDisabled}
                     onClick={() => setPendingDeleteId(t.id!)}
                     aria-label={`删除 ${t.name}`}
+                    title="删除"
                   >
-                    删除
+                    <Icon name="trash" size={15} />
                   </button>
                 </li>
               ))}
@@ -454,6 +456,7 @@ export function CopyTemplateModal(props: {
           {tab === 'save' ? (
             <button
               type="button"
+              className="button-primary"
               disabled={
                 props.mutatingDisabled ||
                 !templateName.trim() ||
@@ -466,6 +469,7 @@ export function CopyTemplateModal(props: {
           ) : (
             <button
               type="button"
+              className="button-primary"
               disabled={
                 props.mutatingDisabled ||
                 (tab === 'copy' ? !sourceDate : templateId == null) ||

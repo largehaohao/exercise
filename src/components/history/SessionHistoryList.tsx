@@ -10,6 +10,15 @@ export type SessionProgressRow = {
   rate: number
 }
 
+function monthKeyOf(ymd: string): string {
+  return ymd.slice(0, 7)
+}
+
+function formatMonthHeading(monthKey: string): string {
+  const [y, m] = monthKey.split('-')
+  return `${y} · ${m}`
+}
+
 export function SessionHistoryList(props: {
   rows: SessionProgressRow[]
   onOpenDate: (date: string) => void
@@ -19,59 +28,94 @@ export function SessionHistoryList(props: {
     return <p className="history-empty">暂无训练记录</p>
   }
 
+  const byMonth = new Map<string, SessionProgressRow[]>()
+  for (const row of props.rows) {
+    const key = monthKeyOf(row.session.date)
+    const list = byMonth.get(key)
+    if (list) list.push(row)
+    else byMonth.set(key, [row])
+  }
+
   return (
-    <>
-      <div className="session-history-columns" aria-hidden="true">
-        <span>日期</span>
-        <span>完成</span>
-        <span>完成率</span>
-        <span>进度</span>
-      </div>
-      <ul className="session-history-list">
-      {props.rows.map((row) => {
-        const date = row.session.date
-        const pct = formatPercent(row.rate)
-        const rateClass =
-          row.rate >= 0.66 ? 'high' : row.rate >= 0.33 ? 'mid' : 'low'
+    <div className="history-months">
+      {[...byMonth.entries()].map(([monthKey, monthRows]) => {
+        const monthAvg = Math.round(
+          (monthRows.reduce((sum, r) => sum + r.rate, 0) / monthRows.length) *
+            100,
+        )
         return (
-          <li key={row.session.id ?? date} className="session-history-item">
-            <button
-              type="button"
-              className="session-history-row"
-              onClick={() => props.onOpenDate(date)}
-              aria-label={`${formatYmdLong(date)} ${row.completed}/${row.total} ${pct}`}
-            >
-              <span className="session-history-date">
-                <strong>{formatYmdRelative(date)}</strong>
-                <small>{formatYmdLong(date)}</small>
+          <section key={monthKey} className="history-month-group">
+            <div className="history-month-header">
+              <h3>{formatMonthHeading(monthKey)}</h3>
+              <span>
+                {monthRows.length} 次训练 · 均完成 {monthAvg}%
               </span>
-              <span className="session-history-progress">
-                {row.completed}/{row.total}
-              </span>
-              <span className="session-history-rate">{pct}</span>
-              <span className="session-history-bar" aria-hidden="true">
-                <span
-                  className={`session-history-bar-fill ${rateClass}`}
-                  style={{ width: `${Math.round(row.rate * 100)}%` }}
-                />
-              </span>
-              <span className="session-history-open" aria-hidden="true">
-                <Icon name="chevronRight" size={16} />
-              </span>
-            </button>
-            <button
-              type="button"
-              className="icon-button icon-button-danger"
-              onClick={() => props.onDelete(row.session.id!, date)}
-              aria-label={`删除 ${formatYmdLong(date)}`}
-              title="删除"
-            >
-              <Icon name="trash" size={15} />
-            </button>
-          </li>
+            </div>
+            <div className="session-history-columns" aria-hidden="true">
+              <span>日期</span>
+              <span>完成</span>
+              <span>完成率</span>
+              <span>进度</span>
+            </div>
+            <ul className="session-history-list">
+              {monthRows.map((row) => {
+                const date = row.session.date
+                const pct = formatPercent(row.rate)
+                const isFull = row.total > 0 && row.completed >= row.total
+                const rateClass =
+                  row.rate >= 0.66 ? 'high' : row.rate >= 0.33 ? 'mid' : 'low'
+                return (
+                  <li
+                    key={row.session.id ?? date}
+                    className={`session-history-item${isFull ? ' is-full' : ''}`}
+                  >
+                    <button
+                      type="button"
+                      className="session-history-row"
+                      onClick={() => props.onOpenDate(date)}
+                      aria-label={`${formatYmdLong(date)} ${row.completed}/${row.total} ${pct}`}
+                    >
+                      <span className="session-history-date">
+                        <strong>
+                          {formatYmdRelative(date)}
+                          {isFull ? (
+                            <em className="history-full-badge" aria-hidden="true">
+                              FULL
+                            </em>
+                          ) : null}
+                        </strong>
+                        <small>{formatYmdLong(date)}</small>
+                      </span>
+                      <span className="session-history-progress">
+                        {row.completed}/{row.total}
+                      </span>
+                      <span className="session-history-rate">{pct}</span>
+                      <span className="session-history-bar" aria-hidden="true">
+                        <span
+                          className={`session-history-bar-fill ${rateClass}`}
+                          style={{ width: `${Math.round(row.rate * 100)}%` }}
+                        />
+                      </span>
+                      <span className="session-history-open" aria-hidden="true">
+                        <Icon name="chevronRight" size={16} />
+                      </span>
+                    </button>
+                    <button
+                      type="button"
+                      className="icon-button icon-button-danger"
+                      onClick={() => props.onDelete(row.session.id!, date)}
+                      aria-label={`删除 ${formatYmdLong(date)}`}
+                      title="删除"
+                    >
+                      <Icon name="trash" size={15} />
+                    </button>
+                  </li>
+                )
+              })}
+            </ul>
+          </section>
         )
       })}
-      </ul>
-    </>
+    </div>
   )
 }

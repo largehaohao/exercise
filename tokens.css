@@ -1,26 +1,27 @@
 /* Hallmark portable aliases for the locked 每日训练 runtime token system. */
 :root {
-  /* Editorial Athletic palette: Chalk canvas, pure white surfaces, jet carbon ink, signal vermilion accent. */
-  --sport-bg: #f5f4f0;
-  --sport-surface: #ffffff;
-  --sport-raised: #eceae3;
-  --sport-ink: #111110;
-  --sport-muted: #5c5b56;
-  --sport-border: #dfddd5;
-  --sport-border-strong: #111110;
-  --sport-accent: #e8431b;
-  --sport-accent-hover: #cf3510;
-  --sport-accent-soft: #fdece7;
-  --sport-on-accent: #ffffff;
-  --sport-carbon: #111110;
-  --sport-carbon-muted: #9e9d96;
-  --sport-carbon-border: #2a2a28;
-  --sport-danger: #c62828;
-  --sport-danger-soft: #fdecec;
-  --sport-warning: #b86b00;
-  --sport-warning-soft: #fef5e7;
-  --sport-scrim: rgba(17, 17, 16, 0.56);
-  --sport-shadow: 0 20px 50px rgba(17, 17, 16, 0.12);
+  /* Dark Luxury Editorial Athletic palette: Pure obsidian carbon, crisp white hairlines, electric volt & track vermilion signals. */
+  --sport-bg: #0a0a0a;
+  --sport-surface: #121212;
+  --sport-raised: #1a1a1a;
+  --sport-ink: #f5f5f3;
+  --sport-muted: #8e8e8a;
+  --sport-border: #262624;
+  --sport-border-strong: #f5f5f3;
+  --sport-accent: #d4ff00;
+  --sport-accent-hover: #e2ff4d;
+  --sport-accent-soft: #1b1e10;
+  --sport-on-accent: #0a0a0a;
+  --sport-signal: #ff4d1a;
+  --sport-carbon: #0a0a0a;
+  --sport-carbon-muted: #8e8e8a;
+  --sport-carbon-border: #262624;
+  --sport-danger: #ff5c5c;
+  --sport-danger-soft: #261414;
+  --sport-warning: #ff8c3a;
+  --sport-warning-soft: #261b12;
+  --sport-scrim: rgba(0, 0, 0, 0.72);
+  --sport-shadow: 0 24px 64px rgba(0, 0, 0, 0.65);
   --color-paper: var(--bg);
   --color-paper-2: var(--surface);
   --color-paper-3: var(--surface-muted);

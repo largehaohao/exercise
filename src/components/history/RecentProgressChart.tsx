@@ -17,19 +17,47 @@ const LEGEND = [
  */
 export function RecentProgressChart(props: {
   points: RecentProgressPoint[]
+  days?: 7 | 30
+  onDaysChange?: (days: 7 | 30) => void
   onSelectDate?: (date: string) => void
 }) {
   const [activeDate, setActiveDate] = useState<string | null>(null)
+  const days = props.days ?? 7
   const maxPlanned = Math.max(1, ...props.points.map((point) => point.planned))
   const plannedTotal = props.points.reduce((sum, p) => sum + p.planned, 0)
   const completedTotal = props.points.reduce((sum, p) => sum + p.completed, 0)
   const trainedDays = props.points.filter((p) => p.planned > 0).length
 
   return (
-    <section className="recent-progress" aria-labelledby="recent-progress-title">
+    <section
+      className={`recent-progress${days === 30 ? ' is-dense' : ''}`}
+      aria-labelledby="recent-progress-title"
+    >
       <div className="recent-progress-header">
         <div>
-          <h2 id="recent-progress-title">近 7 天完成量</h2>
+          <div className="recent-progress-title-row">
+            <h2 id="recent-progress-title">近 {days} 天完成量</h2>
+            {props.onDaysChange ? (
+              <div className="chart-range-toggle" role="group" aria-label="统计周期">
+                <button
+                  type="button"
+                  className={days === 7 ? 'is-active' : ''}
+                  aria-pressed={days === 7}
+                  onClick={() => props.onDaysChange!(7)}
+                >
+                  7 天
+                </button>
+                <button
+                  type="button"
+                  className={days === 30 ? 'is-active' : ''}
+                  aria-pressed={days === 30}
+                  onClick={() => props.onDaysChange!(30)}
+                >
+                  30 天
+                </button>
+              </div>
+            ) : null}
+          </div>
           <p className="recent-progress-note">
             柱高表示当天的安排量，实心部分表示完成；点击任意柱条可直达当天。
           </p>
@@ -56,7 +84,12 @@ export function RecentProgressChart(props: {
           <span className="recent-progress-gridline" aria-hidden="true" />
           <span className="recent-progress-gridline" aria-hidden="true" />
           <span className="recent-progress-gridline" aria-hidden="true" />
-          <div className="recent-progress-bars">
+          <div
+            className="recent-progress-bars"
+            style={{
+              gridTemplateColumns: `repeat(${props.points.length}, minmax(0, 1fr))`,
+            }}
+          >
             {props.points.map((point, index) => {
               const scheduled = point.planned > 0
               const isActive = activeDate === point.date
@@ -140,7 +173,11 @@ export function RecentProgressChart(props: {
                     </span>
                   )}
                   <span className="recent-progress-label">
-                    {formatYmdShort(point.date)}
+                    {days === 30
+                      ? index % 5 === 0 || index === props.points.length - 1
+                        ? formatYmdShort(point.date)
+                        : ''
+                      : formatYmdShort(point.date)}
                   </span>
                 </div>
               )

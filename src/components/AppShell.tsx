@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react'
+import type { ThemeMode } from '../lib/theme'
 import type { SyncState } from '../sync/useAutoSync'
 import { ErrorBanner } from './ErrorBanner'
 import { Icon, type IconName } from './Icon'
@@ -98,6 +99,9 @@ export function AppShell(props: {
   accountAvatarUrl?: string
   onOpenAccount?: () => void
   syncState?: SyncState
+  theme?: ThemeMode
+  onToggleTheme?: () => void
+  onOpenCommand?: () => void
   children: ReactNode
 }) {
   return (
@@ -110,7 +114,7 @@ export function AppShell(props: {
           </span>
           <div>
             <div className="app-title">每日训练</div>
-            <div className="app-tagline">专注每一次进步</div>
+            <div className="app-tagline">TRAINING LOG</div>
           </div>
         </div>
         <nav aria-label="主导航">
@@ -130,7 +134,7 @@ export function AppShell(props: {
             </button>
           ))}
         </nav>
-        <div className="sidebar-footnote"><Icon name="check" size={16} /><span>按自己的节奏，持续训练。</span></div>
+        <div className="sidebar-footnote"><Icon name="check" size={14} /><span>LOCAL-FIRST · OFFLINE READY</span></div>
       </aside>
       <main className="main">
         {props.onOpenAccount ? (
@@ -145,6 +149,32 @@ export function AppShell(props: {
                 state={props.syncState}
                 onOpenAccount={props.onOpenAccount}
               />
+            ) : null}
+            {props.onOpenCommand ? (
+              <button
+                type="button"
+                className="cmd-trigger"
+                onClick={props.onOpenCommand}
+                aria-label="打开快捷命令面板"
+                title="快捷命令 (⌘K)"
+              >
+                <Icon name="search" size={14} />
+                <kbd>⌘K</kbd>
+              </button>
+            ) : null}
+            {props.onToggleTheme && props.theme ? (
+              <button
+                type="button"
+                className="theme-toggle"
+                onClick={props.onToggleTheme}
+                aria-label={props.theme === 'dark' ? '切换浅色运动风' : '切换暗色高奢风'}
+                title={props.theme === 'dark' ? '切换浅色运动风（粉笔白/炭黑）' : '切换暗色高奢风（纯炭黑/电光黄）'}
+              >
+                <Icon name={props.theme === 'dark' ? 'sun' : 'moon'} size={15} />
+                <span className="theme-toggle-label">
+                  {props.theme === 'dark' ? '浅色' : '暗色'}
+                </span>
+              </button>
             ) : null}
             <button
               type="button"

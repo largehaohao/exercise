@@ -3,11 +3,14 @@ import { flushSync } from 'react-dom'
 import { displayName, fetchMe, resolveAvatarUrl, type CloudUser } from './api/auth'
 import { getStoredToken } from './api/client'
 import { AppShell, type ViewId } from './components/AppShell'
+import { CommandPalette } from './components/CommandPalette'
+import { ShortcutSheet } from './components/ShortcutSheet'
 import { ensureDbReady, getDb } from './db/database'
 import { activeDbName } from './db/scopedDb'
 import { ErrorProvider } from './lib/errors'
 import { dbUnavailableMessage } from './lib/dbStatus'
 import { todayYmd } from './lib/dates'
+import { applyTheme, getStoredTheme, type ThemeMode } from './lib/theme'
 import { useAutoSync } from './sync/useAutoSync'
 import { HistoryView } from './views/HistoryView'
 import { LibraryView } from './views/LibraryView'
@@ -48,14 +51,29 @@ export default function App() {
   const [ready, setReady] = useState(false)
   const [dbError, setDbError] = useState<string | undefined>()
   const [accountOpen, setAccountOpen] = useState(false)
+  const [commandOpen, setCommandOpen] = useState(false)
+  const [shortcutsOpen, setShortcutsOpen] = useState(false)
   const [wechatTicket, setWechatTicket] = useState<string | null>(null)
   const [cloudUser, setCloudUser] = useState<CloudUser | null>(null)
   const [avatarVersion, setAvatarVersion] = useState(0)
   const [dataEpoch, setDataEpoch] = useState(0)
   const [dbName, setDbName] = useState(activeDbName)
+  const [theme, setTheme] = useState<ThemeMode>(getStoredTheme)
   const mutatingDisabled = Boolean(dbError)
   const autoSync = useAutoSync(dataEpoch, dbName, () =>
     setDataEpoch((n) => n + 1),
+  )
+
+  const navigate = useCallback(
+    (next: ViewId) => {
+      const direction =
+        VIEW_ORDER.indexOf(next) >= VIEW_ORDER.indexOf(view) ? 'forward' : 'back'
+      commitView(() => {
+        if (next === 'today' && view === 'today') setSelectedDate(todayYmd())
+        setView(next)
+      }, direction)
+    },
+    [view],
   )
 
   const refreshCloudUser = useCallback(async () => {
@@ -97,6 +115,10 @@ export default function App() {
   }, [refreshCloudUser])
 
   useEffect(() => {
+    applyTheme(theme)
+  }, [theme])
+
+  useEffect(() => {
     document.title =
       view === 'today'
         ? '今日训练 — 每日训练'
@@ -113,26 +135,77 @@ export default function App() {
     setAccountOpen(true)
   }, [])
 
-  if (!ready) return (
-    <div className="boot" role="status">
-      加载中…
-    </div>
-  )
+  // Global ⌘K / Ctrl+K command palette and single-key shortcuts.
+  useEffect(() => {
+    function onKeyDown(e: KeyboardEvent) {
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
+        e.preventDefault()
+        setCommandOpen((v) => !v)
+        return
+      }
+      if (e.metaKey || e.ctrlKey || e.altKey) return
+      const target = e.target
+      if (
+        target instanceof HTMLElement &&
+        target.matches('input, textarea, select, [contenteditable="true"]')
+      ) {
+        return
+      }
+      if (document.querySelector('[role="dialog"]')) return
+
+      if (e.key === '1') {
+        e.preventDefault()
+        navigate('today')
+      } else if (e.key === '2') {
+        e.preventDefault()
+        navigate('library')
+      } else if (e.key === '3') {
+        e.preventDefault()
+        navigate('history')
+      } else if (e.key.toLowerCase() === 't') {
+        e.preventDefault()
+        setSelectedDate(todayYmd())
+        if (view !== 'today') navigate('today')
+      } else if (e.key.toLowerCase() === 'd') {
+        e.preventDefault()
+        setTheme((prev) => (prev === 'dark' ? 'light' : 'dark'))
+      } else if (e.key === '?') {
+        e.preventDefault()
+        setShortcutsOpen((v) => !v)
+      }
+    }
+    window.addEventListener('keydown', onKeyDown)
+    return () => window.removeEventListener('keydown', onKeyDown)
+  }, [navigate, view])
+
+  if (!ready)
+    return (
+      <div className="boot-skeleton" role="status" aria-label="加载中…">
+        <div className="boot-skel-head">
+          <div className="boot-skel-title">
+            <span className="skel-line skel-h1" />
+            <span className="skel-line skel-sub" />
+          </div>
+          <div className="boot-skel-card" />
+        </div>
+        <div className="boot-skel-strip">
+          {Array.from({ length: 7 }, (_, i) => (
+            <span key={i} className="skel-tile" />
+          ))}
+        </div>
+        <div className="boot-skel-list">
+          <span className="skel-row" />
+          <span className="skel-row" />
+          <span className="skel-row" />
+        </div>
+      </div>
+    )
 
   return (
     <ErrorProvider>
       <AppShell
         view={view}
-        onNavigate={(next) => {
-          const direction =
-            VIEW_ORDER.indexOf(next) >= VIEW_ORDER.indexOf(view)
-              ? 'forward'
-              : 'back'
-          commitView(() => {
-            if (next === 'today' && view === 'today') setSelectedDate(todayYmd())
-            setView(next)
-          }, direction)
-        }}
+        onNavigate={navigate}
         banner={dbError}
         accountLabel={
           cloudUser ? `账号 · ${displayName(cloudUser)}` : '账号与同步'
@@ -145,11 +218,15 @@ export default function App() {
         }
         onOpenAccount={() => setAccountOpen(true)}
         syncState={autoSync.state}
+        theme={theme}
+        onToggleTheme={() => setTheme((prev) => (prev === 'dark' ? 'light' : 'dark'))}
+        onOpenCommand={() => setCommandOpen(true)}
       >
         {view === 'today' && (
           <TodayView
             key={`today-${dbName}`}
             dataEpoch={dataEpoch}
+            theme={theme}
             date={selectedDate}
             onDateChange={setSelectedDate}
             mutatingDisabled={mutatingDisabled}
@@ -188,6 +265,24 @@ export default function App() {
           />
         )}
       </AppShell>
+      {commandOpen ? (
+        <CommandPalette
+          open={commandOpen}
+          theme={theme}
+          onClose={() => setCommandOpen(false)}
+          onNavigate={navigate}
+          onSelectDate={setSelectedDate}
+          onToggleTheme={() => setTheme((prev) => (prev === 'dark' ? 'light' : 'dark'))}
+          onOpenAccount={() => setAccountOpen(true)}
+          onDataChanged={() => setDataEpoch((n) => n + 1)}
+        />
+      ) : null}
+      {shortcutsOpen ? (
+        <ShortcutSheet
+          open={shortcutsOpen}
+          onClose={() => setShortcutsOpen(false)}
+        />
+      ) : null}
       {accountOpen ? (
         <Suspense fallback={null}>
           <AccountPanel

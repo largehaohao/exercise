@@ -8,9 +8,11 @@ import type { SessionItem } from '../../db/types'
 import { Icon } from '../Icon'
 
 const NOTE_DEBOUNCE_MS = 400
+const QUICK_NOTE_CHIPS = ['3×10', '3×12', '4×8'] as const
 
 export function SessionItemRow(props: {
   item: SessionItem
+  lastNote?: string
   mutatingDisabled: boolean
   selecting: boolean
   selected: boolean
@@ -22,6 +24,7 @@ export function SessionItemRow(props: {
 }) {
   const { item } = props
   const [noteDraft, setNoteDraft] = useState(item.note ?? '')
+  const [noteFocused, setNoteFocused] = useState(false)
   const [saved, setSaved] = useState(false)
   const committed = useRef(item.note ?? '')
   const draftRef = useRef(noteDraft)
@@ -118,17 +121,21 @@ export function SessionItemRow(props: {
       {/* Stays in the DOM and the a11y tree; CSS keeps it narrow until it has
           content or focus, so an empty note never outweighs the exercise name. */}
       <div
-        className={`item-note-wrap${noteDraft ? ' filled' : ''}${saved ? ' is-saved' : ''}`}
+        className={`item-note-wrap${noteDraft ? ' filled' : ''}${saved ? ' is-saved' : ''}${noteFocused ? ' is-focused' : ''}`}
       >
         <input
           type="text"
           className={noteDraft ? 'item-note filled' : 'item-note'}
           data-saved={saved ? 'true' : undefined}
-          placeholder="备注"
+          placeholder={props.lastNote ? `上次: ${props.lastNote}` : '备注'}
           value={noteDraft}
           disabled={props.mutatingDisabled}
+          onFocus={() => setNoteFocused(true)}
           onChange={(e) => setNoteDraft(e.target.value)}
-          onBlur={() => void commitNote(noteDraft)}
+          onBlur={() => {
+            setNoteFocused(false)
+            void commitNote(noteDraft)
+          }}
           onKeyDown={(e) => {
             // Enter means "I am done with this note", and blur is what commits
             // it — the row is dense enough that it should not look multiline.
@@ -142,6 +149,37 @@ export function SessionItemRow(props: {
         <span className="item-note-saved-badge" aria-hidden="true">
           <Icon name="check" size={12} />
         </span>
+        {noteFocused && !props.mutatingDisabled ? (
+          <div className="note-quick-chips" role="group" aria-label="常用备注快捷填入">
+            {props.lastNote ? (
+              <button
+                type="button"
+                className="note-chip is-last"
+                onMouseDown={(e) => e.preventDefault()}
+                onClick={() => {
+                  setNoteDraft(props.lastNote!)
+                  void commitNote(props.lastNote!)
+                }}
+              >
+                上次: {props.lastNote}
+              </button>
+            ) : null}
+            {QUICK_NOTE_CHIPS.map((preset) => (
+              <button
+                key={preset}
+                type="button"
+                className="note-chip"
+                onMouseDown={(e) => e.preventDefault()}
+                onClick={() => {
+                  setNoteDraft(preset)
+                  void commitNote(preset)
+                }}
+              >
+                {preset}
+              </button>
+            ))}
+          </div>
+        ) : null}
       </div>
       <span className="item-note-state" aria-live="polite">
         {saved ? '已保存' : ''}
