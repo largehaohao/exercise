@@ -1,5 +1,6 @@
 import type { KeyboardEvent } from 'react'
 import { formatYmdLong, formatYmdShort, shiftYmd, todayYmd } from '../../lib/dates'
+import { Icon } from '../Icon'
 
 export type WeekDayProgress = { completed: number; total: number }
 
@@ -55,12 +56,34 @@ export function WeekDateStrip(props: {
   return (
     <section className="week-block" aria-label="本周概览">
       <div className="week-block-head">
-        <h2 className="week-block-title">
-          本周
-          <span className="week-range">
-            {formatYmdShort(dates[0])} – {formatYmdShort(dates[6])}
-          </span>
-        </h2>
+        <div className="week-block-nav">
+          <h2 className="week-block-title">
+            本周
+            <span className="week-range">
+              {formatYmdShort(dates[0])} – {formatYmdShort(dates[6])}
+            </span>
+          </h2>
+          <div className="week-step-group">
+            <button
+              type="button"
+              className="week-step-btn"
+              aria-label="上一周"
+              title="上一周"
+              onClick={() => props.onDateChange(shiftYmd(props.date, -7))}
+            >
+              <Icon name="chevronLeft" size={14} />
+            </button>
+            <button
+              type="button"
+              className="week-step-btn"
+              aria-label="下一周"
+              title="下一周"
+              onClick={() => props.onDateChange(shiftYmd(props.date, 7))}
+            >
+              <Icon name="chevronRight" size={14} />
+            </button>
+          </div>
+        </div>
         <ul className="week-legend" aria-label="每日状态图例">
           <li><span className="week-legend-dot is-done" aria-hidden="true" />全部完成</li>
           <li><span className="week-legend-dot is-partial" aria-hidden="true" />部分完成</li>

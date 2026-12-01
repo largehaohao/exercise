@@ -2,6 +2,26 @@ import { useEffect, useRef, useState } from 'react'
 import { Icon } from '../Icon'
 
 const PRESETS = [60, 90, 120] as const
+const REST_STORAGE_KEY = 'daily-training-rest-sec'
+
+function readSavedDuration(): number {
+  try {
+    const raw = window.localStorage.getItem(REST_STORAGE_KEY)
+    const parsed = Number(raw)
+    if (parsed === 60 || parsed === 90 || parsed === 120) return parsed
+  } catch {
+    // ignore storage restrictions
+  }
+  return 90
+}
+
+function saveDuration(sec: number): void {
+  try {
+    window.localStorage.setItem(REST_STORAGE_KEY, String(sec))
+  } catch {
+    // ignore storage restrictions
+  }
+}
 
 function formatClock(sec: number): string {
   const s = Math.max(0, Math.floor(sec))
@@ -38,8 +58,8 @@ export function RestTimerBar(props: {
   triggerKey: number
   onClose: () => void
 }) {
-  const [duration, setDuration] = useState<number>(90)
-  const [remaining, setRemaining] = useState<number>(90)
+  const [duration, setDuration] = useState<number>(readSavedDuration)
+  const [remaining, setRemaining] = useState<number>(duration)
   const [running, setRunning] = useState<boolean>(false)
   const doneRef = useRef(false)
 
@@ -75,6 +95,15 @@ export function RestTimerBar(props: {
     return () => window.clearInterval(id)
   }, [props.open, running])
 
+  useEffect(() => {
+    if (!props.open || !running || typeof document === 'undefined') return
+    const prevTitle = document.title
+    document.title = `⏱ ${formatClock(remaining)} REST — 每日训练`
+    return () => {
+      document.title = prevTitle
+    }
+  }, [props.open, running, remaining])
+
   if (!props.open) return null
 
   const pct = duration > 0 ? Math.round(((duration - remaining) / duration) * 100) : 100
@@ -105,6 +134,7 @@ export function RestTimerBar(props: {
               type="button"
               className={duration === sec ? 'is-active' : ''}
               onClick={() => {
+                saveDuration(sec)
                 setDuration(sec)
                 setRemaining(sec)
                 setRunning(true)

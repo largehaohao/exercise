@@ -263,12 +263,7 @@ struct AccountView: View {
                     primaryLoginButton
                 }
                 .padding(20)
-                .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 24, style: .continuous))
-                .overlay {
-                    RoundedRectangle(cornerRadius: 24, style: .continuous)
-                        .stroke(AppTheme.teal.opacity(0.18), lineWidth: 1)
-                }
-                .shadow(color: .black.opacity(0.06), radius: 18, y: 8)
+                .surfaceCard(topRule: AppTheme.ink)
 
                 HStack(spacing: 8) {
                     Image(systemName: "lock.shield")
@@ -465,7 +460,7 @@ struct AccountView: View {
             .frame(height: 52)
             .background(
                 AppTheme.teal.opacity(busy ? 0.55 : 1),
-                in: RoundedRectangle(cornerRadius: 16, style: .continuous)
+                in: Capsule()
             )
         }
         .buttonStyle(.plain)
@@ -495,7 +490,11 @@ struct AccountView: View {
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(.horizontal, 14)
         .padding(.vertical, 12)
-        .background(tint.opacity(0.1), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+        .background(tint.opacity(0.1), in: RoundedRectangle(cornerRadius: AppTheme.inputRadius, style: .continuous))
+        .overlay {
+            RoundedRectangle(cornerRadius: AppTheme.inputRadius, style: .continuous)
+                .stroke(tint.opacity(0.35), lineWidth: 1)
+        }
     }
 
     @ViewBuilder
@@ -512,7 +511,7 @@ struct AccountView: View {
             VStack(alignment: .leading, spacing: 4) {
                 Text(title)
                     .font(.caption.weight(.medium))
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(AppTheme.muted)
                 content()
                     .font(.body)
                     .foregroundStyle(AppTheme.ink)
@@ -522,10 +521,10 @@ struct AccountView: View {
         .padding(.horizontal, 14)
         .padding(.vertical, 10)
         .frame(minHeight: 60)
-        .background(AppTheme.surface, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+        .background(AppTheme.raised, in: RoundedRectangle(cornerRadius: AppTheme.inputRadius, style: .continuous))
         .overlay {
-            RoundedRectangle(cornerRadius: 16, style: .continuous)
-                .stroke(Color.primary.opacity(0.08), lineWidth: 1)
+            RoundedRectangle(cornerRadius: AppTheme.inputRadius, style: .continuous)
+                .stroke(AppTheme.border, lineWidth: 1)
         }
     }
 
@@ -701,10 +700,10 @@ struct AccountView: View {
                         .fixedSize(horizontal: true, vertical: false)
                         .padding(.horizontal, 10)
                         .padding(.vertical, 6)
-                        .background(.regularMaterial, in: Capsule())
+                        .background(AppTheme.surface, in: Capsule())
                         .overlay {
                             Capsule()
-                                .stroke(AppTheme.teal.opacity(0.18), lineWidth: 1)
+                                .stroke(AppTheme.borderStrong, lineWidth: 1)
                         }
                         .offset(x: 52)
                         .transition(.scale(scale: 0.92, anchor: .leading).combined(with: .opacity))

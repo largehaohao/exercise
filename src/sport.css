@@ -3218,3 +3218,416 @@ input[type='checkbox']:not(:disabled)::before {
   font-size: 0.68rem;
   color: var(--text-muted);
 }
+
+/* ════════════════════════════════════════════════════════════════════════
+   Wave 3 UI/UX Polish Layer · 2026-11-30
+   - Align Wave 2 TodayView controls (.today-progress-footer, .poster-share-btn,
+     .today-tool-btn, .empty-repeat-btn, .focus-exit-actions)
+   - Inline Exercise History button on Today checklist rows
+   - WeekDateStrip prev/next week step buttons
+   - AddFromLibraryModal per-group select-all header
+   - CategoryPanel hover-reveal menu button & RestTimerBar bottom clearance
+   ════════════════════════════════════════════════════════════════════════ */
+
+.today-progress-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 4px;
+}
+
+.poster-share-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-height: 1.95rem;
+  padding: 0 0.7rem;
+  border: 1px solid var(--accent);
+  border-radius: var(--radius-pill);
+  background: var(--accent);
+  color: var(--on-accent);
+  font-size: 0.72rem;
+  font-weight: 700;
+}
+
+.poster-share-btn:hover:not(:disabled) {
+  background: var(--accent-hover);
+  border-color: var(--accent-hover);
+  color: var(--on-accent);
+}
+
+.today-tool-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.today-tool-btn.is-active,
+.today-tool-btn.is-active:hover:not(:disabled) {
+  background: var(--text);
+  border-color: var(--text);
+  color: var(--bg);
+}
+
+.empty-repeat-btn {
+  margin-top: var(--space-md);
+}
+
+.focus-exit-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.focus-exit-actions button {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-height: 2.1rem;
+  padding: 0 0.75rem;
+  border-radius: var(--radius-pill);
+  font-size: var(--text-xs);
+  font-weight: 700;
+}
+
+.focus-exit-actions button.is-active,
+.focus-exit-actions button:last-child {
+  background: var(--text);
+  border-color: var(--text);
+  color: var(--bg);
+}
+
+/* ── RestTimerBar clearance so bottom checklist items stay reachable ─── */
+.today-view.has-rest-timer {
+  padding-bottom: 5.5rem;
+}
+
+@media (max-width: 900px) {
+  .today-view.has-rest-timer {
+    padding-bottom: 8.5rem;
+  }
+}
+
+/* ── Inline Exercise History button on Today checklist rows ──────────── */
+.item-history-btn {
+  display: grid;
+  place-items: center;
+  width: 2rem;
+  min-width: 2rem;
+  height: 2rem;
+  min-height: 2rem;
+  padding: 0;
+  border: 1px solid transparent;
+  border-radius: var(--radius-input);
+  background: transparent;
+  color: var(--text-subtle);
+  flex-shrink: 0;
+}
+
+.item-history-btn:hover:not(:disabled) {
+  border-color: transparent !important;
+  background: var(--surface-muted);
+  color: var(--text);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .session-item .item-history-btn,
+  .library-category-row .category-more {
+    opacity: 0;
+    transition: opacity var(--dur-micro) var(--ease-out);
+  }
+  .session-item:hover .item-history-btn,
+  .session-item:focus-within .item-history-btn,
+  .library-category-row:hover .category-more,
+  .library-category-row:focus-within .category-more,
+  .library-category-row .category-more:has([aria-expanded='true']) {
+    opacity: 1;
+  }
+}
+
+@media (max-width: 560px) {
+  .session-item {
+    grid-template-columns: 24px minmax(0, 1fr) 36px 40px;
+  }
+  .session-item .item-history-btn {
+    grid-column: 3;
+    grid-row: 1;
+    justify-self: center;
+  }
+  .session-item .item-delete {
+    grid-column: 4;
+    grid-row: 1;
+  }
+  .session-item .item-note-wrap,
+  .session-item .item-note,
+  .session-item .item-note.filled,
+  .session-item .item-note:focus {
+    grid-column: 2 / 5;
+  }
+}
+
+/* ── WeekDateStrip week navigation controls ──────────────────────────── */
+.week-block-nav {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.week-step-group {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+}
+
+.week-step-btn {
+  display: grid;
+  place-items: center;
+  width: 1.7rem;
+  min-width: 1.7rem;
+  height: 1.7rem;
+  min-height: 1.7rem;
+  padding: 0;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-input);
+  background: var(--surface);
+  color: var(--text-muted);
+}
+
+.week-step-btn:hover:not(:disabled) {
+  border-color: var(--text);
+  color: var(--text);
+}
+
+/* ── AddFromLibraryModal per-group select-all header ─────────────────── */
+.pick-group-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: var(--space-2xs);
+}
+
+.pick-group-head h3 {
+  margin: 0;
+}
+
+.pick-group-toggle {
+  min-height: 1.65rem;
+  padding: 0 0.5rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-pill);
+  background: transparent;
+  color: var(--text-muted);
+  font-size: 0.7rem;
+  font-weight: 600;
+}
+
+.pick-group-toggle:hover:not(:disabled) {
+  border-color: var(--accent);
+  color: var(--accent);
+  background: var(--accent-soft);
+}
+
+/* ── Quiet icon danger button (TemplatePanel & CopyTemplateModal) ────── */
+.icon-button-danger:hover:not(:disabled) {
+  border-color: var(--danger) !important;
+  background: var(--danger-soft) !important;
+  color: var(--danger) !important;
+}
+
+/* ════════════════════════════════════════════════════════════════════════
+   Wave 4 Web UI/UX Micro-Craft Layer · 2026-11-30
+   - Per-category completion badge on Today checklist headings
+   - History Streak badge, CSV export button & status filter bar
+   - Desktop sidebar monospaced key hints
+   ════════════════════════════════════════════════════════════════════════ */
+
+.category-heading-count {
+  margin-left: auto;
+  padding: 1px 7px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-pill);
+  background: var(--bg);
+  color: var(--text-muted);
+  font-family: var(--font-mono);
+  font-size: 0.68rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.category-heading-count.is-done {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+
+.history-header-row {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: var(--space-sm);
+}
+
+.history-streak-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 1px 7px;
+  border-radius: 2px;
+  background: var(--accent);
+  color: var(--on-accent);
+  font-family: var(--font-mono);
+  font-size: 0.66rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+}
+
+.history-export-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 2.3rem;
+  padding: 0 0.85rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-input);
+  background: var(--surface);
+  color: var(--text);
+  font-size: var(--text-xs);
+  font-weight: 600;
+}
+
+.history-section-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: var(--space-xs);
+}
+
+.history-section-title {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 8px;
+}
+
+.history-filter-bar {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.nav-kbd {
+  margin-left: auto;
+  padding: 1px 5px;
+  border: 1px solid var(--border);
+  border-radius: 3px;
+  font-family: var(--font-mono);
+  font-size: 0.64rem;
+  color: var(--text-muted);
+  opacity: 0.7;
+}
+
+.nav-item.active .nav-kbd {
+  border-color: currentColor;
+  color: inherit;
+  opacity: 0.8;
+}
+
+@media (max-width: 900px) {
+  .nav-kbd {
+    display: none;
+  }
+}
+
+/* ── Final QA Cleanup: zero residual glow, architectural empty cards & conflict spacing ─ */
+.today-progress-card.is-celebrating {
+  animation: progress-celebrate-editorial 650ms var(--ease-out) both;
+}
+
+@keyframes progress-celebrate-editorial {
+  0% {
+    border-color: var(--accent);
+  }
+  50% {
+    border-color: var(--accent);
+    border-top-color: var(--accent);
+  }
+  100% {
+    border-color: var(--border);
+  }
+}
+
+.today-empty,
+.history-empty-card {
+  border-top: 2px solid var(--text);
+}
+
+.account-conflict-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.ex-history-date-btn {
+  min-height: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--text);
+  font-weight: 700;
+  text-decoration: underline;
+  text-decoration-color: var(--border-strong);
+  text-underline-offset: 3px;
+}
+
+.ex-history-date-btn:hover:not(:disabled) {
+  border-color: transparent !important;
+  background: transparent !important;
+  color: var(--accent);
+  text-decoration-color: var(--accent);
+}
+
+.poster-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.poster-save-tpl-btn {
+  display: inline-flex;
+  align-items: center;
+  min-height: 1.95rem;
+  padding: 0 0.65rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-pill);
+  background: transparent;
+  color: var(--text);
+  font-size: 0.72rem;
+  font-weight: 600;
+}
+
+:root[data-theme='light'] .today-progress-card .poster-save-tpl-btn {
+  border-color: rgba(255, 255, 255, 0.28);
+  color: #ffffff;
+}
+
+:root[data-theme='light'] .today-progress-card .poster-save-tpl-btn:hover:not(:disabled) {
+  border-color: #ffffff;
+  background: rgba(255, 255, 255, 0.12);
+  color: #ffffff;
+}
+
+@media (forced-colors: active) {
+  .rest-timer-bar,
+  .command-palette,
+  .conflict-diff-col {
+    border: 1px solid CanvasText;
+  }
+  .history-streak-badge,
+  .history-full-badge,
+  .poster-share-btn {
+    border: 1px solid CanvasText;
+  }
+}

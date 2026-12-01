@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
 import { ConfirmDialog } from '../components/ConfirmDialog'
 import { Icon } from '../components/Icon'
 import { SessionHistoryList } from '../components/history/SessionHistoryList'
@@ -12,6 +12,7 @@ import {
   recentProgress,
 } from '../db/stats'
 import * as sessionsRepo from '../db/sessionsRepo'
+import { shiftYmd } from '../lib/dates'
 import { useMutation } from '../lib/errors'
 
 export function HistoryView(props: {
@@ -32,6 +33,7 @@ export function HistoryView(props: {
     Awaited<ReturnType<typeof listSessionsWithProgress>>
   >([])
   const [chartDays, setChartDays] = useState<7 | 30>(7)
+  const [statusFilter, setStatusFilter] = useState<'all' | 'full' | 'partial'>('all')
   const [pendingDelete, setPendingDelete] = useState<{
     id: number
     date: string
@@ -66,6 +68,48 @@ export function HistoryView(props: {
     }
   }, [db, props.asOfDate, tick, props.dataEpoch])
 
+  const streakDays = useMemo(() => {
+    const activeDates = new Set(
+      rows.filter((r) => r.completed > 0).map((r) => r.session.date),
+    )
+    let cursor = activeDates.has(props.asOfDate)
+      ? props.asOfDate
+      : shiftYmd(props.asOfDate, -1)
+    let count = 0
+    while (activeDates.has(cursor)) {
+      count += 1
+      cursor = shiftYmd(cursor, -1)
+    }
+    return count
+  }, [rows, props.asOfDate])
+
+  const filteredRows = useMemo(() => {
+    if (statusFilter === 'full') {
+      return rows.filter((r) => r.total > 0 && r.completed >= r.total)
+    }
+    if (statusFilter === 'partial') {
+      return rows.filter((r) => r.total > 0 && r.completed < r.total)
+    }
+    return rows
+  }, [rows, statusFilter])
+
+  function handleExportCsv() {
+    if (rows.length === 0) return
+    const header = '日期,已完成项,总计划项,完成率'
+    const lines = rows.map(
+      (r) =>
+        `${r.session.date},${r.completed},${r.total},${Math.round(r.rate * 100)}%`,
+    )
+    const csv = `\uFEFF${[header, ...lines].join('\n')}`
+    const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' })
+    const url = URL.createObjectURL(blob)
+    const link = document.createElement('a')
+    link.href = url
+    link.download = `training-history-${props.asOfDate}.csv`
+    link.click()
+    URL.revokeObjectURL(url)
+  }
+
   async function confirmDelete() {
     if (pendingDelete == null) return
     const res = await run(
@@ -79,7 +123,7 @@ export function HistoryView(props: {
 
   return (
     <div className="history-view">
-      <header className="page-header">
+      <header className="page-header history-header-row">
         <div>
           <h1>历史统计</h1>
           <p className="page-description page-meta-line">
@@ -88,8 +132,23 @@ export function HistoryView(props: {
                 ? `共 ${stats.trainingDays} 次训练 · 累计完成 ${stats.totalCompleted} 项`
                 : '尚无已完成的训练记录'}
             </span>
+            {streakDays > 0 ? (
+              <span className="history-streak-badge">
+                STREAK {streakDays}D
+              </span>
+            ) : null}
           </p>
         </div>
+        {rows.length > 0 ? (
+          <button
+            type="button"
+            className="history-export-btn"
+            onClick={handleExportCsv}
+          >
+            <Icon name="share" size={14} />
+            导出 CSV
+          </button>
+        ) : null}
       </header>
       <StatsCards stats={stats} />
       {rows.length === 0 ? (
@@ -121,11 +180,39 @@ export function HistoryView(props: {
             onSelectDate={props.onOpenDate}
           />
           <div className="history-section-header">
-            <h2 className="history-list-heading">训练记录</h2>
-            <span>{rows.length} 条记录</span>
+            <div className="history-section-title">
+              <h2 className="history-list-heading">训练记录</h2>
+              <span>{filteredRows.length} 条记录</span>
+            </div>
+            <div className="history-filter-bar" role="group" aria-label="筛选历史训练记录">
+              <button
+                type="button"
+                className={statusFilter === 'all' ? 'filter-pill is-active' : 'filter-pill'}
+                aria-pressed={statusFilter === 'all'}
+                onClick={() => setStatusFilter('all')}
+              >
+                全部
+              </button>
+              <button
+                type="button"
+                className={statusFilter === 'full' ? 'filter-pill is-active' : 'filter-pill'}
+                aria-pressed={statusFilter === 'full'}
+                onClick={() => setStatusFilter('full')}
+              >
+                100% 完赛
+              </button>
+              <button
+                type="button"
+                className={statusFilter === 'partial' ? 'filter-pill is-active' : 'filter-pill'}
+                aria-pressed={statusFilter === 'partial'}
+                onClick={() => setStatusFilter('partial')}
+              >
+                未完成
+              </button>
+            </div>
           </div>
           <SessionHistoryList
-            rows={rows}
+            rows={filteredRows}
             onOpenDate={props.onOpenDate}
             onDelete={(id, date) => setPendingDelete({ id, date })}
           />

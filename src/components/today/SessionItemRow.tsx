@@ -20,6 +20,7 @@ export function SessionItemRow(props: {
   onToggle: (completed: boolean) => void
   onNoteChange: (note: string) => void | Promise<void>
   onDelete: () => void
+  onViewHistory?: () => void
   dragHandleProps?: HTMLAttributes<HTMLButtonElement>
 }) {
   const { item } = props
@@ -184,6 +185,20 @@ export function SessionItemRow(props: {
       <span className="item-note-state" aria-live="polite">
         {saved ? '已保存' : ''}
       </span>
+      {!props.selecting && props.onViewHistory && item.exerciseId != null ? (
+        <button
+          type="button"
+          className="item-history-btn"
+          onClick={(e) => {
+            e.stopPropagation()
+            props.onViewHistory?.()
+          }}
+          aria-label={`查看 ${item.name} 历史记录`}
+          title="历史记录"
+        >
+          <Icon name="clock" size={15} />
+        </button>
+      ) : null}
       {!props.selecting ? (
         <button
           type="button"

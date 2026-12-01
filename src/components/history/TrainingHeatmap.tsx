@@ -4,7 +4,6 @@ import { formatYmdShort, shiftYmd } from '../../lib/dates'
 import { formatPercent } from '../../lib/format'
 
 const WEEKS = 12
-const TOTAL_DAYS = WEEKS * 7
 const DAY_LABELS = ['一', '', '三', '', '五', '', '日']
 
 function levelOf(row?: SessionProgressRow): 'none' | 'zero' | 'low' | 'mid' | 'full' {
@@ -25,7 +24,7 @@ export function TrainingHeatmap(props: {
     const byDate = new Map(props.rows.map((r) => [r.session.date, r]))
     const [y, m, d] = props.asOfDate.split('-').map(Number)
     const endWeekday = (new Date(y, m - 1, d).getDay() + 6) % 7
-    const startOffset = -(TOTAL_DAYS - 1) - (6 - endWeekday)
+    const startOffset = -endWeekday - (WEEKS - 1) * 7
     const start = shiftYmd(props.asOfDate, startOffset)
 
     const cols: { date: string; row?: SessionProgressRow; future: boolean }[][] = []

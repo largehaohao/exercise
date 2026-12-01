@@ -230,9 +230,19 @@ export function CategoryPanel(props: {
             分类名称
             <input
               type="text"
+              autoFocus
               value={newName}
               disabled={props.mutatingDisabled}
               onChange={(e) => setNewName(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter' && newName.trim()) {
+                  e.preventDefault()
+                  void handleAdd()
+                } else if (e.key === 'Escape') {
+                  e.preventDefault()
+                  setAdding(false)
+                }
+              }}
             />
           </label>
           <div className="library-inline-actions">
@@ -273,9 +283,19 @@ export function CategoryPanel(props: {
                   分类名称
                   <input
                     type="text"
+                    autoFocus
                     value={renameValue}
                     disabled={props.mutatingDisabled}
                     onChange={(e) => setRenameValue(e.target.value)}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter' && renameValue.trim()) {
+                        e.preventDefault()
+                        void handleRename(cat.id!)
+                      } else if (e.key === 'Escape') {
+                        e.preventDefault()
+                        setRenamingId(null)
+                      }
+                    }}
                   />
                 </label>
                 <div className="library-inline-actions">

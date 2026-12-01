@@ -274,6 +274,7 @@ export default function App() {
           onSelectDate={setSelectedDate}
           onToggleTheme={() => setTheme((prev) => (prev === 'dark' ? 'light' : 'dark'))}
           onOpenAccount={() => setAccountOpen(true)}
+          onOpenShortcuts={() => setShortcutsOpen(true)}
           onDataChanged={() => setDataEpoch((n) => n + 1)}
         />
       ) : null}

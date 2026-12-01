@@ -261,7 +261,11 @@ struct CopyTemplateSheet: View {
         }
         .padding(12)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(AppTheme.raised, in: RoundedRectangle(cornerRadius: 12))
+        .background(AppTheme.raised, in: RoundedRectangle(cornerRadius: AppTheme.cardRadius))
+        .overlay {
+            RoundedRectangle(cornerRadius: AppTheme.cardRadius)
+                .stroke(AppTheme.border, lineWidth: 1)
+        }
         .accessibilityElement(children: .combine)
     }
 

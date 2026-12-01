@@ -34,6 +34,7 @@ function SortableRow(props: {
   onToggle: (completed: boolean) => void
   onNoteChange: (note: string) => void
   onDelete: () => void
+  onViewHistory?: () => void
 }) {
   const { attributes, listeners, setNodeRef, transform, transition, isDragging } =
     useSortable({ id: props.item.id!, disabled: props.dragDisabled })
@@ -57,6 +58,7 @@ function SortableRow(props: {
         onToggle={props.onToggle}
         onNoteChange={props.onNoteChange}
         onDelete={props.onDelete}
+        onViewHistory={props.onViewHistory}
         dragHandleProps={
           props.selecting || props.dragDisabled ? undefined : { ...attributes, ...listeners }
         }
@@ -78,6 +80,7 @@ export function SortableSessionList(props: {
   onToggle: (item: SessionItem, completed: boolean) => void
   onNoteChange: (item: SessionItem, note: string) => void
   onDelete: (item: SessionItem) => void
+  onViewHistory?: (item: SessionItem) => void
 }) {
   const sensors = useSensors(
     useSensor(PointerSensor, { activationConstraint: { distance: 6 } }),
@@ -148,6 +151,8 @@ export function SortableSessionList(props: {
       const allSelected =
         catIds.length > 0 && catIds.every((id) => props.selectedIds.has(id))
       const someSelected = catIds.some((id) => props.selectedIds.has(id))
+      const catDone = catItems.filter((i) => i.completed).length
+      const catAllDone = catItems.length > 0 && catDone === catItems.length
       rows.push(
         <div
           key={`cat-${item.categoryName}`}
@@ -174,6 +179,15 @@ export function SortableSessionList(props: {
             </label>
           ) : null}
           <h2>{item.categoryName}</h2>
+          <span
+            className={
+              catAllDone
+                ? 'category-heading-count is-done'
+                : 'category-heading-count'
+            }
+          >
+            {catDone}/{catItems.length}
+          </span>
         </div>,
       )
     }
@@ -203,6 +217,7 @@ export function SortableSessionList(props: {
         onToggle={(completed) => props.onToggle(item, completed)}
         onNoteChange={(note) => props.onNoteChange(item, note)}
         onDelete={() => props.onDelete(item)}
+        onViewHistory={props.onViewHistory ? () => props.onViewHistory?.(item) : undefined}
       />,
     )
   }

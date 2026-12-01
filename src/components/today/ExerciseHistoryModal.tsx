@@ -15,6 +15,7 @@ export function ExerciseHistoryModal(props: {
   exerciseId: number | null
   exerciseName: string | null
   onClose: () => void
+  onSelectDate?: (date: string) => void
 }) {
   const open = props.exerciseId != null
   const modalRef = useModal(open, props.onClose)
@@ -58,6 +59,11 @@ export function ExerciseHistoryModal(props: {
 
   if (!open) return null
 
+  const completedCount = entries.filter((e) => e.completed).length
+  const completionPct = entries.length
+    ? Math.round((completedCount / entries.length) * 100)
+    : 0
+
   return (
     <ModalPortal>
       <div
@@ -79,7 +85,9 @@ export function ExerciseHistoryModal(props: {
             <div>
               <h2 id="ex-history-title">{props.exerciseName} · 训练轨迹</h2>
               <p className="modal-subtitle">
-                最近 {entries.length} 次记录与备注演变
+                {entries.length > 0
+                  ? `最近 ${entries.length} 次记录 · 完成率 ${completionPct}%（${completedCount}/${entries.length}）`
+                  : '暂无历史记录'}
               </p>
             </div>
             <button
@@ -105,7 +113,17 @@ export function ExerciseHistoryModal(props: {
                   >
                     <span className="ex-history-dot" aria-hidden="true" />
                     <div className="ex-history-row">
-                      <strong>{formatYmdLong(entry.date)}</strong>
+                      {props.onSelectDate ? (
+                        <button
+                          type="button"
+                          className="ex-history-date-btn"
+                          onClick={() => props.onSelectDate?.(entry.date)}
+                        >
+                          {formatYmdLong(entry.date)}
+                        </button>
+                      ) : (
+                        <strong>{formatYmdLong(entry.date)}</strong>
+                      )}
                       <span className="ex-history-status">
                         {entry.completed ? '已完成' : '未完成'}
                       </span>

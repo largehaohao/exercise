@@ -63,8 +63,8 @@ struct ExerciseLibraryView: View {
                     } label: {
                         HStack(spacing: 14) {
                             if let emoji = category.emoji {
-                                Text(emoji).frame(width: 40, height: 40)
-                                    .background(AppTheme.raised, in: RoundedRectangle(cornerRadius: 10))
+                                Text(emoji).frame(width: 38, height: 38)
+                                    .background(AppTheme.raised, in: RoundedRectangle(cornerRadius: AppTheme.inputRadius))
                             }
                             Text(category.name)
                             Spacer()
@@ -92,6 +92,14 @@ struct ExerciseLibraryView: View {
             .sportCanvas()
             .navigationTitle("动作库")
             .toolbar {
+                ToolbarItem(placement: .topBarTrailing) {
+                    Button {
+                        appState.toggleTheme()
+                    } label: {
+                        Image(systemName: appState.themeMode.toggleIcon)
+                    }
+                    .accessibilityLabel("切换\(appState.themeMode.toggleLabel)主题")
+                }
                 ToolbarItem(placement: .topBarTrailing) {
                     EditButton()
                 }
@@ -256,6 +264,7 @@ struct ExerciseListView: View {
                             }
                         }
                         .disabled(appState.mutatingDisabled)
+                        .listRowBackground(AppTheme.surface)
                         .swipeActions {
                             Button("编辑") { startEdit(exercise) }
                             Button("删除", role: .destructive) {
@@ -266,6 +275,8 @@ struct ExerciseListView: View {
                 }
             }
         }
+        .scrollContentBackground(.hidden)
+        .sportCanvas()
         .navigationTitle(category.name)
         .toolbar {
             Button {

@@ -62,6 +62,16 @@ struct HistoryView: View {
             .sportCanvas()
             .navigationTitle("历史统计")
             .tint(AppTheme.teal)
+            .toolbar {
+                ToolbarItem(placement: .topBarTrailing) {
+                    Button {
+                        appState.toggleTheme()
+                    } label: {
+                        Image(systemName: appState.themeMode.toggleIcon)
+                    }
+                    .accessibilityLabel("切换\(appState.themeMode.toggleLabel)主题")
+                }
+            }
         }
         .onAppear(perform: reload)
         .onReceive(NotificationCenter.default.publisher(for: SyncClock.didChange)) { _ in
@@ -118,29 +128,58 @@ struct StatsCardsView: View {
 
     var body: some View {
         LazyVGrid(columns: Array(repeating: GridItem(.flexible()), count: dynamicTypeSize.isAccessibilitySize ? 1 : 2), spacing: 12) {
-            statCard(title: "7 日完成率", value: percent(stats.avg7), hint: "近 7 天", systemImage: "chart.line.uptrend.xyaxis", highlight: true)
-            statCard(title: "30 日完成率", value: percent(stats.avg30), hint: "近 30 天", systemImage: "clock")
-            statCard(title: "训练天数", value: "\(stats.trainingDays)", hint: "有记录的日子", systemImage: "calendar")
-            statCard(title: "总完成项", value: "\(stats.totalCompleted)", hint: "累计完成动作", systemImage: "checkmark")
+            statCard(index: "01", tag: "7D", title: "7 日完成率", value: percent(stats.avg7), hint: "近 7 天", systemImage: "chart.line.uptrend.xyaxis", highlight: true)
+            statCard(index: "02", tag: "30D", title: "30 日完成率", value: percent(stats.avg30), hint: "近 30 天", systemImage: "clock")
+            statCard(index: "03", tag: "DAYS", title: "训练天数", value: "\(stats.trainingDays)", hint: "有记录的日子", systemImage: "calendar")
+            statCard(index: "04", tag: "TOTAL", title: "总完成项", value: "\(stats.totalCompleted)", hint: "累计完成动作", systemImage: "checkmark")
         }
     }
 
-    private func statCard(title: String, value: String, hint: String, systemImage: String, highlight: Bool = false) -> some View {
+    private func statCard(index: String, tag: String, title: String, value: String, hint: String, systemImage: String, highlight: Bool = false) -> some View {
         VStack(alignment: .leading, spacing: 8) {
-            Label(title, systemImage: systemImage)
-                .font(.caption)
-                .foregroundStyle(highlight ? AppTheme.teal : AppTheme.muted)
+            HStack {
+                Text("\(index) / \(tag)")
+                    .font(.caption2.monospaced().weight(.bold))
+                    .foregroundStyle(highlight ? AppTheme.heroAccent : AppTheme.muted)
+                Spacer()
+                Image(systemName: systemImage)
+                    .font(.caption)
+                    .foregroundStyle(highlight ? AppTheme.heroAccent : AppTheme.muted)
+            }
             Text(value)
-                .font(.system(.largeTitle, design: .rounded, weight: .bold))
+                .font(.system(.largeTitle, design: .default, weight: .bold))
                 .monospacedDigit()
-                .foregroundStyle(highlight ? AppTheme.teal : AppTheme.ink)
-            Text(hint)
-                .font(.caption2)
-                .foregroundStyle(AppTheme.muted)
+                .foregroundStyle(highlight ? AppTheme.heroAccent : AppTheme.ink)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(title)
+                    .font(.caption.weight(.semibold))
+                    .foregroundStyle(highlight ? AppTheme.heroInk : AppTheme.ink)
+                Text(hint)
+                    .font(.caption2)
+                    .foregroundStyle(highlight ? AppTheme.heroMuted : AppTheme.muted)
+            }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding()
-        .surfaceCard(tint: highlight ? AppTheme.teal : .clear)
+        .background(
+            highlight ? AppTheme.heroSurface : AppTheme.surface,
+            in: RoundedRectangle(cornerRadius: AppTheme.cardRadius, style: .continuous)
+        )
+        .overlay {
+            RoundedRectangle(cornerRadius: AppTheme.cardRadius, style: .continuous)
+                .stroke(AppTheme.border, lineWidth: 1)
+        }
+        .overlay(alignment: .top) {
+            if highlight {
+                Rectangle()
+                    .fill(AppTheme.heroAccent)
+                    .frame(height: 2)
+                    .clipShape(UnevenRoundedRectangle(
+                        cornerRadii: .init(topLeading: AppTheme.cardRadius, bottomLeading: 0, bottomTrailing: 0, topTrailing: AppTheme.cardRadius),
+                        style: .continuous
+                    ))
+            }
+        }
     }
 
     private func percent(_ value: Double) -> String {
@@ -191,7 +230,7 @@ struct RecentProgressChartView: View {
             ChartLegendView()
         }
         .padding()
-        .surfaceCard()
+        .surfaceCard(topRule: AppTheme.ink)
     }
 
     private var summary: String {
@@ -215,19 +254,19 @@ struct RecentProgressChartView: View {
                 .overlay(Capsule().strokeBorder(style: StrokeStyle(lineWidth: 1, dash: [4, 3])).foregroundStyle(AppTheme.border))
                 .frame(height: 8)
         case .recordedNoCompletion:
-            RoundedRectangle(cornerRadius: 5)
+            RoundedRectangle(cornerRadius: 2)
                 .fill(AppTheme.warmSoft)
-                .overlay(RoundedRectangle(cornerRadius: 5).strokeBorder(AppTheme.warm, lineWidth: 1))
+                .overlay(RoundedRectangle(cornerRadius: 2).strokeBorder(AppTheme.warm, lineWidth: 1))
                 .frame(height: plannedHeight)
         case .finished:
-            RoundedRectangle(cornerRadius: 5)
+            RoundedRectangle(cornerRadius: 2)
                 .fill(AppTheme.teal)
                 .frame(height: plannedHeight)
         case .partial:
-            RoundedRectangle(cornerRadius: 5)
-                .fill(Color.secondary.opacity(0.16))
+            RoundedRectangle(cornerRadius: 2)
+                .fill(AppTheme.border)
                 .frame(height: plannedHeight)
-            RoundedRectangle(cornerRadius: 5)
+            RoundedRectangle(cornerRadius: 2)
                 .fill(AppTheme.teal)
                 .frame(height: HistoryChart.height(for: bar.completed, in: available, maxPlanned: maxPlanned))
         }
@@ -307,8 +346,16 @@ struct SessionHistoryRow: View {
             VStack(alignment: .leading, spacing: 8) {
                 HStack {
                     Text(DateFormatting.formatYmdLong(row.session.date))
-                        .font(.subheadline.weight(.medium))
+                        .font(.subheadline.weight(.semibold))
                         .foregroundStyle(AppTheme.ink)
+                    if row.total > 0 && row.completed == row.total {
+                        Text("FULL")
+                            .font(.system(size: 10, weight: .bold, design: .monospaced))
+                            .padding(.horizontal, 5)
+                            .padding(.vertical, 2)
+                            .foregroundStyle(AppTheme.onAccent)
+                            .background(AppTheme.teal, in: RoundedRectangle(cornerRadius: 2))
+                    }
                     Spacer()
                     Text("\(row.completed)/\(row.total)")
                         .font(.subheadline)

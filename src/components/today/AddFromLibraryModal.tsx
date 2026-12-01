@@ -182,6 +182,23 @@ export function AddFromLibraryModal(props: {
     })
   }
 
+  function toggleGroup(groupExercises: Exercise[]) {
+    if (props.mutatingDisabled) return
+    const ids = groupExercises
+      .filter((ex) => !existing.has(ex.id!))
+      .map((ex) => ex.id!)
+    if (ids.length === 0) return
+    setSelected((prev) => {
+      const everySelected = ids.every((id) => prev.has(id))
+      const next = new Set(prev)
+      for (const id of ids) {
+        if (everySelected) next.delete(id)
+        else next.add(id)
+      }
+      return next
+    })
+  }
+
   return (
     <ModalPortal>
     <div
@@ -221,6 +238,7 @@ export function AddFromLibraryModal(props: {
                 value={globalSearch}
                 placeholder="搜索全部动作"
                 label="搜索全部动作"
+                autoFocus
                 onChange={setGlobalSearch}
               />
               {globalQuery ? (
@@ -290,6 +308,7 @@ export function AddFromLibraryModal(props: {
                   value={search}
                   placeholder="搜索动作"
                   label="搜索动作"
+                  autoFocus
                   onChange={setSearch}
                 />
               </div>
@@ -311,9 +330,26 @@ export function AddFromLibraryModal(props: {
               {visible.length === 0 ? (
                 <p className="pick-empty">没有匹配的动作</p>
               ) : (
-                [...groups.entries()].map(([groupLabel, groupExercises]) => (
+                [...groups.entries()].map(([groupLabel, groupExercises]) => {
+                  const groupSelectable = groupExercises.filter((ex) => !existing.has(ex.id!))
+                  const groupAllSelected =
+                    groupSelectable.length > 0 &&
+                    groupSelectable.every((ex) => selected.has(ex.id!))
+                  return (
                   <section key={groupLabel} className="pick-group">
-                    <h3>{groupLabel}</h3>
+                    <div className="pick-group-head">
+                      <h3>{groupLabel}</h3>
+                      {groupSelectable.length > 0 ? (
+                        <button
+                          type="button"
+                          className="pick-group-toggle"
+                          disabled={props.mutatingDisabled}
+                          onClick={() => toggleGroup(groupExercises)}
+                        >
+                          {groupAllSelected ? '取消本组' : '本组全选'}
+                        </button>
+                      ) : null}
+                    </div>
                     <ul>
                       {groupExercises.map((ex) => {
                         const already = existing.has(ex.id!)
@@ -339,7 +375,8 @@ export function AddFromLibraryModal(props: {
                       })}
                     </ul>
                   </section>
-                ))
+                  )
+                })
               )}
             </div>
           )}

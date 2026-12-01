@@ -21,11 +21,12 @@ export function CopyTemplateModal(props: {
   date: string
   sessionId: number
   hasItems: boolean
+  initialTab?: Tab
   /** Exercise ids the target day already holds; drives the copy preview. */
   existingExerciseIds?: number[]
   mutatingDisabled: boolean
 }) {
-  const [tab, setTab] = useState<Tab>('copy')
+  const [tab, setTab] = useState<Tab>(props.initialTab ?? 'copy')
   const [mode, setMode] = useState<Mode>('append')
   const [sourceDate, setSourceDate] = useState('')
   const [templates, setTemplates] = useState<Template[]>([])
@@ -100,7 +101,7 @@ export function CopyTemplateModal(props: {
       if (!cancelled) {
         setTemplates(list)
         setRecentSessions(recent)
-        setTab('copy')
+        setTab(props.initialTab ?? 'copy')
         setMode('append')
         setSourceDate('')
         setTemplateId(null)
@@ -408,9 +409,16 @@ export function CopyTemplateModal(props: {
               模板名称
               <input
                 type="text"
+                autoFocus
                 value={templateName}
                 disabled={props.mutatingDisabled}
                 onChange={(e) => setTemplateName(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter' && templateName.trim() && props.hasItems) {
+                    e.preventDefault()
+                    void handleSave()
+                  }
+                }}
                 aria-label="模板名称"
               />
             </label>

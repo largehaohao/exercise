@@ -24,6 +24,7 @@ export function LibraryView(props: {
   const [categories, setCategories] = useState<Category[]>([])
   const [selectedId, setSelectedId] = useState<number | null>(null)
   const [exercises, setExercises] = useState<Exercise[]>([])
+  const [totals, setTotals] = useState({ exercises: 0, templates: 0 })
   const [tick, setTick] = useState(0)
   const [section, setSection] = useState<SectionId>('exercises')
   const [mobileCategoryManagerOpen, setMobileCategoryManagerOpen] = useState(false)
@@ -34,9 +35,14 @@ export function LibraryView(props: {
     let cancelled = false
     ;(async () => {
       try {
-        const cats = await categoriesRepo.listCategories(db)
+        const [cats, exCount, tplCount] = await Promise.all([
+          categoriesRepo.listCategories(db),
+          db.exercises.count(),
+          db.templates.count(),
+        ])
         if (cancelled) return
         setCategories(cats)
+        setTotals({ exercises: exCount, templates: tplCount })
         setSelectedId((prev) => {
           if (prev != null && cats.some((c) => c.id === prev)) return prev
           return cats[0]?.id ?? null
@@ -44,6 +50,7 @@ export function LibraryView(props: {
       } catch {
         if (!cancelled) {
           setCategories([])
+          setTotals({ exercises: 0, templates: 0 })
           setSelectedId(null)
         }
       }
@@ -79,8 +86,12 @@ export function LibraryView(props: {
       <header className="page-header">
         <div>
           <h1>动作库</h1>
-          <p className="page-description">
-            按分类沉淀动作，让每日训练的安排更快、更一致。
+          <p className="page-description page-meta-line">
+            <span>{categories.length} 个分类</span>
+            <span aria-hidden="true">·</span>
+            <span>{totals.exercises} 个动作</span>
+            <span aria-hidden="true">·</span>
+            <span>{totals.templates} 份模板</span>
           </p>
         </div>
       </header>

@@ -84,10 +84,10 @@ function SyncStatus(props: {
   )
 }
 
-const NAV: { id: ViewId; label: string; icon: IconName }[] = [
-  { id: 'today', label: '今日', icon: 'calendar' },
-  { id: 'library', label: '动作库', icon: 'library' },
-  { id: 'history', label: '历史', icon: 'history' },
+const NAV: { id: ViewId; label: string; icon: IconName; keyHint: string }[] = [
+  { id: 'today', label: '今日', icon: 'calendar', keyHint: '1' },
+  { id: 'library', label: '动作库', icon: 'library', keyHint: '2' },
+  { id: 'history', label: '历史', icon: 'history', keyHint: '3' },
 ]
 
 export function AppShell(props: {
@@ -131,6 +131,7 @@ export function AppShell(props: {
                 <Icon name={item.icon} size={16} />
               </span>
               <span className="nav-label">{item.label}</span>
+              <kbd className="nav-kbd" aria-hidden="true">{item.keyHint}</kbd>
             </button>
           ))}
         </nav>

@@ -3,6 +3,7 @@ import { AnimatedNumber } from '../components/AnimatedNumber'
 import { ConfirmDialog } from '../components/ConfirmDialog'
 import { Icon } from '../components/Icon'
 import { DatePickerPopover } from '../components/today/DatePickerPopover'
+import { ExerciseHistoryModal } from '../components/today/ExerciseHistoryModal'
 import { RestTimerBar } from '../components/today/RestTimerBar'
 import { SortableSessionList } from '../components/today/SortableSessionList'
 import { WeekDateStrip, type WeekDayProgress } from '../components/today/WeekDateStrip'
@@ -97,6 +98,7 @@ export function TodayView(props: {
   const [items, setItems] = useState<SessionItem[]>([])
   const [addOpen, setAddOpen] = useState(false)
   const [copyOpen, setCopyOpen] = useState(false)
+  const [copyInitialTab, setCopyInitialTab] = useState<'copy' | 'apply' | 'save'>('copy')
   const [pendingBatchDelete, setPendingBatchDelete] = useState(false)
   const [selecting, setSelecting] = useState(false)
   const [selectedIds, setSelectedIds] = useState<Set<number>>(new Set())
@@ -108,6 +110,7 @@ export function TodayView(props: {
   const [timerOpen, setTimerOpen] = useState(false)
   const [timerKey, setTimerKey] = useState(0)
   const [focusMode, setFocusMode] = useState(false)
+  const [historyTarget, setHistoryTarget] = useState<{ exerciseId: number; name: string } | null>(null)
   const celebrateTimerRef = useRef(0)
 
   const refresh = useCallback(() => setTick((t) => t + 1), [])
@@ -209,13 +212,12 @@ export function TodayView(props: {
     }
   }, [db, tick, props.date, props.dataEpoch])
 
-  // Arrow keys move by a day, which is the verb the date control is for.
-  // Fields and open dialogs keep their own arrow keys.
+  // Arrow keys move by a day; R toggles the rest timer and F toggles focus mode.
+  // Fields and open dialogs keep their own keyboard handling.
   useEffect(() => {
     function onKeyDown(event: KeyboardEvent) {
       if (event.defaultPrevented) return
       if (event.altKey || event.ctrlKey || event.metaKey) return
-      if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return
       const target = event.target
       if (!(target instanceof HTMLElement)) return
       // An open dialog owns the keyboard, whether or not focus is inside it.
@@ -224,12 +226,23 @@ export function TodayView(props: {
         target.matches('input, textarea, select, [contenteditable="true"]')
       )
         return
-      event.preventDefault()
-      props.onDateChange(shiftYmd(props.date, event.key === 'ArrowLeft' ? -1 : 1))
+
+      if (event.key === 'ArrowLeft' || event.key === 'ArrowRight') {
+        event.preventDefault()
+        props.onDateChange(
+          shiftYmd(props.date, event.key === 'ArrowLeft' ? -1 : 1),
+        )
+      } else if (items.length > 0 && event.key.toLowerCase() === 'r') {
+        event.preventDefault()
+        setTimerOpen((v) => !v)
+      } else if (items.length > 0 && event.key.toLowerCase() === 'f') {
+        event.preventDefault()
+        setFocusMode((v) => !v)
+      }
     }
     window.addEventListener('keydown', onKeyDown)
     return () => window.removeEventListener('keydown', onKeyDown)
-  }, [props.date])
+  }, [props.date, items.length])
 
   const progress = sessionsRepo.getSessionProgress(items)
   const isToday = props.date === todayYmd()
@@ -481,7 +494,7 @@ export function TodayView(props: {
   }
 
   return (
-    <div className={`today-view${focusMode ? ' is-focus-mode' : ''}`}>
+    <div className={`today-view${focusMode ? ' is-focus-mode' : ''}${timerOpen ? ' has-rest-timer' : ''}`}>
       {focusMode ? (
         <div className="focus-exit-bar">
           <span>
@@ -605,20 +618,33 @@ export function TodayView(props: {
                     : `还剩 ${progress.total - progress.completed} 项`}
               </span>
               {allDone ? (
-                <button
-                  type="button"
-                  className="poster-share-btn"
-                  onClick={() =>
-                    exportWorkoutPoster({
-                      date: props.date,
-                      items,
-                      theme: props.theme ?? 'dark',
-                    })
-                  }
-                >
-                  <Icon name="share" size={14} />
-                  导出战报
-                </button>
+                <div className="poster-actions">
+                  <button
+                    type="button"
+                    className="poster-save-tpl-btn"
+                    disabled={props.mutatingDisabled}
+                    onClick={() => {
+                      setCopyInitialTab('save')
+                      setCopyOpen(true)
+                    }}
+                  >
+                    存为模板
+                  </button>
+                  <button
+                    type="button"
+                    className="poster-share-btn"
+                    onClick={() =>
+                      exportWorkoutPoster({
+                        date: props.date,
+                        items,
+                        theme: props.theme ?? 'dark',
+                      })
+                    }
+                  >
+                    <Icon name="share" size={14} />
+                    导出战报
+                  </button>
+                </div>
               ) : null}
             </div>
           </div>
@@ -669,7 +695,10 @@ export function TodayView(props: {
           <SessionCtas
             mutatingDisabled={props.mutatingDisabled}
             onAdd={() => setAddOpen(true)}
-            onCopy={() => setCopyOpen(true)}
+            onCopy={() => {
+              setCopyInitialTab('copy')
+              setCopyOpen(true)
+            }}
           />
           {items.length > 0 ? (
             selecting ? (
@@ -810,6 +839,11 @@ export function TodayView(props: {
               onToggle={handleToggle}
               onNoteChange={handleNoteChange}
               onDelete={handleDelete}
+              onViewHistory={(item) => {
+                if (item.exerciseId != null) {
+                  setHistoryTarget({ exerciseId: item.exerciseId, name: item.name })
+                }
+              }}
             />
           )}
         </>
@@ -834,6 +868,19 @@ export function TodayView(props: {
         triggerKey={timerKey}
         onClose={() => setTimerOpen(false)}
       />
+
+      {historyTarget ? (
+        <ExerciseHistoryModal
+          db={db}
+          exerciseId={historyTarget.exerciseId}
+          exerciseName={historyTarget.name}
+          onClose={() => setHistoryTarget(null)}
+          onSelectDate={(targetDate) => {
+            setHistoryTarget(null)
+            props.onDateChange(targetDate)
+          }}
+        />
+      ) : null}
 
       <ConfirmDialog
         open={pendingBatchDelete}
@@ -868,6 +915,7 @@ export function TodayView(props: {
             date={props.date}
             sessionId={session.id!}
             hasItems={items.length > 0}
+            initialTab={copyInitialTab}
             existingExerciseIds={existingExerciseIds}
             mutatingDisabled={props.mutatingDisabled}
           />

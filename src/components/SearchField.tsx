@@ -8,6 +8,7 @@ export function SearchField(props: {
   placeholder?: string
   className?: string
   inputClassName?: string
+  autoFocus?: boolean
 }) {
   const inputRef = useRef<HTMLInputElement | null>(null)
   const className = ['search-field', props.className].filter(Boolean).join(' ')
@@ -27,6 +28,7 @@ export function SearchField(props: {
       <input
         ref={inputRef}
         type="search"
+        autoFocus={props.autoFocus}
         className={props.inputClassName}
         value={props.value}
         placeholder={props.placeholder}

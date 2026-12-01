@@ -57,7 +57,7 @@ struct ContentView: View {
                 showAccount = true
             }
         }
-        .preferredColorScheme(.dark)
+        .preferredColorScheme(appState.themeMode.colorScheme)
         .tint(AppTheme.teal)
         .safeAreaInset(edge: .top, spacing: 0) {
             VStack(spacing: 0) {

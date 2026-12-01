@@ -16,7 +16,7 @@ enum CompletedRun: Equatable {
     }
 
     fileprivate var shape: UnevenRoundedRectangle {
-        let radius: CGFloat = 12
+        let radius: CGFloat = AppTheme.cardRadius
         switch self {
         case .none, .single:
             return UnevenRoundedRectangle(cornerRadii: .init(topLeading: radius, bottomLeading: radius, bottomTrailing: radius, topTrailing: radius), style: .continuous)
@@ -99,15 +99,19 @@ struct SessionItemRow: View {
                     .foregroundStyle(item.completed ? .secondary : .primary)
                 if !item.groupLabel.isEmpty {
                     Text(item.groupLabel)
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
+                        .font(.caption2.monospaced())
+                        .foregroundStyle(AppTheme.muted)
                 }
                 TextField("备注", text: $note)
                     .font(.subheadline)
                     .textFieldStyle(.plain)
                     .padding(.horizontal, 12)
                     .frame(minHeight: 44)
-                    .background(AppTheme.raised, in: RoundedRectangle(cornerRadius: 10))
+                    .background(AppTheme.raised, in: RoundedRectangle(cornerRadius: AppTheme.inputRadius))
+                    .overlay {
+                        RoundedRectangle(cornerRadius: AppTheme.inputRadius)
+                            .stroke(noteFocused ? AppTheme.teal : AppTheme.border, lineWidth: 1)
+                    }
                     .accessibilityLabel("\(item.name) 备注")
                     .focused($noteFocused)
                     .disabled(mutatingDisabled)
@@ -115,7 +119,7 @@ struct SessionItemRow: View {
                     .overlay(alignment: .trailing) {
                         if savedCue {
                             Text("已保存")
-                                .font(.caption)
+                                .font(.caption2.monospaced())
                                 .foregroundStyle(AppTheme.teal)
                                 .padding(.trailing, 12)
                         }
@@ -137,6 +141,24 @@ struct SessionItemRow: View {
                             commit()
                         }
                     }
+                if noteFocused && !mutatingDisabled {
+                    HStack(spacing: 6) {
+                        ForEach(["3×10", "3×12", "4×8"], id: \.self) { preset in
+                            Button(preset) {
+                                note = preset
+                                commit()
+                                noteFocused = false
+                            }
+                            .font(.caption2.monospaced().weight(.semibold))
+                            .padding(.horizontal, 8)
+                            .padding(.vertical, 4)
+                            .foregroundStyle(AppTheme.ink)
+                            .background(AppTheme.raised, in: RoundedRectangle(cornerRadius: AppTheme.inputRadius))
+                            .overlay(RoundedRectangle(cornerRadius: AppTheme.inputRadius).stroke(AppTheme.border, lineWidth: 1))
+                            .buttonStyle(.plain)
+                        }
+                    }
+                }
             }
         }
         .padding(.vertical, 8)
@@ -177,10 +199,10 @@ private struct CompletionMark: View {
 
     var body: some View {
         ZStack {
-            RoundedRectangle(cornerRadius: 7, style: .continuous)
+            RoundedRectangle(cornerRadius: 3, style: .continuous)
                 .fill(checked ? AppTheme.teal : Color.clear)
-            RoundedRectangle(cornerRadius: 7, style: .continuous)
-                .stroke(checked ? AppTheme.teal : AppTheme.muted, lineWidth: 1.5)
+            RoundedRectangle(cornerRadius: 3, style: .continuous)
+                .stroke(checked ? AppTheme.teal : AppTheme.borderStrong.opacity(0.65), lineWidth: 1.5)
             if checked {
                 Image(systemName: "checkmark")
                     .font(.system(size: 12, weight: .bold))

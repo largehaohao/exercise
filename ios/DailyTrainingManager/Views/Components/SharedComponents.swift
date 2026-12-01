@@ -1,64 +1,80 @@
 import SwiftUI
+import UIKit
 
 enum AppTheme {
-    // Semantic roles mirror tokens.css. Keep the established API for consumers.
-    static let background = Color(red: 16/255, green: 19/255, blue: 18/255)
-    static let surface = Color(red: 25/255, green: 30/255, blue: 27/255)
-    static let raised = Color(red: 35/255, green: 42/255, blue: 37/255)
-    static let border = Color(red: 50/255, green: 60/255, blue: 52/255)
-    static let ink = Color(red: 242/255, green: 245/255, blue: 239/255)
-    static let muted = Color(red: 168/255, green: 179/255, blue: 169/255)
-    static let teal = Color(red: 194/255, green: 242/255, blue: 121/255)
-    static let tealSoft = Color(red: 41/255, green: 56/255, blue: 32/255)
-    static let onAccent = Color(red: 24/255, green: 34/255, blue: 14/255)
-    static let warm = Color(red: 237/255, green: 193/255, blue: 126/255)
-    static let warmSoft = Color(red: 51/255, green: 45/255, blue: 34/255)
+    /// Dynamic dual-theme editorial athletic palette mirroring web tokens.css & sport.css:
+    /// - Dark Luxury: #0A0A0A obsidian + #121212 surface + #262624 hairline + #D4FF00 electric volt + #FF4D1A signal
+    /// - Light Editorial: #F5F4F0 chalk + #FFFFFF surface + #DFDDD5 hairline + #111110 carbon + #E8431B vermilion
+    private static func adaptive(dark: UIColor, light: UIColor) -> Color {
+        Color(uiColor: UIColor { traits in
+            traits.userInterfaceStyle == .light ? light : dark
+        })
+    }
+
+    private static func rgb(_ r: CGFloat, _ g: CGFloat, _ b: CGFloat) -> UIColor {
+        UIColor(red: r / 255, green: g / 255, blue: b / 255, alpha: 1)
+    }
+
+    static let background = adaptive(dark: rgb(10, 10, 10), light: rgb(245, 244, 240))
+    static let surface = adaptive(dark: rgb(18, 18, 18), light: rgb(255, 255, 255))
+    static let raised = adaptive(dark: rgb(26, 26, 24), light: rgb(236, 234, 227))
+    static let border = adaptive(dark: rgb(38, 38, 36), light: rgb(223, 221, 213))
+    static let borderStrong = adaptive(dark: rgb(245, 245, 243), light: rgb(17, 17, 16))
+    static let ink = adaptive(dark: rgb(245, 245, 243), light: rgb(17, 17, 16))
+    static let muted = adaptive(dark: rgb(142, 142, 138), light: rgb(92, 91, 86))
+    static let teal = adaptive(dark: rgb(212, 255, 0), light: rgb(232, 67, 27))
+    static let tealSoft = adaptive(dark: rgb(28, 32, 13), light: rgb(253, 236, 231))
+    static let onAccent = adaptive(dark: rgb(10, 10, 10), light: rgb(255, 255, 255))
+    static let signal = adaptive(dark: rgb(255, 77, 26), light: rgb(255, 84, 40))
+    static let warm = adaptive(dark: rgb(255, 176, 32), light: rgb(184, 107, 0))
+    static let warmSoft = adaptive(dark: rgb(36, 29, 14), light: rgb(254, 245, 231))
+
+    /// Always-dark matte carbon scoreboard surface (matches web hero card & highlight stat card).
+    static let heroSurface = adaptive(dark: rgb(18, 18, 18), light: rgb(17, 17, 16))
+    static let heroInk = Color(uiColor: rgb(245, 245, 243))
+    static let heroMuted = adaptive(dark: rgb(142, 142, 138), light: rgb(158, 157, 150))
+    static let heroTrack = adaptive(dark: rgb(38, 38, 36), light: rgb(42, 42, 40))
+    static let heroAccent = adaptive(dark: rgb(212, 255, 0), light: rgb(255, 84, 40))
+
+    static let cardRadius: CGFloat = 6
+    static let inputRadius: CGFloat = 4
 }
 
 struct SurfaceCardModifier: ViewModifier {
     var tint: Color = .clear
+    var topRule: Color? = nil
 
     func body(content: Content) -> some View {
         content
-            .background(AppTheme.surface, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+            .background(AppTheme.surface, in: RoundedRectangle(cornerRadius: AppTheme.cardRadius, style: .continuous))
             .overlay {
-                RoundedRectangle(cornerRadius: 18, style: .continuous)
-                    .stroke(tint == .clear ? AppTheme.border : tint.opacity(0.26), lineWidth: 1)
+                RoundedRectangle(cornerRadius: AppTheme.cardRadius, style: .continuous)
+                    .stroke(tint == .clear ? AppTheme.border : tint.opacity(0.45), lineWidth: 1)
             }
             .overlay(alignment: .top) {
-                // One-pixel top highlight, matching the web cards. No drop shadow.
-                UnevenRoundedRectangle(
-                    cornerRadii: .init(topLeading: 18, bottomLeading: 0, bottomTrailing: 0, topTrailing: 18),
-                    style: .continuous
-                )
-                .stroke(AppTheme.ink.opacity(0.06), lineWidth: 1)
-                .frame(height: 18)
+                if let topRule {
+                    Rectangle()
+                        .fill(topRule)
+                        .frame(height: 2)
+                        .clipShape(UnevenRoundedRectangle(
+                            cornerRadii: .init(topLeading: AppTheme.cardRadius, bottomLeading: 0, bottomTrailing: 0, topTrailing: AppTheme.cardRadius),
+                            style: .continuous
+                        ))
+                }
             }
     }
 }
 
 extension View {
-    /// Dark canvas plus one restrained accent wash. Child lists should hide
-    /// their own scroll background so this shows through.
+    /// Flat architectural editorial canvas — zero ambient AI corner glows.
     func sportCanvas() -> some View {
-        background {
-            ZStack {
-                AppTheme.background
-                RadialGradient(
-                    colors: [AppTheme.teal.opacity(0.16), .clear],
-                    center: .topTrailing,
-                    startRadius: 0,
-                    endRadius: 460
-                )
-            }
-            .ignoresSafeArea()
-        }
+        background(AppTheme.background.ignoresSafeArea())
     }
 }
 
 extension View {
-    func surfaceCard(tint: Color = .clear) -> some View {
-        modifier(SurfaceCardModifier(tint: tint))
+    func surfaceCard(tint: Color = .clear, topRule: Color? = nil) -> some View {
+        modifier(SurfaceCardModifier(tint: tint, topRule: topRule))
     }
 }
 
@@ -137,16 +153,16 @@ struct EmptyStateCard: View {
 
     var body: some View {
         VStack(spacing: 12) {
-            Image(systemName: icon).font(.system(size: 28, weight: .medium))
+            Image(systemName: icon).font(.system(size: 26, weight: .medium))
                 .foregroundStyle(AppTheme.teal)
-                .frame(width: 64, height: 64)
-                .background(AppTheme.tealSoft, in: RoundedRectangle(cornerRadius: 18))
+                .frame(width: 56, height: 56)
+                .background(AppTheme.tealSoft, in: RoundedRectangle(cornerRadius: AppTheme.inputRadius))
                 .accessibilityHidden(true)
-            Text(title).font(.title3.weight(.semibold))
+            Text(title).font(.title3.weight(.bold))
                 .foregroundStyle(AppTheme.ink)
             Text(message)
                 .font(.subheadline)
-                .foregroundStyle(.secondary)
+                .foregroundStyle(AppTheme.muted)
                 .multilineTextAlignment(.center)
             ViewThatFits(in: .horizontal) {
                 HStack(spacing: 12) { actions }
@@ -223,18 +239,21 @@ enum SessionProgressGroups {
 /// so a 12-item leg and a 2-item leg are not drawn the same length.
 struct ProgressSegments: View {
     let groups: [GroupProgress]
+    var onHero: Bool = false
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         let items = max(groups.reduce(0) { $0 + $1.total }, 1)
+        let trackColor = onHero ? AppTheme.heroTrack : AppTheme.raised
+        let fillColor = onHero ? AppTheme.heroAccent : AppTheme.teal
         GeometryReader { geo in
             HStack(spacing: 3) {
                 ForEach(groups) { group in
                     let share = geo.size.width * CGFloat(group.total) / CGFloat(items)
                     let rate = group.total > 0 ? CGFloat(group.completed) / CGFloat(group.total) : 0
                     ZStack(alignment: .leading) {
-                        Capsule().fill(AppTheme.raised)
-                        Capsule().fill(AppTheme.teal)
+                        RoundedRectangle(cornerRadius: 1).fill(trackColor)
+                        RoundedRectangle(cornerRadius: 1).fill(fillColor)
                             .frame(width: max(share * rate, rate > 0 ? 4 : 0))
                     }
                     .frame(width: share)
@@ -245,7 +264,7 @@ struct ProgressSegments: View {
                 }
             }
         }
-        .frame(height: 8)
+        .frame(height: 6)
         .accessibilityElement(children: .contain)
     }
 }
@@ -255,42 +274,58 @@ struct TrainingProgressCard: View {
     let total: Int
     let hint: String
     var groups: [GroupProgress] = []
-    @ScaledMetric(relativeTo: .title) private var ringSize = 80.0
+    @ScaledMetric(relativeTo: .title) private var ringSize = 84.0
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     private var rate: Double { total > 0 ? Double(completed) / Double(total) : 0 }
+    private var isComplete: Bool { total > 0 && completed >= total }
 
     var body: some View {
         HStack(spacing: 20) {
             ZStack {
-                Circle().stroke(AppTheme.border, lineWidth: 6)
+                Circle().stroke(AppTheme.heroTrack, lineWidth: 6)
                 Circle().trim(from: 0, to: min(max(rate, 0), 1))
-                    .stroke(AppTheme.teal, style: StrokeStyle(lineWidth: 6, lineCap: .round))
+                    .stroke(AppTheme.heroAccent, style: StrokeStyle(lineWidth: 6, lineCap: .butt))
                     .rotationEffect(.degrees(-90))
                     .animation(reduceMotion ? nil : .easeOut(duration: 0.42), value: rate)
                 Text("\(Int((rate * 100).rounded()))%")
-                    .font(.title3.bold()).monospacedDigit()
-                    .foregroundStyle(AppTheme.ink)
+                    .font(.system(.title2, design: .default, weight: .bold))
+                    .monospacedDigit()
+                    .foregroundStyle(AppTheme.heroInk)
             }
             .frame(width: ringSize, height: ringSize)
             .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 8) {
                 Text("完成进度")
-                    .font(.caption.weight(.semibold))
-                    .foregroundStyle(AppTheme.muted)
+                    .font(.caption2.weight(.bold))
+                    .tracking(1.2)
+                    .foregroundStyle(AppTheme.heroMuted)
                 Text("已完成 \(completed) / \(total)")
-                    .font(.headline).monospacedDigit()
-                    .foregroundStyle(AppTheme.ink)
+                    .font(.headline.weight(.bold)).monospacedDigit()
+                    .foregroundStyle(AppTheme.heroInk)
                 if !groups.isEmpty {
-                    ProgressSegments(groups: groups)
-                    ProgressLegend(groups: groups)
+                    ProgressSegments(groups: groups, onHero: true)
+                    ProgressLegend(groups: groups, onHero: true)
                 }
-                Text(hint).font(.caption).foregroundStyle(AppTheme.muted)
+                Text(hint).font(.caption).foregroundStyle(AppTheme.heroMuted)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
         }
         .padding(20)
-        .surfaceCard()
+        .background(AppTheme.heroSurface, in: RoundedRectangle(cornerRadius: AppTheme.cardRadius, style: .continuous))
+        .overlay {
+            RoundedRectangle(cornerRadius: AppTheme.cardRadius, style: .continuous)
+                .stroke(isComplete ? AppTheme.heroAccent : AppTheme.border, lineWidth: 1)
+        }
+        .overlay(alignment: .top) {
+            Rectangle()
+                .fill(isComplete ? AppTheme.heroAccent : AppTheme.heroInk)
+                .frame(height: 2)
+                .clipShape(UnevenRoundedRectangle(
+                    cornerRadii: .init(topLeading: AppTheme.cardRadius, bottomLeading: 0, bottomTrailing: 0, topTrailing: AppTheme.cardRadius),
+                    style: .continuous
+                ))
+        }
         .accessibilityElement(children: .combine)
     }
 }
@@ -298,25 +333,164 @@ struct TrainingProgressCard: View {
 /// Names every segment with the same completed/total pair the bar draws.
 struct ProgressLegend: View {
     let groups: [GroupProgress]
+    var onHero: Bool = false
 
     var body: some View {
+        let doneColor = onHero ? AppTheme.heroAccent : AppTheme.teal
+        let trackColor = onHero ? AppTheme.heroTrack : AppTheme.raised
+        let textColor = onHero ? AppTheme.heroInk : AppTheme.ink
+        let mutedColor = onHero ? AppTheme.heroMuted : AppTheme.muted
         LazyVGrid(columns: [GridItem(.adaptive(minimum: 108), alignment: .leading)], spacing: 4) {
             ForEach(groups) { group in
                 HStack(spacing: 5) {
                     Circle()
-                        .fill(group.completed == group.total && group.total > 0 ? AppTheme.teal : AppTheme.raised)
-                        .overlay(Circle().stroke(AppTheme.border, lineWidth: 1))
+                        .fill(group.completed == group.total && group.total > 0 ? doneColor : trackColor)
+                        .overlay(Circle().stroke(onHero ? AppTheme.heroMuted.opacity(0.4) : AppTheme.border, lineWidth: 1))
                         .frame(width: 6, height: 6)
                     Text(group.name)
                         .lineLimit(1)
                     Text("\(group.completed)/\(group.total)")
                         .monospacedDigit()
-                        .foregroundStyle(AppTheme.ink)
+                        .foregroundStyle(textColor)
                 }
                 .font(.caption2)
-                .foregroundStyle(AppTheme.muted)
+                .foregroundStyle(mutedColor)
             }
         }
         .accessibilityHidden(true)
+    }
+}
+
+/// Editorial athletic rest stopwatch bar embedded above TodayView's action bar.
+struct RestTimerBarView: View {
+    let trigger: Int
+    let onClose: () -> Void
+
+    @State private var duration: Int = 90
+    @State private var remaining: Int = 90
+    @State private var running: Bool = true
+    @State private var finishTick: Int = 0
+
+    private let presets = [60, 90, 120]
+
+    private var clockText: String {
+        let s = max(0, remaining)
+        return String(format: "%02d:%02d", s / 60, s % 60)
+    }
+
+    private var progressRatio: CGFloat {
+        guard duration > 0 else { return 1 }
+        return CGFloat(duration - remaining) / CGFloat(duration)
+    }
+
+    var body: some View {
+        VStack(spacing: 0) {
+            GeometryReader { geo in
+                ZStack(alignment: .leading) {
+                    Rectangle().fill(AppTheme.border)
+                    Rectangle()
+                        .fill(AppTheme.teal)
+                        .frame(width: geo.size.width * min(max(progressRatio, 0), 1))
+                }
+            }
+            .frame(height: 3)
+
+            HStack(spacing: 10) {
+                HStack(spacing: 6) {
+                    Image(systemName: "timer")
+                        .font(.caption2.weight(.bold))
+                        .foregroundStyle(AppTheme.teal)
+                    Text(clockText)
+                        .font(.headline.monospacedDigit().weight(.bold))
+                        .foregroundStyle(AppTheme.ink)
+                }
+
+                HStack(spacing: 4) {
+                    ForEach(presets, id: \.self) { sec in
+                        Button("\(sec)s") {
+                            duration = sec
+                            remaining = sec
+                            running = true
+                        }
+                        .font(.caption2.monospaced().weight(.semibold))
+                        .padding(.horizontal, 6)
+                        .padding(.vertical, 4)
+                        .foregroundStyle(duration == sec ? AppTheme.background : AppTheme.ink)
+                        .background(
+                            duration == sec ? AppTheme.ink : AppTheme.raised,
+                            in: RoundedRectangle(cornerRadius: AppTheme.inputRadius)
+                        )
+                        .buttonStyle(.plain)
+                    }
+                }
+
+                Spacer(minLength: 0)
+
+                HStack(spacing: 4) {
+                    Button("+15s") {
+                        remaining += 15
+                        duration = max(duration, remaining)
+                        running = true
+                    }
+                    .font(.caption2.monospaced().weight(.semibold))
+                    .padding(.horizontal, 6)
+                    .padding(.vertical, 4)
+                    .foregroundStyle(AppTheme.ink)
+                    .background(AppTheme.raised, in: RoundedRectangle(cornerRadius: AppTheme.inputRadius))
+                    .buttonStyle(.plain)
+
+                    Button(remaining == 0 ? "重计" : (running ? "暂停" : "继续")) {
+                        if remaining == 0 {
+                            remaining = duration
+                            running = true
+                        } else {
+                            running.toggle()
+                        }
+                    }
+                    .font(.caption2.monospaced().weight(.bold))
+                    .padding(.horizontal, 8)
+                    .padding(.vertical, 4)
+                    .foregroundStyle(AppTheme.background)
+                    .background(AppTheme.ink, in: RoundedRectangle(cornerRadius: AppTheme.inputRadius))
+                    .buttonStyle(.plain)
+
+                    Button(action: onClose) {
+                        Image(systemName: "xmark")
+                            .font(.caption2.weight(.bold))
+                            .frame(width: 24, height: 24)
+                            .foregroundStyle(AppTheme.muted)
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel("关闭休息计时器")
+                }
+            }
+            .padding(.horizontal, 12)
+            .padding(.vertical, 8)
+        }
+        .background(AppTheme.surface, in: RoundedRectangle(cornerRadius: AppTheme.cardRadius))
+        .overlay {
+            RoundedRectangle(cornerRadius: AppTheme.cardRadius)
+                .stroke(remaining == 0 ? AppTheme.teal : AppTheme.borderStrong, lineWidth: 1)
+        }
+        .clipShape(RoundedRectangle(cornerRadius: AppTheme.cardRadius))
+        .sensoryFeedback(.success, trigger: finishTick)
+        .onChange(of: trigger) { _, _ in
+            remaining = duration
+            running = true
+        }
+        .task(id: running) {
+            guard running else { return }
+            while !Task.isCancelled && running {
+                try? await Task.sleep(for: .seconds(1))
+                guard !Task.isCancelled, running else { break }
+                if remaining <= 1 {
+                    remaining = 0
+                    running = false
+                    finishTick += 1
+                } else {
+                    remaining -= 1
+                }
+            }
+        }
     }
 }

@@ -474,11 +474,13 @@ export function TemplatePanel(props: {
               </button>
               <button
                 type="button"
-                className="danger"
+                className="icon-button icon-button-danger"
                 disabled={props.mutatingDisabled}
+                aria-label="删除"
+                title="删除模板"
                 onClick={() => setPendingDelete(selectedTemplate)}
               >
-                删除
+                <Icon name="trash" size={16} />
               </button>
             </div>
             {selectedTemplateGroups.map((group) => (

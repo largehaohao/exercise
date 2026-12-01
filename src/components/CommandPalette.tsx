@@ -24,6 +24,7 @@ export function CommandPalette(props: {
   onSelectDate: (date: string) => void
   onToggleTheme: () => void
   onOpenAccount: () => void
+  onOpenShortcuts?: () => void
   onDataChanged: () => void
 }) {
   const [query, setQuery] = useState('')
@@ -74,6 +75,16 @@ export function CommandPalette(props: {
         },
       },
       {
+        id: 'nav-tomorrow',
+        group: '导航与操作',
+        label: '安排明天训练',
+        hint: shiftYmd(todayYmd(), 1),
+        run: () => {
+          props.onSelectDate(shiftYmd(todayYmd(), 1))
+          props.onNavigate('today')
+        },
+      },
+      {
         id: 'nav-library',
         group: '导航与操作',
         label: '打开动作库与模板',
@@ -100,6 +111,17 @@ export function CommandPalette(props: {
         label: '打开账号、同步与备份',
         run: () => props.onOpenAccount(),
       },
+      ...(props.onOpenShortcuts
+        ? [
+            {
+              id: 'open-shortcuts',
+              group: '导航与操作' as const,
+              label: '查看键盘快捷键指南',
+              hint: '?',
+              run: () => props.onOpenShortcuts?.(),
+            },
+          ]
+        : []),
     ]
 
     const filteredActions = q

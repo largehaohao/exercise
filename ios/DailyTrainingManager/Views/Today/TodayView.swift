@@ -25,6 +25,9 @@ struct TodayView: View {
     /// Bumped on completion toggles to recompute progress and fire haptics
     /// without refetching the whole session.
     @State private var completionTick: UInt = 0
+    @State private var pendingOnly = false
+    @State private var restTimerOpen = false
+    @State private var restTimerTrigger = 0
 
     private var progress: SessionProgress {
         _ = completionTick // recompute when a completion toggles
@@ -36,9 +39,9 @@ struct TodayView: View {
         NavigationStack {
             List {
                 Section {
-                    VStack(alignment: .leading, spacing: 20) {
-                        Text(isToday ? "专注当下的动作，积累下一次的进步。" : "查看并编辑这一天的训练安排。")
-                            .font(.subheadline)
+                    VStack(alignment: .leading, spacing: 18) {
+                        Text(editorialMetaLine)
+                            .font(.caption.monospaced())
                             .foregroundStyle(AppTheme.muted)
                         TrainingProgressCard(
                             completed: progress.completed,
@@ -48,6 +51,7 @@ struct TodayView: View {
                         )
                         dateNavigation
                         if !dynamicTypeSize.isAccessibilitySize { weekStrip }
+                        if !items.isEmpty { filterBar }
                     }
                     .listRowInsets(EdgeInsets(top: 8, leading: 0, bottom: 8, trailing: 0))
                     .listRowBackground(Color.clear)
@@ -112,7 +116,19 @@ struct TodayView: View {
             .tint(AppTheme.teal)
             .toolbar {
                 ToolbarItemGroup(placement: .topBarTrailing) {
+                    Button {
+                        appState.toggleTheme()
+                    } label: {
+                        Image(systemName: appState.themeMode.toggleIcon)
+                    }
+                    .accessibilityLabel("切换\(appState.themeMode.toggleLabel)主题")
                     if !items.isEmpty {
+                        Button {
+                            restTimerOpen.toggle()
+                        } label: {
+                            Image(systemName: restTimerOpen ? "timer.circle.fill" : "timer")
+                        }
+                        .accessibilityLabel(restTimerOpen ? "关闭组间计时器" : "开启组间计时器")
                         EditButton().disabled(appState.mutatingDisabled)
                         Menu {
                             Button(selecting ? "完成选择" : "批量选择", systemImage: "checklist") {
@@ -129,15 +145,29 @@ struct TodayView: View {
             }
             .safeAreaInset(edge: .bottom, spacing: 0) {
                 if !items.isEmpty {
-                    ViewThatFits(in: .horizontal) {
-                        HStack(spacing: 12) { sessionActions }
-                        VStack(spacing: 12) { sessionActions }
+                    VStack(spacing: 0) {
+                        if restTimerOpen {
+                            RestTimerBarView(
+                                trigger: restTimerTrigger,
+                                onClose: { restTimerOpen = false }
+                            )
+                            .padding(.horizontal, 16)
+                            .padding(.top, 8)
+                        }
+                        ViewThatFits(in: .horizontal) {
+                            HStack(spacing: 12) { sessionActions }
+                            VStack(spacing: 12) { sessionActions }
+                        }
+                        .padding(.horizontal, 20)
+                        .padding(.vertical, 12)
+                        .frame(maxWidth: 700)
+                        .frame(maxWidth: .infinity)
+                        .background(AppTheme.background)
+                        .overlay(alignment: .top) {
+                            Rectangle().fill(AppTheme.border).frame(height: 1)
+                        }
                     }
-                    .padding(.horizontal, 20)
-                    .padding(.vertical, 12)
-                    .frame(maxWidth: 700)
-                    .frame(maxWidth: .infinity)
-                    .background(.ultraThinMaterial)
+                    .background(AppTheme.background)
                     .sensoryFeedback(.selection, trigger: completionTick)
                 }
             }
@@ -274,14 +304,68 @@ struct TodayView: View {
         return (0..<7).map { DateFormatting.shiftYmd(monday, days: $0) }
     }
 
+    private var editorialMetaLine: String {
+        let formattedDate = date.replacingOccurrences(of: "-", with: " / ")
+        if progress.total == 0 { return "\(formattedDate) · 待安排训练" }
+        if progress.completed >= progress.total {
+            return "\(formattedDate) · \(progress.total) 项已全部完成"
+        }
+        let left = progress.total - progress.completed
+        return "\(formattedDate) · 计划 \(progress.total) 项 · 剩余 \(left) 项"
+    }
+
+    private var filterBar: some View {
+        let pendingCount = max(0, progress.total - progress.completed)
+        return HStack(spacing: 8) {
+            filterChip(title: "全部 \(progress.total)", active: !pendingOnly) {
+                pendingOnly = false
+            }
+            filterChip(title: "未完成 \(pendingCount)", active: pendingOnly) {
+                pendingOnly = true
+            }
+            Spacer(minLength: 0)
+        }
+    }
+
+    private func filterChip(title: String, active: Bool, action: @escaping () -> Void) -> some View {
+        Button(title, action: action)
+            .font(.caption.monospacedDigit().weight(.semibold))
+            .padding(.horizontal, 12)
+            .padding(.vertical, 6)
+            .foregroundStyle(active ? AppTheme.background : AppTheme.muted)
+            .background(active ? AppTheme.ink : AppTheme.surface, in: Capsule())
+            .overlay(Capsule().stroke(active ? AppTheme.ink : AppTheme.border, lineWidth: 1))
+            .buttonStyle(.plain)
+    }
+
     private var weekStrip: some View {
         VStack(alignment: .leading, spacing: 8) {
-            HStack(alignment: .firstTextBaseline) {
-                Text("本周").font(.subheadline.weight(.semibold))
+            HStack(alignment: .center) {
+                Text("本周").font(.subheadline.weight(.bold))
                 Text("\(DateFormatting.formatYmdShort(weekDates[0])) – \(DateFormatting.formatYmdShort(weekDates[6]))")
-                    .font(.caption)
+                    .font(.caption.monospacedDigit())
                     .foregroundStyle(AppTheme.muted)
-                    .monospacedDigit()
+                Spacer(minLength: 0)
+                HStack(spacing: 6) {
+                    Button { date = DateFormatting.shiftYmd(date, days: -7) } label: {
+                        Image(systemName: "chevron.left")
+                            .font(.caption2.weight(.semibold))
+                            .frame(width: 28, height: 28)
+                            .background(AppTheme.surface, in: RoundedRectangle(cornerRadius: AppTheme.inputRadius))
+                            .overlay(RoundedRectangle(cornerRadius: AppTheme.inputRadius).stroke(AppTheme.border, lineWidth: 1))
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel("上一周")
+                    Button { date = DateFormatting.shiftYmd(date, days: 7) } label: {
+                        Image(systemName: "chevron.right")
+                            .font(.caption2.weight(.semibold))
+                            .frame(width: 28, height: 28)
+                            .background(AppTheme.surface, in: RoundedRectangle(cornerRadius: AppTheme.inputRadius))
+                            .overlay(RoundedRectangle(cornerRadius: AppTheme.inputRadius).stroke(AppTheme.border, lineWidth: 1))
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel("下一周")
+                }
             }
             weekLegend
             weekDays
@@ -339,22 +423,34 @@ struct TodayView: View {
         ScrollView(.horizontal, showsIndicators: false) {
             HStack(spacing: 6) {
                 ForEach(Array(weekDates.enumerated()), id: \.element) { index, day in
+                    let isSelected = day == date
+                    let isTodayTile = day == DateFormatting.todayYmd()
                     Button { date = day } label: {
                         VStack(spacing: 8) {
-                            Text(day == DateFormatting.todayYmd() ? "今天" : Self.weekdayLabels[index])
-                                .font(.caption)
+                            Text(isTodayTile ? "今天" : Self.weekdayLabels[index])
+                                .font(.caption2.weight(isSelected ? .bold : .regular))
                             Text(String(Int(day.suffix(2)) ?? 1))
-                                .font(.headline).monospacedDigit()
-                            dayMark(day)
+                                .font(.headline.weight(.bold)).monospacedDigit()
+                            dayMark(day, selected: isSelected)
                         }
                         .frame(minWidth: 44, maxWidth: .infinity)
-                        .padding(.vertical, 12)
-                        .foregroundStyle(day == date ? AppTheme.onAccent : AppTheme.ink)
-                        .background(day == date ? AppTheme.teal : AppTheme.surface, in: RoundedRectangle(cornerRadius: 12))
+                        .padding(.vertical, 10)
+                        .foregroundStyle(isSelected ? AppTheme.background : AppTheme.ink)
+                        .background(
+                            isSelected ? AppTheme.ink : AppTheme.surface,
+                            in: RoundedRectangle(cornerRadius: AppTheme.inputRadius)
+                        )
+                        .overlay {
+                            RoundedRectangle(cornerRadius: AppTheme.inputRadius)
+                                .stroke(
+                                    isSelected ? AppTheme.ink : (isTodayTile ? AppTheme.borderStrong : AppTheme.border),
+                                    lineWidth: isTodayTile && !isSelected ? 1.5 : 1
+                                )
+                        }
                     }
                     .buttonStyle(.plain)
                     .accessibilityLabel("\(DateFormatting.formatYmdLong(day)) · \(planLabel(day))")
-                    .accessibilityAddTraits(day == date ? .isSelected : [])
+                    .accessibilityAddTraits(isSelected ? .isSelected : [])
                 }
             }
             .containerRelativeFrame(.horizontal)
@@ -382,32 +478,29 @@ struct TodayView: View {
     /// The mark is that day’s own record: solid when its plan is finished, a
     /// ring at its completion share, warm when it recorded items it never
     /// completed, blank when nothing was scheduled. The outer ring marks today.
-    @ViewBuilder private func dayMark(_ day: String) -> some View {
+    @ViewBuilder private func dayMark(_ day: String, selected: Bool = false) -> some View {
         let rate = plan[day].map(\.rate) ?? 0
         ZStack {
             switch planState(day) {
             case .done:
-                Circle().fill(AppTheme.teal).frame(width: 8, height: 8)
+                Circle().fill(selected ? AppTheme.signal : AppTheme.teal).frame(width: 7, height: 7)
             case .partial:
                 ZStack {
-                    Circle().stroke(AppTheme.border, lineWidth: 2)
+                    Circle().stroke(selected ? AppTheme.background.opacity(0.35) : AppTheme.border, lineWidth: 2)
                     Circle().trim(from: 0, to: rate)
-                        .stroke(AppTheme.teal, style: StrokeStyle(lineWidth: 2, lineCap: .round))
+                        .stroke(selected ? AppTheme.signal : AppTheme.teal, style: StrokeStyle(lineWidth: 2, lineCap: .butt))
                         .rotationEffect(.degrees(-90))
                 }
-                .frame(width: 10, height: 10)
+                .frame(width: 9, height: 9)
             case .zero:
                 Circle().fill(AppTheme.warmSoft)
-                    .overlay(Circle().stroke(AppTheme.warm, lineWidth: 2))
-                    .frame(width: 8, height: 8)
+                    .overlay(Circle().stroke(AppTheme.warm, lineWidth: 1.5))
+                    .frame(width: 7, height: 7)
             case .none:
-                Circle().fill(AppTheme.border.opacity(0.6)).frame(width: 4, height: 4)
-            }
-            if day == DateFormatting.todayYmd() {
-                Circle().stroke(AppTheme.border, lineWidth: 1).frame(width: 16, height: 16)
+                Circle().fill(selected ? AppTheme.background.opacity(0.35) : AppTheme.border.opacity(0.6)).frame(width: 4, height: 4)
             }
         }
-        .frame(height: 16)
+        .frame(height: 12)
     }
 
     @ViewBuilder private var sessionActions: some View {
@@ -500,7 +593,8 @@ struct TodayView: View {
     /// non-contiguous in sortOrder still renders a single section header
     /// (walking the sorted list and breaking on change emitted duplicates).
     private var groupedItems: [(category: String, items: [SessionItem])] {
-        let sorted = items.sorted { $0.sortOrder < $1.sortOrder }
+        let filtered = pendingOnly ? items.filter { !$0.completed } : items
+        let sorted = filtered.sorted { $0.sortOrder < $1.sortOrder }
         var order: [String] = []
         var buckets: [String: [SessionItem]] = [:]
         for item in sorted {
@@ -559,6 +653,9 @@ struct TodayView: View {
                     completed: max(0, dayPlan.completed + (completed ? 1 : -1)),
                     total: dayPlan.total
                 )
+            }
+            if completed && restTimerOpen {
+                restTimerTrigger += 1
             }
             completionTick &+= 1
         } catch {
