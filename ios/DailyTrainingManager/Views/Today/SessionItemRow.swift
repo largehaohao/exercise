@@ -117,12 +117,26 @@ struct SessionItemRow: View {
                     .disabled(mutatingDisabled)
                     .submitLabel(.done)
                     .overlay(alignment: .trailing) {
-                        if savedCue {
-                            Text("已保存")
-                                .font(.caption2.monospaced())
-                                .foregroundStyle(AppTheme.teal)
-                                .padding(.trailing, 12)
+                        HStack(spacing: 6) {
+                            if savedCue {
+                                Text("已保存")
+                                    .font(.caption2.monospaced())
+                                    .foregroundStyle(AppTheme.teal)
+                            }
+                            if noteFocused && !note.isEmpty && !mutatingDisabled {
+                                Button {
+                                    note = ""
+                                    commit()
+                                } label: {
+                                    Image(systemName: "xmark.circle.fill")
+                                        .font(.caption)
+                                        .foregroundStyle(AppTheme.muted)
+                                }
+                                .buttonStyle(.plain)
+                                .accessibilityLabel("清空备注")
+                            }
                         }
+                        .padding(.trailing, 10)
                     }
                     .onSubmit {
                         commit()

@@ -120,9 +120,12 @@ struct TemplatePanelView: View {
                     NavigationLink(value: WorkoutTemplateNav(id: template.persistentModelID)) {
                         templateRowLabel(template)
                     }
+                    .listRowBackground(AppTheme.surface)
                 }
             }
         }
+        .scrollContentBackground(.hidden)
+        .sportCanvas()
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) {
                 Button {
@@ -315,10 +318,13 @@ struct TemplateDetailView: View {
                 Section("\(group.label)（\(group.items.count)）") {
                     ForEach(group.items, id: \.self) { item in
                         Text(item.nameSnapshot)
+                            .listRowBackground(AppTheme.surface)
                     }
                 }
             }
         }
+        .scrollContentBackground(.hidden)
+        .sportCanvas()
         .navigationTitle(template.name)
     }
 }

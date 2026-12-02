@@ -22,6 +22,7 @@ function formatMonthHeading(monthKey: string): string {
 export function SessionHistoryList(props: {
   rows: SessionProgressRow[]
   onOpenDate: (date: string) => void
+  onCopyToToday?: (date: string) => void
   onDelete: (sessionId: number, date: string) => void
 }) {
   if (props.rows.length === 0) {
@@ -104,6 +105,17 @@ export function SessionHistoryList(props: {
                         <Icon name="chevronRight" size={16} />
                       </span>
                     </button>
+                    {props.onCopyToToday ? (
+                      <button
+                        type="button"
+                        className="icon-button history-copy-btn"
+                        onClick={() => props.onCopyToToday?.(date)}
+                        aria-label={`复制 ${formatYmdLong(date)} 到今天`}
+                        title="复制到今天"
+                      >
+                        <Icon name="library" size={15} />
+                      </button>
+                    ) : null}
                     <button
                       type="button"
                       className="icon-button icon-button-danger"

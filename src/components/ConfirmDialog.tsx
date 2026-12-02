@@ -26,7 +26,7 @@ export function ConfirmDialog(props: {
     >
       <div
         ref={modalRef}
-        className="modal"
+        className="modal confirm-modal"
         role="dialog"
         aria-modal="true"
         aria-labelledby={titleId}

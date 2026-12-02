@@ -24,6 +24,7 @@ export function TemplatePanel(props: {
   const [selectedIds, setSelectedIds] = useState<Set<number>>(new Set())
   const [pendingDelete, setPendingDelete] = useState<Template | null>(null)
   const [search, setSearch] = useState('')
+  const [templateSearch, setTemplateSearch] = useState('')
   const [notice, setNotice] = useState<string | null>(null)
   const run = useMutation()
 
@@ -234,11 +235,29 @@ export function TemplatePanel(props: {
           </button>
         </div>
 
+        {templates.length >= 4 ? (
+          <SearchField
+            className="template-list-search"
+            value={templateSearch}
+            placeholder="搜索模板"
+            label="搜索模板"
+            onChange={setTemplateSearch}
+          />
+        ) : null}
+
         {templates.length === 0 ? (
           <p className="library-hint">共 0 个模板</p>
         ) : (
           <ul className="library-category-list">
-            {templates.map((template) => {
+            {templates
+              .filter((t) =>
+                templateSearch.trim()
+                  ? t.name
+                      .toLocaleLowerCase('zh-CN')
+                      .includes(templateSearch.trim().toLocaleLowerCase('zh-CN'))
+                  : true,
+              )
+              .map((template) => {
               const selected =
                 (!isEditing && selectedId === template.id) ||
                 (isEditing && editing?.id === template.id)
@@ -263,7 +282,15 @@ export function TemplatePanel(props: {
         )}
       </aside>
 
-      <section className="library-exercises">
+      <section
+        className="library-exercises"
+        onKeyDown={(e) => {
+          if (isEditing && (e.metaKey || e.ctrlKey) && e.key === 'Enter' && name.trim() && selectedIds.size > 0 && !props.mutatingDisabled) {
+            e.preventDefault()
+            void save()
+          }
+        }}
+      >
         {isEditing ? (
           <>
             <div className="library-panel-header">

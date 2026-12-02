@@ -28,6 +28,7 @@ export function ExercisePanel(props: {
   const [editNote, setEditNote] = useState('')
   const [pendingDeleteId, setPendingDeleteId] = useState<number | null>(null)
   const [search, setSearch] = useState('')
+  const [activeGroup, setActiveGroup] = useState<string>('ALL')
   const [addedTodayIds, setAddedTodayIds] = useState<Set<number>>(new Set())
   const [historyTarget, setHistoryTarget] = useState<{ id: number; name: string } | null>(null)
   const run = useMutation()
@@ -36,6 +37,7 @@ export function ExercisePanel(props: {
   // the new one for no visible reason.
   useEffect(() => {
     setSearch('')
+    setActiveGroup('ALL')
   }, [props.categoryId])
 
   const existingGroups = useMemo(
@@ -45,17 +47,19 @@ export function ExercisePanel(props: {
   )
 
   const query = search.trim().toLocaleLowerCase('zh-CN')
-  const visible = useMemo(
-    () =>
-      query
-        ? props.exercises.filter(
-            (ex) =>
-              ex.name.toLocaleLowerCase('zh-CN').includes(query) ||
-              ex.groupLabel.toLocaleLowerCase('zh-CN').includes(query),
-          )
-        : props.exercises,
-    [props.exercises, query],
-  )
+  const visible = useMemo(() => {
+    const byGroup =
+      activeGroup === 'ALL'
+        ? props.exercises
+        : props.exercises.filter((ex) => ex.groupLabel === activeGroup)
+    return query
+      ? byGroup.filter(
+          (ex) =>
+            ex.name.toLocaleLowerCase('zh-CN').includes(query) ||
+            ex.groupLabel.toLocaleLowerCase('zh-CN').includes(query),
+        )
+      : byGroup
+  }, [props.exercises, query, activeGroup])
 
   const groups = useMemo(() => {
     const map = new Map<string, Exercise[]>()
@@ -127,6 +131,22 @@ export function ExercisePanel(props: {
     setAddedTodayIds((prev) => new Set(prev).add(exerciseId))
   }
 
+  async function handleQuickAddGroupToToday(groupExercises: Exercise[]) {
+    if (props.mutatingDisabled) return
+    const ids = groupExercises.map((ex) => ex.id!).filter((id) => id != null)
+    if (ids.length === 0) return
+    const res = await run(async () => {
+      const session = await sessionsRepo.getOrCreateSession(props.db, todayYmd())
+      return sessionsRepo.addExercisesToSession(props.db, session.id!, ids)
+    }, '整组加入今日训练')
+    if (!res.ok) return
+    setAddedTodayIds((prev) => {
+      const next = new Set(prev)
+      for (const id of ids) next.add(id)
+      return next
+    })
+  }
+
   async function confirmDelete() {
     if (pendingDeleteId == null || props.mutatingDisabled) return
     const res = await run(
@@ -181,6 +201,30 @@ export function ExercisePanel(props: {
           label="搜索动作"
           onChange={setSearch}
         />
+      ) : null}
+
+      {existingGroups.length >= 2 ? (
+        <div className="library-group-pills" role="group" aria-label="按分组筛选">
+          <button
+            type="button"
+            className={activeGroup === 'ALL' ? 'filter-pill is-active' : 'filter-pill'}
+            aria-pressed={activeGroup === 'ALL'}
+            onClick={() => setActiveGroup('ALL')}
+          >
+            全部
+          </button>
+          {existingGroups.map((g) => (
+            <button
+              key={g}
+              type="button"
+              className={activeGroup === g ? 'filter-pill is-active' : 'filter-pill'}
+              aria-pressed={activeGroup === g}
+              onClick={() => setActiveGroup(g)}
+            >
+              {g}
+            </button>
+          ))}
+        </div>
       ) : null}
 
       {adding ? (
@@ -262,8 +306,20 @@ export function ExercisePanel(props: {
           )
           return (
             <section key={label} className="pick-group">
-              <h3>{label}</h3>
-              <span className="exercise-group-count">{list.length} 项</span>
+              <div className="pick-group-head">
+                <div className="pick-group-title-wrap">
+                  <h3>{label}</h3>
+                  <span className="exercise-group-count">{list.length} 项</span>
+                </div>
+                <button
+                  type="button"
+                  className="pick-group-toggle"
+                  disabled={props.mutatingDisabled || sortedList.every((ex) => ex.id != null && addedTodayIds.has(ex.id))}
+                  onClick={() => void handleQuickAddGroupToToday(sortedList)}
+                >
+                  {sortedList.every((ex) => ex.id != null && addedTodayIds.has(ex.id)) ? '本组已加' : '+ 整组加今日'}
+                </button>
+              </div>
               <ul className="library-exercise-list">
                 {sortedList.map((ex) => {
                   const addedToday = ex.id != null && addedTodayIds.has(ex.id)

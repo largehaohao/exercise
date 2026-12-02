@@ -22,9 +22,13 @@ struct ExerciseEditSheet: View {
                     TextField("分组标签", text: $groupLabel)
                     TextField("备注（可选）", text: $note)
                 }
+                .listRowBackground(AppTheme.surface)
             }
+            .scrollContentBackground(.hidden)
+            .sportCanvas()
             .navigationTitle(title)
             .navigationBarTitleDisplayMode(.inline)
+            .tint(AppTheme.teal)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
                     Button("取消") { dismiss() }
@@ -52,9 +56,13 @@ struct CategoryRenameSheet: View {
         NavigationStack {
             Form {
                 TextField("分类名称", text: $name)
+                    .listRowBackground(AppTheme.surface)
             }
+            .scrollContentBackground(.hidden)
+            .sportCanvas()
             .navigationTitle("重命名分类")
             .navigationBarTitleDisplayMode(.inline)
+            .tint(AppTheme.teal)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
                     Button("取消") { dismiss() }

@@ -12,7 +12,8 @@ import {
   recentProgress,
 } from '../db/stats'
 import * as sessionsRepo from '../db/sessionsRepo'
-import { shiftYmd } from '../lib/dates'
+import * as templatesRepo from '../db/templatesRepo'
+import { shiftYmd, todayYmd } from '../lib/dates'
 import { useMutation } from '../lib/errors'
 
 export function HistoryView(props: {
@@ -119,6 +120,20 @@ export function HistoryView(props: {
     link.download = `training-history-${props.asOfDate}.csv`
     link.click()
     URL.revokeObjectURL(url)
+  }
+
+  async function handleCopyToToday(sourceDate: string) {
+    const target = todayYmd()
+    if (sourceDate === target) {
+      props.onOpenDate(target)
+      return
+    }
+    const res = await run(
+      () => templatesRepo.copySessionToDate(db, sourceDate, target, 'append'),
+      '复制到今日训练',
+      (v) => (v.added > 0 ? `已复制 ${v.added} 个动作到今日训练` : '今日训练已包含这些动作'),
+    )
+    if (res.ok) props.onOpenDate(target)
   }
 
   async function confirmDelete() {
@@ -243,6 +258,7 @@ export function HistoryView(props: {
             <SessionHistoryList
               rows={filteredRows}
               onOpenDate={props.onOpenDate}
+              onCopyToToday={(date) => void handleCopyToToday(date)}
               onDelete={(id, date) => setPendingDelete({ id, date })}
             />
           )}

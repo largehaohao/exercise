@@ -81,14 +81,21 @@ struct AddFromLibrarySheet: View {
                 } label: {
                     CategoryPickerRow(category: category)
                 }
+                .listRowBackground(AppTheme.surface)
             }
+            .scrollContentBackground(.hidden)
+            .sportCanvas()
         }
     }
 
     private var exerciseList: some View {
         List {
             ForEach(grouped, id: \.label) { group in
-                Section(group.label) {
+                let groupSelectable = group.items
+                    .filter { !existingExerciseIDs.contains($0.persistentModelID) }
+                    .map(\.persistentModelID)
+                let groupAllSelected = !groupSelectable.isEmpty && groupSelectable.allSatisfy { selectedIDs.contains($0) }
+                Section {
                     ForEach(group.items, id: \.persistentModelID) { exercise in
                         ExercisePickerRow(
                             exercise: exercise,
@@ -96,6 +103,24 @@ struct AddFromLibrarySheet: View {
                             isDisabled: existingExerciseIDs.contains(exercise.persistentModelID),
                             onToggle: { toggle(exercise) }
                         )
+                        .listRowBackground(AppTheme.surface)
+                    }
+                } header: {
+                    HStack {
+                        Text(group.label)
+                        Spacer()
+                        if !groupSelectable.isEmpty {
+                            Button(groupAllSelected ? "取消本组" : "本组全选") {
+                                if groupAllSelected {
+                                    for id in groupSelectable { selectedIDs.remove(id) }
+                                } else {
+                                    for id in groupSelectable { selectedIDs.insert(id) }
+                                }
+                            }
+                            .font(.caption2.weight(.semibold))
+                            .foregroundStyle(AppTheme.teal)
+                            .disabled(appState.mutatingDisabled)
+                        }
                     }
                 }
             }
@@ -106,6 +131,8 @@ struct AddFromLibrarySheet: View {
                     .listRowBackground(Color.clear)
             }
         }
+        .scrollContentBackground(.hidden)
+        .sportCanvas()
         .searchable(text: $search, prompt: "搜索动作")
         .toolbar { exerciseToolbar }
     }

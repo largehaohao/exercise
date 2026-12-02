@@ -27,6 +27,8 @@ export function RecentProgressChart(props: {
   const plannedTotal = props.points.reduce((sum, p) => sum + p.planned, 0)
   const completedTotal = props.points.reduce((sum, p) => sum + p.completed, 0)
   const trainedDays = props.points.filter((p) => p.planned > 0).length
+  const avgCompleted = trainedDays > 0 ? completedTotal / trainedDays : 0
+  const avgPctHeight = Math.min(100, Math.round((avgCompleted / maxPlanned) * 100))
 
   return (
     <section
@@ -87,6 +89,15 @@ export function RecentProgressChart(props: {
           <span className="recent-progress-gridline" aria-hidden="true" />
           <span className="recent-progress-gridline" aria-hidden="true" />
           <span className="recent-progress-gridline" aria-hidden="true" />
+          {trainedDays > 0 && avgCompleted > 0 ? (
+            <span
+              className="recent-progress-avg-line"
+              aria-hidden="true"
+              style={{ bottom: `${avgPctHeight}%` }}
+            >
+              <em>均 {avgCompleted.toFixed(1)}</em>
+            </span>
+          ) : null}
           <div
             className="recent-progress-bars"
             style={{

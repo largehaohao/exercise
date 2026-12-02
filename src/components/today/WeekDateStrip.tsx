@@ -74,6 +74,15 @@ export function WeekDateStrip(props: {
             ) : null}
           </h2>
           <div className="week-step-group">
+            {!dates.includes(today) ? (
+              <button
+                type="button"
+                className="week-this-btn"
+                onClick={() => props.onDateChange(today)}
+              >
+                回本周
+              </button>
+            ) : null}
             <button
               type="button"
               className="week-step-btn"

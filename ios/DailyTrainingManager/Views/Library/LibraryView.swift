@@ -57,6 +57,14 @@ struct ExerciseLibraryView: View {
 
     var body: some View {
         List {
+                Section {
+                    let totalEx = categories.reduce(0) { $0 + $1.exercises.count }
+                    Text("\(categories.count) 个分类 · \(totalEx) 个动作")
+                        .font(.caption.monospaced())
+                        .foregroundStyle(AppTheme.muted)
+                        .listRowBackground(Color.clear)
+                        .listRowInsets(EdgeInsets(top: 0, leading: 4, bottom: 0, trailing: 4))
+                }
                 ForEach(categories, id: \.persistentModelID) { category in
                     NavigationLink {
                         ExerciseListView(category: category)
@@ -265,6 +273,14 @@ struct ExerciseListView: View {
                         }
                         .disabled(appState.mutatingDisabled)
                         .listRowBackground(AppTheme.surface)
+                        .swipeActions(edge: .leading) {
+                            Button {
+                                quickAddToToday(exercise)
+                            } label: {
+                                Label("加入今日", systemImage: "plus")
+                            }
+                            .tint(AppTheme.teal)
+                        }
                         .swipeActions {
                             Button("编辑") { startEdit(exercise) }
                             Button("删除", role: .destructive) {
@@ -372,6 +388,17 @@ struct ExerciseListView: View {
                 groupLabel: editGroup,
                 note: editNote.nilIfEmpty
             )
+        } catch {
+            errorMessage = error.localizedDescription
+        }
+    }
+
+    private func quickAddToToday(_ exercise: Exercise) {
+        guard !appState.mutatingDisabled else { return }
+        do {
+            let today = DateFormatting.todayYmd()
+            let session = try SessionsRepository.getOrCreate(context: context, date: today)
+            _ = try SessionsRepository.addExercises(context: context, session: session, exercises: [exercise])
         } catch {
             errorMessage = error.localizedDescription
         }

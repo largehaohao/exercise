@@ -169,6 +169,16 @@ export function RestTimerBar(props: {
         <div className="rest-timer-controls">
           <button
             type="button"
+            disabled={remaining <= 5}
+            onClick={() => {
+              setRemaining((r) => Math.max(5, r - 15))
+              doneRef.current = false
+            }}
+          >
+            -15s
+          </button>
+          <button
+            type="button"
             onClick={() => {
               setRemaining((r) => r + 15)
               setDuration((d) => Math.max(d, remaining + 15))

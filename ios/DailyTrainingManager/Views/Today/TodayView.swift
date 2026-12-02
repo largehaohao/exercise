@@ -28,6 +28,7 @@ struct TodayView: View {
     @State private var pendingOnly = false
     @State private var restTimerOpen = false
     @State private var restTimerTrigger = 0
+    @State private var focusMode = false
 
     private var progress: SessionProgress {
         _ = completionTick // recompute when a completion toggles
@@ -40,17 +41,49 @@ struct TodayView: View {
             List {
                 Section {
                     VStack(alignment: .leading, spacing: 18) {
-                        Text(editorialMetaLine)
-                            .font(.caption.monospaced())
-                            .foregroundStyle(AppTheme.muted)
-                        TrainingProgressCard(
-                            completed: progress.completed,
-                            total: progress.total,
-                            hint: progressHint,
-                            groups: groupProgress
-                        )
-                        dateNavigation
-                        if !dynamicTypeSize.isAccessibilitySize { weekStrip }
+                        if focusMode {
+                            HStack {
+                                Text("专注训练 · \(progress.completed)/\(progress.total)")
+                                    .font(.caption.monospaced().weight(.bold))
+                                    .foregroundStyle(AppTheme.ink)
+                                Spacer()
+                                Button("退出专注") {
+                                    focusMode = false
+                                }
+                                .font(.caption.weight(.bold))
+                                .padding(.horizontal, 10)
+                                .padding(.vertical, 5)
+                                .foregroundStyle(AppTheme.background)
+                                .background(AppTheme.ink, in: Capsule())
+                                .buttonStyle(.plain)
+                            }
+                            .padding(.horizontal, 12)
+                            .padding(.vertical, 10)
+                            .surfaceCard(topRule: AppTheme.teal)
+                        } else {
+                            Text(editorialMetaLine)
+                                .font(.caption.monospaced())
+                                .foregroundStyle(AppTheme.muted)
+                            TrainingProgressCard(
+                                completed: progress.completed,
+                                total: progress.total,
+                                hint: progressHint,
+                                groups: groupProgress
+                            )
+                            if progress.total > 0 && progress.completed >= progress.total {
+                                ShareLink(item: workoutShareText) {
+                                    Label("分享今日训练战报", systemImage: "square.and.arrow.up")
+                                        .font(.caption.weight(.bold))
+                                        .frame(maxWidth: .infinity)
+                                        .padding(.vertical, 10)
+                                        .foregroundStyle(AppTheme.onAccent)
+                                        .background(AppTheme.teal, in: RoundedRectangle(cornerRadius: AppTheme.inputRadius))
+                                }
+                                .buttonStyle(.plain)
+                            }
+                            dateNavigation
+                            if !dynamicTypeSize.isAccessibilitySize { weekStrip }
+                        }
                         if !items.isEmpty { filterBar }
                     }
                     .listRowInsets(EdgeInsets(top: 8, leading: 0, bottom: 8, trailing: 0))
@@ -147,6 +180,9 @@ struct TodayView: View {
                         .accessibilityLabel(restTimerOpen ? "关闭组间计时器" : "开启组间计时器")
                         EditButton().disabled(appState.mutatingDisabled)
                         Menu {
+                            Button(focusMode ? "退出专注模式" : "专注训练模式", systemImage: focusMode ? "arrow.down.right.and.arrow.up.left" : "viewfinder") {
+                                focusMode.toggle()
+                            }
                             Button(selecting ? "完成选择" : "批量选择", systemImage: "checklist") {
                                 selecting.toggle()
                                 if !selecting { selectedIDs.removeAll() }
@@ -354,13 +390,37 @@ struct TodayView: View {
             .buttonStyle(.plain)
     }
 
+    private var workoutShareText: String {
+        let lines = items.map { item -> String in
+            if let note = item.note, !note.isEmpty {
+                return "✓ \(item.name) · \(note)"
+            }
+            return "✓ \(item.name)"
+        }
+        return (["\(date) 训练完成 (\(progress.completed)/\(progress.total))"] + lines).joined(separator: "\n")
+    }
+
     private var weekStrip: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            HStack(alignment: .center) {
+        let weekTrained = weekDates.filter { (plan[$0]?.total ?? 0) > 0 }.count
+        let weekFull = weekDates.filter {
+            guard let p = plan[$0] else { return false }
+            return p.total > 0 && p.completed >= p.total
+        }.count
+        return VStack(alignment: .leading, spacing: 8) {
+            HStack(alignment: .center, spacing: 6) {
                 Text("本周").font(.subheadline.weight(.bold))
                 Text("\(DateFormatting.formatYmdShort(weekDates[0])) – \(DateFormatting.formatYmdShort(weekDates[6]))")
                     .font(.caption.monospacedDigit())
                     .foregroundStyle(AppTheme.muted)
+                if weekTrained > 0 {
+                    Text("\(weekTrained)天" + (weekFull > 0 ? "·\(weekFull)满" : ""))
+                        .font(.caption2.monospaced().weight(.semibold))
+                        .padding(.horizontal, 6)
+                        .padding(.vertical, 2)
+                        .foregroundStyle(AppTheme.muted)
+                        .background(AppTheme.surface, in: Capsule())
+                        .overlay(Capsule().stroke(AppTheme.border, lineWidth: 1))
+                }
                 Spacer(minLength: 0)
                 HStack(spacing: 6) {
                     Button { date = DateFormatting.shiftYmd(date, days: -7) } label: {
@@ -557,18 +617,26 @@ struct TodayView: View {
 
     @ViewBuilder
     private func sectionHeader(for group: (category: String, items: [SessionItem])) -> some View {
-        if selecting {
-            HStack {
-                Text(group.category)
-                Spacer()
+        let done = group.items.filter(\.completed).count
+        let allDone = !group.items.isEmpty && done == group.items.count
+        HStack {
+            Text(group.category)
+            Spacer()
+            if selecting {
                 Button(categoryAllSelected(group) ? "取消全选" : "全选") {
                     toggleCategory(group, selected: !categoryAllSelected(group))
                 }
                 .font(.caption)
                 .disabled(appState.mutatingDisabled)
+            } else {
+                Text("\(done)/\(group.items.count)")
+                    .font(.caption2.monospaced().weight(.bold))
+                    .padding(.horizontal, 7)
+                    .padding(.vertical, 2)
+                    .foregroundStyle(allDone ? AppTheme.teal : AppTheme.muted)
+                    .background(allDone ? AppTheme.tealSoft : AppTheme.surface, in: Capsule())
+                    .overlay(Capsule().stroke(allDone ? AppTheme.teal : AppTheme.border, lineWidth: 1))
             }
-        } else {
-            Text(group.category)
         }
     }
 

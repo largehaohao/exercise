@@ -3730,3 +3730,144 @@ input[type='checkbox']:not(:disabled)::before {
     border: 1px solid CanvasText;
   }
 }
+
+/* ════════════════════════════════════════════════════════════════════════
+   20-Iteration Polish Layer (Web Iterations 1–10)
+   - Week quick-return pill, Library group filter pills, Chart average line
+   - History quick-copy hover action, ConfirmDialog danger rule, Command groups
+   - Editorial thin scrollbars, crisp focus rings, & clean @media print sheet
+   ════════════════════════════════════════════════════════════════════════ */
+
+.week-this-btn {
+  min-height: 1.7rem;
+  padding: 0 0.5rem;
+  border: 1px solid var(--accent);
+  border-radius: var(--radius-input);
+  background: var(--accent-soft);
+  color: var(--accent);
+  font-size: 0.68rem;
+  font-weight: 700;
+}
+
+.library-group-pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-bottom: var(--space-sm);
+}
+
+.pick-group-title-wrap {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 8px;
+}
+
+.template-list-search {
+  margin-bottom: var(--space-xs);
+}
+
+.recent-progress-avg-line {
+  position: absolute;
+  left: 0;
+  right: 0;
+  z-index: 4;
+  border-top: 1.5px dashed var(--accent);
+  pointer-events: none;
+}
+
+.recent-progress-avg-line em {
+  position: absolute;
+  right: 2px;
+  bottom: 3px;
+  padding: 0 4px;
+  border-radius: 2px;
+  background: var(--surface);
+  color: var(--accent);
+  font-family: var(--font-mono);
+  font-style: normal;
+  font-size: 0.62rem;
+  font-weight: 700;
+}
+
+.confirm-modal {
+  border-top: 2px solid var(--danger) !important;
+}
+
+.error-banner {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+}
+
+.command-group-label {
+  padding: 6px 10px 4px;
+  font-family: var(--font-mono);
+  font-size: 0.64rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--text-muted);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .session-history-item .history-copy-btn {
+    opacity: 0;
+    transition: opacity var(--dur-micro) var(--ease-out);
+  }
+  .session-history-item:hover .history-copy-btn,
+  .session-history-item:focus-within .history-copy-btn {
+    opacity: 1;
+  }
+}
+
+/* ── Editorial thin scrollbars & sharp focus ring ────────────────────── */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+::-webkit-scrollbar-thumb {
+  background: var(--border);
+  border-radius: 3px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: var(--text-muted);
+}
+
+:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+/* ── Clean printable workout sheet ───────────────────────────────────── */
+@media print {
+  .sidebar,
+  .main-header,
+  .today-toolbar,
+  .week-block,
+  .session-filter-bar,
+  .rest-timer-bar,
+  .today-dev-footer,
+  .item-delete,
+  .item-history-btn,
+  .drag-handle,
+  .poster-actions {
+    display: none !important;
+  }
+  body,
+  .main,
+  .session-list.sortable,
+  .today-progress-card {
+    background: #ffffff !important;
+    color: #111110 !important;
+    border-color: #cccccc !important;
+    box-shadow: none !important;
+  }
+  .page-content {
+    width: 100% !important;
+    max-width: none !important;
+  }
+}

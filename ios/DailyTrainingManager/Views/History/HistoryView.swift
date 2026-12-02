@@ -41,6 +41,21 @@ struct HistoryView: View {
         return count
     }
 
+    private var bestStreakDays: Int {
+        let sorted = Array(Set(rows.filter { $0.completed > 0 }.map { $0.session.date })).sorted()
+        var best = 0
+        var current = 0
+        for i in sorted.indices {
+            if i > 0 && DateFormatting.shiftYmd(sorted[i - 1], days: 1) == sorted[i] {
+                current += 1
+            } else {
+                current = 1
+            }
+            if current > best { best = current }
+        }
+        return best
+    }
+
     private var chartPoints: [RecentProgressPoint] {
         StatsService.recentProgress(from: rows, asOfDate: DateFormatting.todayYmd())
     }
@@ -61,6 +76,15 @@ struct HistoryView: View {
                                 .foregroundStyle(AppTheme.onAccent)
                                 .background(AppTheme.teal, in: RoundedRectangle(cornerRadius: 2))
                         }
+                        if bestStreakDays > streakDays && bestStreakDays >= 2 {
+                            Text("BEST \(bestStreakDays)D")
+                                .font(.system(size: 10, weight: .bold, design: .monospaced))
+                                .padding(.horizontal, 6)
+                                .padding(.vertical, 2)
+                                .foregroundStyle(AppTheme.muted)
+                                .background(AppTheme.surface, in: RoundedRectangle(cornerRadius: 2))
+                                .overlay(RoundedRectangle(cornerRadius: 2).stroke(AppTheme.border, lineWidth: 1))
+                        }
                     }
 
                     StatsCardsView(stats: stats)
@@ -75,6 +99,7 @@ struct HistoryView: View {
                         )
                     } else {
                         RecentProgressChartView(points: chartPoints)
+                        TrainingHeatmapView(rows: rows, asOfDate: DateFormatting.todayYmd(), onSelectDate: onOpenDate)
 
                         VStack(alignment: .leading, spacing: 10) {
                             HStack {
@@ -435,5 +460,83 @@ struct SessionHistoryRow: View {
             Button("删除", role: .destructive, action: onDelete)
                 .disabled(mutatingDisabled)
         }
+    }
+}
+
+/// Compact 12-week training density heatmap mirroring the web TrainingHeatmap.
+struct TrainingHeatmapView: View {
+    let rows: [SessionProgressRow]
+    let asOfDate: String
+    let onSelectDate: (String) -> Void
+
+    private let weeks = 12
+
+    private var gridData: (columns: [[(date: String, row: SessionProgressRow?, future: Bool)]], active: Int, full: Int) {
+        let byDate = Dictionary(uniqueKeysWithValues: rows.map { ($0.session.date, $0) })
+        let todayDate = DateFormatting.date(fromYmd: asOfDate) ?? .now
+        let endWeekday = (Calendar.current.component(.weekday, from: todayDate) + 5) % 7
+        let start = DateFormatting.shiftYmd(asOfDate, days: -endWeekday - (weeks - 1) * 7)
+
+        var cols: [[(date: String, row: SessionProgressRow?, future: Bool)]] = []
+        var active = 0
+        var full = 0
+        for w in 0..<weeks {
+            var col: [(date: String, row: SessionProgressRow?, future: Bool)] = []
+            for d in 0..<7 {
+                let ymd = DateFormatting.shiftYmd(start, days: w * 7 + d)
+                let future = ymd > asOfDate
+                let row = future ? nil : byDate[ymd]
+                if let row, row.total > 0 {
+                    active += 1
+                    if row.completed >= row.total { full += 1 }
+                }
+                col.append((ymd, row, future))
+            }
+            cols.append(col)
+        }
+        return (cols, active, full)
+    }
+
+    var body: some View {
+        let data = gridData
+        VStack(alignment: .leading, spacing: 10) {
+            HStack(alignment: .firstTextBaseline) {
+                Text("近 12 周训练热力图")
+                    .font(.headline)
+                Spacer()
+                Text("训练 \(data.active) 天 · 满勤 \(data.full) 天")
+                    .font(.caption2.monospacedDigit())
+                    .foregroundStyle(AppTheme.muted)
+            }
+            HStack(spacing: 4) {
+                ForEach(0..<data.columns.count, id: \.self) { w in
+                    VStack(spacing: 4) {
+                        ForEach(0..<data.columns[w].count, id: \.self) { d in
+                            let cell = data.columns[w][d]
+                            Button {
+                                if !cell.future { onSelectDate(cell.date) }
+                            } label: {
+                                RoundedRectangle(cornerRadius: 2)
+                                    .fill(cellColor(row: cell.row, future: cell.future))
+                                    .aspectRatio(1, contentMode: .fit)
+                            }
+                            .buttonStyle(.plain)
+                            .disabled(cell.future)
+                            .accessibilityLabel("\(DateFormatting.formatYmdShort(cell.date))")
+                        }
+                    }
+                }
+            }
+        }
+        .padding()
+        .surfaceCard(topRule: AppTheme.ink)
+    }
+
+    private func cellColor(row: SessionProgressRow?, future: Bool) -> Color {
+        if future { return Color.clear }
+        guard let row, row.total > 0 else { return AppTheme.raised }
+        if row.completed == 0 { return AppTheme.warmSoft }
+        if row.completed >= row.total { return AppTheme.teal }
+        return row.rate >= 0.5 ? AppTheme.teal.opacity(0.62) : AppTheme.teal.opacity(0.28)
     }
 }

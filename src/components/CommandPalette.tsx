@@ -212,21 +212,29 @@ export function CommandPalette(props: {
             {items.length === 0 ? (
               <li className="command-empty">没有匹配的动作或命令</li>
             ) : (
-              items.map((item, idx) => (
-                <li key={item.id}>
-                  <button
-                    type="button"
-                    role="option"
-                    aria-selected={idx === activeIndex}
-                    className={idx === activeIndex ? 'command-item is-active' : 'command-item'}
-                    onMouseEnter={() => setActiveIndex(idx)}
-                    onClick={() => execute(item)}
-                  >
-                    <span>{item.label}</span>
-                    {item.hint ? <kbd>{item.hint}</kbd> : null}
-                  </button>
-                </li>
-              ))
+              items.map((item, idx) => {
+                const showGroup = idx === 0 || items[idx - 1].group !== item.group
+                return (
+                  <li key={item.id}>
+                    {showGroup ? (
+                      <div className="command-group-label" aria-hidden="true">
+                        {item.group}
+                      </div>
+                    ) : null}
+                    <button
+                      type="button"
+                      role="option"
+                      aria-selected={idx === activeIndex}
+                      className={idx === activeIndex ? 'command-item is-active' : 'command-item'}
+                      onMouseEnter={() => setActiveIndex(idx)}
+                      onClick={() => execute(item)}
+                    >
+                      <span>{item.label}</span>
+                      {item.hint ? <kbd>{item.hint}</kbd> : null}
+                    </button>
+                  </li>
+                )
+              })
             )}
           </ul>
         </div>

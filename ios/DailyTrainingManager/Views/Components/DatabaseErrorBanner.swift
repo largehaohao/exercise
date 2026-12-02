@@ -28,18 +28,20 @@ struct DatabaseErrorBanner: View {
         if let message = appState.dbError {
             HStack(alignment: .top, spacing: 8) {
                 Image(systemName: "exclamationmark.triangle.fill")
-                    .foregroundStyle(.orange)
+                    .foregroundStyle(AppTheme.warm)
                 Text(message)
                     .font(.footnote)
+                    .foregroundStyle(AppTheme.ink)
                     .multilineTextAlignment(.leading)
                 Spacer(minLength: 0)
             }
             .padding(.horizontal, 12)
             .padding(.vertical, 10)
             .frame(maxWidth: .infinity)
-            // Opaque-enough backing since this now overlays live content.
-            .background(.regularMaterial)
-            .background(Color.orange.opacity(0.18))
+            .background(AppTheme.warmSoft)
+            .overlay(alignment: .bottom) {
+                Rectangle().fill(AppTheme.warm).frame(height: 1)
+            }
             .transition(.move(edge: .top).combined(with: .opacity))
         }
     }
