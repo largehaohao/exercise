@@ -135,7 +135,7 @@ export function AppShell(props: {
             </button>
           ))}
         </nav>
-        <div className="sidebar-footnote"><Icon name="check" size={14} /><span>LOCAL-FIRST · OFFLINE READY</span></div>
+        <div className="sidebar-footnote"><Icon name="check" size={14} /><span>本地优先 · 离线可用</span></div>
       </aside>
       <main className="main">
         {props.onOpenAccount ? (

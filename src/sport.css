@@ -3871,3 +3871,967 @@ input[type='checkbox']:not(:disabled)::before {
     max-width: none !important;
   }
 }
+
+/* ════════════════════════════════════════════════════════════════════════
+   10-Round UI/UX Polish Pass · 2026-12-01
+   ════════════════════════════════════════════════════════════════════════ */
+
+/* ── Round 1: Modals, Category Picker & Command Palette ────────────────── */
+.modal-backdrop {
+  background: rgba(5, 6, 5, 0.76);
+  backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(6px);
+}
+
+:root[data-theme='light'] .modal-backdrop {
+  background: rgba(15, 17, 15, 0.45);
+}
+
+.modal,
+.account-modal {
+  background: var(--surface);
+  border: 1px solid color-mix(in srgb, var(--text) 16%, var(--border));
+  border-radius: 16px;
+  box-shadow: 0 28px 72px rgba(0, 0, 0, 0.72), 0 0 0 1px rgba(255, 255, 255, 0.04) inset;
+}
+
+:root[data-theme='light'] .modal,
+:root[data-theme='light'] .account-modal {
+  background: var(--surface);
+  border: 1px solid color-mix(in srgb, var(--text) 14%, var(--border));
+  box-shadow: 0 24px 60px rgba(10, 12, 10, 0.18);
+}
+
+.modal-header {
+  padding: 1.25rem 1.35rem 0.9rem;
+}
+
+.modal-body {
+  padding: 0.75rem 1.35rem 1.15rem;
+}
+
+.modal-actions {
+  padding: 0.9rem 1.35rem 1.15rem;
+  border-top: 1px solid var(--border);
+}
+
+.category-pick-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.category-pick-list button,
+.category-pick-btn {
+  border: 1px solid var(--border) !important;
+  border-radius: 10px !important;
+  background: color-mix(in srgb, var(--surface-muted) 65%, var(--surface)) !important;
+  transition: background var(--dur-micro) var(--ease-out),
+              border-color var(--dur-micro) var(--ease-out),
+              transform var(--dur-micro) var(--ease-out);
+}
+
+.category-pick-list button:hover:not(:disabled),
+.category-pick-btn:hover:not(:disabled) {
+  background: var(--surface-muted) !important;
+  border-color: color-mix(in srgb, var(--accent) 55%, var(--border)) !important;
+  transform: translateX(2px);
+}
+
+.category-pick-count {
+  font-variant-numeric: tabular-nums;
+  color: var(--text-muted);
+}
+
+.command-palette {
+  width: min(36rem, calc(100vw - 1.5rem));
+  border: 1px solid color-mix(in srgb, var(--text) 18%, var(--border));
+  border-radius: 16px;
+  background: var(--surface);
+  box-shadow: 0 28px 72px rgba(0, 0, 0, 0.76);
+  overflow: hidden;
+}
+
+.command-input-row {
+  padding: 0.9rem 1.05rem;
+  border-bottom: 1px solid var(--border);
+}
+
+.command-esc-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 28px;
+  min-width: 36px;
+  padding: 0 4px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  cursor: pointer;
+}
+
+.command-esc-btn:hover kbd {
+  border-color: var(--text-muted);
+  color: var(--text);
+}
+
+.command-list {
+  padding: 8px 8px 12px;
+  max-height: min(62dvh, 27rem);
+  overflow-y: auto;
+}
+
+.command-group-label {
+  padding: 6px 10px 4px;
+  font-size: 0.7rem;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  color: var(--text-muted);
+}
+
+.command-item {
+  border-radius: 10px;
+  min-height: 2.75rem;
+  padding: 0 0.85rem;
+  transition: background var(--dur-micro) var(--ease-out), color var(--dur-micro) var(--ease-out);
+}
+
+.command-item.is-active {
+  background: var(--surface-muted);
+  color: var(--text);
+  box-shadow: inset 3px 0 0 var(--accent);
+}
+
+.command-item.is-active kbd {
+  background: color-mix(in srgb, var(--accent) 16%, transparent);
+  border-color: color-mix(in srgb, var(--accent) 55%, var(--border));
+  color: var(--accent);
+}
+
+:root[data-theme='light'] .command-item.is-active {
+  background: color-mix(in srgb, var(--accent) 12%, var(--surface-muted));
+  color: var(--text);
+  box-shadow: inset 3px 0 0 var(--accent);
+}
+
+:root[data-theme='light'] .command-item.is-active kbd {
+  color: var(--accent-ink, var(--accent));
+}
+
+/* ── Round 2: Library View Overlap Fix & Visual Hierarchy ──────────────── */
+.pick-group-title-wrap {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.pick-group-title-wrap .exercise-group-count {
+  position: static;
+  top: auto;
+  right: auto;
+  display: inline-flex;
+  align-items: center;
+  padding: 1px 7px;
+  border-radius: var(--radius-pill);
+  background: var(--surface-muted);
+  border: 1px solid var(--border);
+  color: var(--text-muted);
+  font-family: var(--font-mono);
+  font-size: 0.68rem;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.45;
+}
+
+.pick-group-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: var(--space-xs);
+}
+
+.pick-group-head h3 {
+  font-size: 0.82rem;
+  font-weight: 700;
+  color: var(--text);
+  letter-spacing: 0.02em;
+}
+
+.pick-group-toggle {
+  flex-shrink: 0;
+  min-height: 1.9rem;
+  padding: 0 0.7rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-pill);
+  background: color-mix(in srgb, var(--surface-muted) 60%, transparent);
+  color: var(--text-muted);
+  font-size: 0.72rem;
+  font-weight: 600;
+  transition: background var(--dur-micro) var(--ease-out),
+              border-color var(--dur-micro) var(--ease-out),
+              color var(--dur-micro) var(--ease-out);
+}
+
+.pick-group-toggle:hover:not(:disabled) {
+  border-color: var(--accent);
+  color: var(--accent);
+  background: var(--accent-soft);
+}
+
+.library-categories,
+.library-exercises,
+.template-list-card,
+.template-detail-card {
+  border-radius: 14px;
+  border: 1px solid var(--border);
+}
+
+.library-tabs {
+  border-radius: 12px;
+  padding: 4px;
+  gap: 4px;
+}
+
+.library-tabs button[role='tab'] {
+  border-radius: 9px;
+}
+
+.library-exercise-list {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.library-exercise-row {
+  border-radius: 10px;
+  padding: 0.55rem 0.75rem;
+  transition: background var(--dur-micro) var(--ease-out);
+}
+
+.library-exercise-row:hover {
+  background: color-mix(in srgb, var(--surface-muted) 72%, transparent);
+}
+
+.category-item {
+  border-radius: 10px;
+  transition: background var(--dur-micro) var(--ease-out), border-color var(--dur-micro) var(--ease-out);
+}
+
+.category-item.is-selected,
+.category-item[aria-current='true'] {
+  border-radius: 10px;
+  box-shadow: inset 3px 0 0 var(--accent), inset 0 0 0 1px color-mix(in srgb, var(--accent) 28%, transparent);
+}
+
+/* ── Round 3: Today Header, Progress Ring, Segmented Bar & Unified Radii ─ */
+.today-progress-card,
+.session-list,
+.today-empty,
+.history-empty-card,
+.chart-card,
+.heatmap-card,
+.stats-card {
+  border-radius: 14px;
+  border: 1px solid var(--border);
+  border-top: 1px solid color-mix(in srgb, var(--text) 14%, var(--border));
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.04);
+}
+
+:root[data-theme='light'] .today-progress-card,
+:root[data-theme='light'] .session-list,
+:root[data-theme='light'] .today-empty,
+:root[data-theme='light'] .history-empty-card,
+:root[data-theme='light'] .chart-card,
+:root[data-theme='light'] .heatmap-card,
+:root[data-theme='light'] .stats-card {
+  border-top-color: var(--border);
+  box-shadow: 0 1px 3px rgba(10, 12, 10, 0.04);
+}
+
+.today-progress-card {
+  padding: 1.25rem 1.35rem;
+  gap: 1.25rem;
+}
+
+.progress-ring {
+  width: 92px;
+  height: 92px;
+  flex: 0 0 92px;
+}
+
+.progress-ring-value,
+.progress-ring > span {
+  display: inline-flex;
+  align-items: baseline;
+  justify-content: center;
+  gap: 1px;
+  font-size: 1.55rem;
+  font-weight: 800;
+  letter-spacing: -0.04em;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+}
+
+.progress-ring small {
+  font-size: 0.72rem;
+  font-weight: 700;
+  margin-left: 1px;
+  color: var(--text-muted);
+}
+
+.today-progress-segments {
+  gap: 4px;
+  margin-block: 0.65rem 0.55rem;
+}
+
+.today-progress-seg-track,
+.today-progress-track {
+  height: 6px;
+  border-radius: var(--radius-pill);
+  overflow: hidden;
+}
+
+.today-progress-legend {
+  gap: 0.4rem 0.85rem;
+  font-size: 0.74rem;
+}
+
+/* Unified athletic button & toolbar radii + signature volt primary CTA */
+.date-step,
+.date-trigger,
+.today-actions button,
+.theme-toggle,
+.top-search-btn,
+.account-trigger,
+.export-csv-btn {
+  border-radius: 10px;
+}
+
+.today-actions .button-primary,
+.library-panel-header .button-primary,
+.modal-actions .button-primary {
+  border-radius: 10px;
+  background: var(--accent);
+  color: var(--on-accent);
+  border: 1px solid transparent;
+  font-weight: 700;
+  transition: background var(--dur-micro) var(--ease-out),
+              transform var(--dur-micro) var(--ease-out),
+              box-shadow var(--dur-micro) var(--ease-out);
+}
+
+.today-actions .button-primary:hover:not(:disabled),
+.library-panel-header .button-primary:hover:not(:disabled),
+.modal-actions .button-primary:hover:not(:disabled) {
+  background: var(--accent-hover, var(--sport-accent-hover));
+  color: var(--on-accent);
+  border-color: transparent;
+  transform: translateY(-1px);
+  box-shadow: 0 6px 18px color-mix(in srgb, var(--accent) 26%, transparent);
+}
+
+.today-actions .button-primary:active:not(:disabled) {
+  transform: translateY(0);
+}
+
+.today-actions button:not(.button-primary) {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  color: var(--text);
+  transition: background var(--dur-micro) var(--ease-out),
+              border-color var(--dur-micro) var(--ease-out);
+}
+
+.today-actions button:not(.button-primary):hover:not(:disabled) {
+  background: var(--surface-muted);
+  border-color: color-mix(in srgb, var(--text) 32%, var(--border));
+}
+
+/* ── Round 4: Week Date Strip Semantics & Empty State Craft ────────────── */
+.week-range {
+  color: var(--text-muted);
+  font-weight: 500;
+}
+
+.week-summary-pill {
+  background: var(--surface-muted);
+  border: 1px solid var(--border);
+  color: var(--text);
+  border-radius: var(--radius-pill);
+  font-weight: 600;
+}
+
+.week-step-btn {
+  border-radius: 8px;
+}
+
+.week-day {
+  border-radius: 12px;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  transition: background var(--dur-micro) var(--ease-out),
+              border-color var(--dur-micro) var(--ease-out),
+              transform var(--dur-micro) var(--ease-out),
+              box-shadow var(--dur-micro) var(--ease-out);
+}
+
+.week-day:hover:not([aria-pressed='true']) {
+  background: var(--surface-muted);
+  border-color: color-mix(in srgb, var(--text) 28%, var(--border));
+  transform: translateY(-1px);
+}
+
+.week-day.is-today:not([aria-pressed='true']) {
+  border-color: color-mix(in srgb, var(--accent) 48%, var(--border));
+}
+
+.week-day.is-today:not([aria-pressed='true']) > span:first-child {
+  color: var(--accent);
+  font-weight: 700;
+}
+
+.week-day[aria-pressed='true'] {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--on-accent);
+  box-shadow: 0 8px 22px color-mix(in srgb, var(--accent) 20%, transparent);
+}
+
+.week-day[aria-pressed='true'] > span:first-child,
+.week-day[aria-pressed='true'] strong {
+  color: var(--on-accent);
+}
+
+/* Restore truthful semantic marker on selected day */
+.week-day[aria-pressed='true'].plan-none .week-day-marker {
+  background: transparent;
+  border: 0;
+  opacity: 0;
+}
+
+.week-day[aria-pressed='true'].plan-done .week-day-marker {
+  background: var(--on-accent);
+  border: 0;
+  opacity: 1;
+}
+
+.week-day[aria-pressed='true'].plan-partial .week-day-marker {
+  background: conic-gradient(
+    var(--on-accent) var(--plan, 0%),
+    color-mix(in srgb, var(--on-accent) 24%, transparent) 0
+  );
+  border: 0;
+  opacity: 1;
+}
+
+.week-day[aria-pressed='true'].plan-zero .week-day-marker {
+  background: transparent;
+  border: 1.5px solid var(--on-accent);
+  opacity: 1;
+}
+
+/* Empty State Typography & Step Rhythm */
+.today-empty {
+  padding: 2.75rem 1.75rem;
+}
+
+.today-empty > p {
+  max-width: 30rem;
+  text-wrap: balance;
+  color: var(--text-muted);
+}
+
+.today-empty-icon {
+  border-radius: 14px;
+}
+
+.empty-steps li {
+  border-radius: 10px;
+  border: 1px solid var(--border);
+  background: color-mix(in srgb, var(--surface-muted) 65%, var(--surface));
+  color: var(--text);
+  padding: 0.45rem 0.75rem;
+}
+
+.empty-steps li span,
+.empty-step-num {
+  border-radius: 6px;
+  background: var(--accent-soft);
+  color: var(--accent);
+  font-weight: 700;
+}
+
+/* ── Round 5: Checklist Rows, Notes, Filter Pills & Tactile Polish ─────── */
+.today-filter-btn,
+.filter-pill,
+.history-filter-btn {
+  border-radius: var(--radius-pill);
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--text-muted);
+  transition: background var(--dur-micro) var(--ease-out),
+              border-color var(--dur-micro) var(--ease-out),
+              color var(--dur-micro) var(--ease-out);
+}
+
+.today-filter-btn[aria-pressed='true'],
+.today-filter-btn.is-active,
+.filter-pill[aria-pressed='true'],
+.filter-pill.is-active,
+.history-filter-btn[aria-pressed='true'],
+.history-filter-btn.is-active {
+  background: var(--accent-soft);
+  border-color: color-mix(in srgb, var(--accent) 58%, var(--border));
+  color: var(--accent);
+}
+
+:root[data-theme='light'] .today-filter-btn[aria-pressed='true'],
+:root[data-theme='light'] .today-filter-btn.is-active,
+:root[data-theme='light'] .filter-pill[aria-pressed='true'],
+:root[data-theme='light'] .filter-pill.is-active,
+:root[data-theme='light'] .history-filter-btn[aria-pressed='true'],
+:root[data-theme='light'] .history-filter-btn.is-active {
+  background: color-mix(in srgb, var(--accent) 14%, var(--surface));
+  border-color: var(--accent);
+  color: var(--accent-ink, var(--accent));
+}
+
+.session-item {
+  border-radius: 10px;
+  transition: background var(--dur-micro) var(--ease-out),
+              box-shadow var(--dur-micro) var(--ease-out);
+}
+
+.session-item.completed {
+  background: color-mix(in srgb, var(--accent) 6%, var(--surface));
+  box-shadow: inset 3px 0 0 var(--accent);
+  border-radius: 8px;
+}
+
+.session-item.completed:has(+ .session-item.completed) {
+  border-bottom-left-radius: 0;
+  border-bottom-right-radius: 0;
+}
+
+.session-item.completed + .session-item.completed {
+  border-top-left-radius: 0;
+  border-top-right-radius: 0;
+}
+
+:root[data-theme='light'] .session-item.completed {
+  background: color-mix(in srgb, var(--accent) 7%, var(--surface));
+}
+
+.session-item .item-name {
+  font-weight: 500;
+  letter-spacing: -0.005em;
+}
+
+.item-note {
+  border-radius: 8px;
+  transition: background var(--dur-micro) var(--ease-out),
+              border-color var(--dur-micro) var(--ease-out);
+}
+
+.item-note.filled {
+  background: color-mix(in srgb, var(--surface-muted) 82%, transparent);
+  border-color: color-mix(in srgb, var(--text) 14%, var(--border));
+}
+
+.item-note:focus {
+  border-color: var(--accent);
+  background: var(--surface-muted);
+}
+
+.session-item .item-delete,
+.session-item .item-history-btn {
+  border-radius: 8px;
+  transition: background var(--dur-micro) var(--ease-out),
+              color var(--dur-micro) var(--ease-out);
+}
+
+.session-item .item-delete:hover:not(:disabled) {
+  background: var(--danger-soft);
+  color: var(--danger);
+}
+
+.session-item .item-history-btn:hover:not(:disabled) {
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+
+input[type='checkbox'] {
+  border-radius: 6px;
+  transition: transform var(--dur-micro) var(--ease-out),
+              background var(--dur-micro) var(--ease-out),
+              border-color var(--dur-micro) var(--ease-out);
+}
+
+input[type='checkbox']:active:not(:disabled) {
+  transform: scale(0.92);
+}
+
+.session-category-count {
+  border-radius: var(--radius-pill);
+  font-variant-numeric: tabular-nums;
+}
+
+/* ── Round 6: History View — Compact Heatmap, Chart & Records Polish ───── */
+.stats-card {
+  transition: border-color var(--dur-micro) var(--ease-out),
+              transform var(--dur-micro) var(--ease-out);
+}
+
+.stats-card:hover {
+  border-color: color-mix(in srgb, var(--text) 24%, var(--border));
+  transform: translateY(-1px);
+}
+
+.heatmap-grid,
+.heatmap-month-row {
+  grid-template-columns: repeat(12, minmax(16px, 32px));
+  gap: 5px;
+  flex: 0 1 auto;
+  min-width: 0;
+}
+
+.heatmap-col,
+.heatmap-weekdays {
+  gap: 5px;
+}
+
+.hm-cell {
+  border-radius: 5px;
+  transition: transform var(--dur-micro) var(--ease-out),
+              border-color var(--dur-micro) var(--ease-out);
+}
+
+.hm-cell:hover:not(:disabled),
+.hm-cell:focus-visible:not(:disabled) {
+  transform: scale(1.12);
+  border-color: var(--text);
+  z-index: 2;
+}
+
+.heatmap-legend .hm-cell {
+  border-radius: 3px;
+}
+
+.chart-range-group,
+.chart-window-toggle {
+  border-radius: 9px;
+  overflow: hidden;
+}
+
+.chart-bar-planned,
+.chart-bar-completed,
+.chart-bar-empty {
+  border-radius: 5px 5px 2px 2px;
+}
+
+.chart-avg-badge,
+.chart-avg-label {
+  padding: 1px 6px;
+  border-radius: 6px;
+  background: var(--surface);
+  border: 1px solid color-mix(in srgb, var(--accent) 45%, var(--border));
+}
+
+.session-history-list {
+  border-radius: 14px;
+  overflow: hidden;
+}
+
+.session-history-row {
+  border-radius: 0;
+  transition: background var(--dur-micro) var(--ease-out);
+}
+
+.session-history-row:hover {
+  background: color-mix(in srgb, var(--surface-muted) 70%, transparent);
+}
+
+.session-history-bar {
+  height: 5px;
+  border-radius: var(--radius-pill);
+  overflow: hidden;
+}
+
+.session-history-bar-fill {
+  border-radius: var(--radius-pill);
+}
+
+.history-best-badge,
+.streak-badge,
+.full-badge {
+  border-radius: 6px;
+}
+
+/* ── Round 7: App Shell, Sidebar, Top Bar & Refined Toast System ───────── */
+.app-mark {
+  border-radius: 11px;
+  background: var(--accent);
+  color: var(--on-accent);
+  transform: none;
+  box-shadow: 0 4px 14px color-mix(in srgb, var(--accent) 22%, transparent);
+}
+
+.nav-item {
+  border-radius: 10px;
+  transition: background var(--dur-micro) var(--ease-out),
+              color var(--dur-micro) var(--ease-out);
+}
+
+.nav-item.active {
+  background: var(--surface-muted);
+  border-radius: 10px;
+}
+
+.nav-kbd {
+  border-radius: 5px;
+}
+
+.sidebar-footnote {
+  white-space: nowrap;
+  font-size: 0.72rem;
+  letter-spacing: 0.02em;
+  color: var(--text-muted);
+}
+
+.sidebar-footnote svg {
+  color: var(--accent);
+  flex-shrink: 0;
+}
+
+.cmd-trigger,
+.theme-toggle,
+.account-button {
+  border-radius: 10px;
+  transition: background var(--dur-micro) var(--ease-out),
+              border-color var(--dur-micro) var(--ease-out);
+}
+
+.cmd-trigger:hover:not(:disabled),
+.theme-toggle:hover:not(:disabled),
+.account-button:hover:not(:disabled) {
+  background: var(--surface-muted);
+  border-color: color-mix(in srgb, var(--text) 32%, var(--border));
+}
+
+.error-banner-toast {
+  border-radius: 12px;
+  box-shadow: 0 14px 40px rgba(0, 0, 0, 0.52);
+}
+
+.error-banner-toast.toast-success {
+  background: #191d14;
+  color: var(--text);
+  border: 1px solid color-mix(in srgb, var(--accent) 52%, var(--border));
+}
+
+.error-banner-toast.toast-success .toast-undo {
+  border-color: color-mix(in srgb, var(--accent) 60%, transparent);
+  color: var(--accent);
+  border-radius: 7px;
+}
+
+.error-banner-toast.toast-success .toast-undo:hover {
+  background: var(--accent);
+  color: var(--on-accent);
+}
+
+:root[data-theme='light'] .error-banner-toast.toast-success {
+  background: #141614;
+  color: #f5f5f3;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+}
+
+/* ── Round 8: Light Theme Parity & Precision Detail Polish ─────────────── */
+/* Remove residual stark 2px white top stripes on high-specificity cards */
+.session-list.sortable,
+.chart-card,
+.heatmap-card,
+.today-empty,
+.history-empty-card {
+  border-top: 1px solid color-mix(in srgb, var(--text) 14%, var(--border)) !important;
+}
+
+:root[data-theme='light'] .session-list.sortable,
+:root[data-theme='light'] .chart-card,
+:root[data-theme='light'] .heatmap-card,
+:root[data-theme='light'] .today-empty,
+:root[data-theme='light'] .history-empty-card {
+  border-top: 1px solid var(--border) !important;
+}
+
+/* Razor-sharp left completion rail without curved inset-shadow artifacts */
+.session-item.completed {
+  position: relative;
+  border-radius: 3px 10px 10px 3px;
+  box-shadow: inset 3px 0 0 var(--accent);
+}
+
+/* Unified segmented controls (Library tabs & History 7d/30d switcher) */
+.library-tabs button[role='tab'][aria-selected='true'] {
+  background: var(--surface-muted);
+  color: var(--accent);
+  border: 1px solid color-mix(in srgb, var(--accent) 48%, var(--border));
+  box-shadow: none;
+}
+
+:root[data-theme='light'] .library-tabs button[role='tab'][aria-selected='true'] {
+  background: var(--surface);
+  color: var(--accent);
+  border: 1px solid color-mix(in srgb, var(--accent) 45%, var(--border));
+  box-shadow: 0 1px 4px rgba(10, 12, 10, 0.08);
+}
+
+.chart-range-btn[aria-pressed='true'],
+.chart-window-toggle button[aria-pressed='true'] {
+  background: var(--accent-soft) !important;
+  color: var(--accent) !important;
+  border-color: color-mix(in srgb, var(--accent) 52%, var(--border)) !important;
+}
+
+:root[data-theme='light'] .chart-range-btn[aria-pressed='true'],
+:root[data-theme='light'] .chart-window-toggle button[aria-pressed='true'] {
+  background: color-mix(in srgb, var(--accent) 14%, var(--surface)) !important;
+  color: var(--accent) !important;
+  border-color: var(--accent) !important;
+}
+
+/* Balanced heatmap column sizing on desktop */
+.heatmap-grid,
+.heatmap-month-row {
+  grid-template-columns: repeat(12, minmax(16px, 38px));
+  gap: 6px;
+}
+
+.heatmap-col,
+.heatmap-weekdays {
+  gap: 6px;
+}
+
+/* Light theme heatmap ramp (chalk + vermilion instead of dark hardcoded hex) */
+:root[data-theme='light'] .hm-cell.lv-none {
+  background: #eceae4;
+  border-color: #e2dfd7;
+}
+
+:root[data-theme='light'] .hm-cell.lv-low {
+  background: color-mix(in srgb, var(--accent) 26%, #ffffff);
+}
+
+:root[data-theme='light'] .hm-cell.lv-mid {
+  background: color-mix(in srgb, var(--accent) 58%, #ffffff);
+}
+
+:root[data-theme='light'] .hm-cell.lv-full {
+  background: var(--accent);
+}
+
+/* ── Round 9: Mobile Responsive (375px / 320px) & Touch Target Hardening ─ */
+@media (max-width: 900px) {
+  .sidebar {
+    background: color-mix(in srgb, var(--surface) 92%, transparent);
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
+    border-top: 1px solid color-mix(in srgb, var(--text) 12%, var(--border));
+  }
+
+  .sidebar .nav-item {
+    min-height: 44px;
+    border-radius: 10px;
+  }
+}
+
+@media (max-width: 600px) {
+  .week-step-btn {
+    min-width: 38px;
+    min-height: 38px;
+  }
+
+  .today-filter-btn,
+  .filter-pill,
+  .history-filter-btn,
+  .library-group-pills button {
+    min-height: 38px;
+    padding-inline: 0.8rem;
+  }
+
+  .chart-range-btn,
+  .chart-window-toggle button {
+    min-height: 36px;
+    padding-inline: 0.7rem;
+  }
+
+  .item-history-btn,
+  .session-item .item-delete {
+    min-width: 38px;
+    min-height: 38px;
+  }
+
+  .pick-group-toggle {
+    min-height: 36px;
+    padding: 0 0.75rem;
+  }
+
+  .heatmap-grid,
+  .heatmap-month-row {
+    grid-template-columns: repeat(12, minmax(16px, 1fr));
+    gap: 4px;
+    flex: 1;
+  }
+
+  .heatmap-col,
+  .heatmap-weekdays {
+    gap: 4px;
+  }
+
+  .today-actions {
+    gap: 8px;
+  }
+}
+
+@media (max-width: 360px) {
+  .week-strip {
+    gap: 4px;
+  }
+
+  .week-day {
+    padding: 0.45rem 0.15rem;
+    border-radius: 10px;
+  }
+
+  .week-day strong {
+    font-size: 1.15rem;
+  }
+
+  .today-actions .button-primary {
+    min-width: 100%;
+  }
+}
+
+/* ── Round 10: Focus-Visible Precision, Reduced Motion & Final Polish ──── */
+.command-item:focus-visible,
+.command-esc-btn:focus-visible,
+.pick-group-toggle:focus-visible,
+.today-filter-btn:focus-visible,
+.week-day:focus-visible,
+.hm-cell:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .category-pick-list button,
+  .today-actions .button-primary,
+  .week-day,
+  .stats-card,
+  .hm-cell,
+  input[type='checkbox'] {
+    transition: none !important;
+    transform: none !important;
+  }
+}

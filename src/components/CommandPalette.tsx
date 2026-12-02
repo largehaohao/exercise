@@ -31,6 +31,8 @@ export function CommandPalette(props: {
   const [exercises, setExercises] = useState<Exercise[]>([])
   const [activeIndex, setActiveIndex] = useState(0)
   const inputRef = useRef<HTMLInputElement>(null)
+  const onCloseRef = useRef(props.onClose)
+  onCloseRef.current = props.onClose
 
   useEffect(() => {
     if (!props.open) return
@@ -38,6 +40,14 @@ export function CommandPalette(props: {
     setActiveIndex(0)
     const raf = window.requestAnimationFrame(() => inputRef.current?.focus())
     let cancelled = false
+    const onGlobalKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        e.preventDefault()
+        e.stopPropagation()
+        onCloseRef.current()
+      }
+    }
+    window.addEventListener('keydown', onGlobalKeyDown, true)
     void getDb()
       .exercises.toArray()
       .then((list) => {
@@ -47,6 +57,7 @@ export function CommandPalette(props: {
     return () => {
       cancelled = true
       window.cancelAnimationFrame(raf)
+      window.removeEventListener('keydown', onGlobalKeyDown, true)
     }
   }, [props.open])
 
@@ -186,7 +197,7 @@ export function CommandPalette(props: {
               ref={inputRef}
               type="text"
               value={query}
-              placeholder="搜索动作加入今日，或输入指令（如 主题 / 历史 / 昨天）…"
+              placeholder="搜索动作加入今日，或输入指令…"
               onChange={(e) => setQuery(e.target.value)}
               onKeyDown={(e) => {
                 if (e.key === 'Escape') {
@@ -206,7 +217,14 @@ export function CommandPalette(props: {
                 }
               }}
             />
-            <kbd>ESC</kbd>
+            <button
+              type="button"
+              className="command-esc-btn"
+              onClick={props.onClose}
+              aria-label="关闭命令面板"
+            >
+              <kbd>ESC</kbd>
+            </button>
           </div>
           <ul className="command-list" role="listbox">
             {items.length === 0 ? (
