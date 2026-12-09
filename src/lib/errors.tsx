@@ -98,14 +98,6 @@ export function ErrorProvider(props: { children: ReactNode }) {
   )
 }
 
-export function useReportError() {
-  const report = useContext(ReportContext)
-  return useCallback(
-    (message: string) => report({ kind: 'error', message }),
-    [report],
-  )
-}
-
 export function useReportUndo() {
   const report = useContext(ReportContext)
   return useCallback(
@@ -115,19 +107,11 @@ export function useReportUndo() {
   )
 }
 
-export function useReportSuccess() {
-  const report = useContext(ReportContext)
-  return useCallback(
-    (message: string) => report({ kind: 'success', message }),
-    [report],
-  )
-}
-
 function errorMessage(err: unknown): string {
   return err instanceof Error ? err.message : String(err)
 }
 
-export type MutationResult<T> = { ok: true; value: T } | { ok: false }
+type MutationResult<T> = { ok: true; value: T } | { ok: false }
 
 /**
  * Runs a mutation, surfacing failures as an error toast. Pass `success` to also

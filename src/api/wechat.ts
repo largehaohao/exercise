@@ -7,7 +7,7 @@ export type Capability = {
   available: boolean
   reason?: string
 }
-export type Capabilities = {
+type Capabilities = {
   wechat: Capability
   payment: Capability
   salesEnabled: boolean

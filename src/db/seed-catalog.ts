@@ -1,4 +1,4 @@
-export type SeedCategory = {
+type SeedCategory = {
   name: string
   emoji: string
   groups: Record<string, string[]>

@@ -8,7 +8,7 @@ import {
   setLocalUpdatedAt,
 } from './snapshot'
 
-export type RunSyncResult =
+type RunSyncResult =
   | { status: 'idle' | 'pushed' | 'pulled' }
   | {
       status: 'conflict'

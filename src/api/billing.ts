@@ -1,6 +1,6 @@
 import { apiFetch } from './client'
 import type { Capability } from './wechat'
-export type Plan = {
+type Plan = {
   id: string
   name: string
   amount: number

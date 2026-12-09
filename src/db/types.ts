@@ -33,7 +33,7 @@ export type SessionItem = {
   sortOrder: number
 }
 
-export type TemplateItem = {
+type TemplateItem = {
   exerciseId: number
   nameSnapshot: string
 }

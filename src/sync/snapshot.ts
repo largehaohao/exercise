@@ -81,7 +81,7 @@ export async function importSnapshot(
 }
 
 /** Push local if newer/equal; pull remote if remote newer; handle 409 via caller. */
-export type SyncPlan =
+type SyncPlan =
   | { action: 'noop' }
   | { action: 'push'; localUpdatedAt: number }
   | { action: 'pull'; remoteUpdatedAt: number }

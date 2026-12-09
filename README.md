@@ -121,10 +121,8 @@ src/                     # Web
 ├── db/                  # IndexedDB 模型、仓库、变更通知、种子数据
 ├── lib/                 # 日期、格式化、手机号校验、错误边界
 ├── views/               # 页面级视图（Today / Library / History）
-├── styles.css           # 基础组件样式
-└── sport.css            # 工作台格式层（覆盖在基础样式之上）
+└── styles.css           # 基础组件样式（含原 sport.css 覆盖层合并值）
 tokens.css               # 设计令牌别名，与 iOS AppTheme 对齐
-daily-training-workbench.html  # 工作台格式的可运行原型
 backend/                 # Go Gin API
 ios/                     # SwiftUI 应用
 docs/                    # 设计与运营文档

@@ -7,3 +7,14 @@ dist
 .env*
 !backend/.env.example
 backend/.secrets/
+# Xcode per-user state
+xcuserdata/
+*.xcuserstate
+# Local tool artifacts
+.hallmark/
+.codegraph/
+.workbuddy-ai/
+test-results/
+*.patch
+premium-*.json
+.catalog-export.json

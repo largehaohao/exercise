@@ -11,7 +11,7 @@ import { normalizeCategories } from './categoriesRepo'
 import { activeDbName } from './scopedDb'
 import { notifyLocalDataChanged } from './changeNotifier'
 
-export type Meta = { key: string; value: string }
+type Meta = { key: string; value: string }
 
 export class TrainingDB extends Dexie {
   categories!: EntityTable<Category, 'id'>

@@ -1,13 +1,13 @@
 import { apiBaseUrl, apiFetch, ApiError, getStoredToken } from './client'
 import type { TrainingSnapshotData } from '../sync/types'
 
-export type SyncSnapshot = {
+type SyncSnapshot = {
   updatedAt: number
   data: TrainingSnapshotData | null
   notModified?: boolean
 }
 
-export type PutSyncResult =
+type PutSyncResult =
   | { ok: true; snapshot: SyncSnapshot }
   | { ok: false; conflict: true; snapshot: SyncSnapshot }
 

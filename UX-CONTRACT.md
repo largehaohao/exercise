@@ -152,6 +152,6 @@ This contract records observable product behavior for the multi-screen 每日训
 - **Japan readiness matrix:** Not applicable; active locale and audience are `zh-CN`, not Japanese.
 - **Component-state/visual regression coverage:** RTL tests cover view actions and destructive flows; rendered browser smoke screenshots are generated when local browser automation is available.
 - **Canonical sibling flow used for comparison:** Today checklist item flow compared with library exercise/template CRUD and history deletion.
-- **Project audit command/result:** Recorded in the task completion summary and `premium-audit.json`.
+- **Project audit command/result:** Recorded in the task completion summary.
 - **CRUD full-flow evidence:** `src/views/LibraryView.test.tsx`.
 - **Failure-path evidence:** `src/components/AccountPanel.test.tsx`, membership tests, and sync tests.

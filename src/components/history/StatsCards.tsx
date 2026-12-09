@@ -1,6 +1,6 @@
 import { AnimatedNumber } from '../AnimatedNumber'
 
-export type AggregateStats = {
+type AggregateStats = {
   avg7: number
   avg30: number
   trainingDays: number
