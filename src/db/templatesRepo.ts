@@ -1,5 +1,5 @@
 import type { TrainingDB } from './database'
-import type { Template } from './types'
+import type { SessionItem, Template } from './types'
 import {
   addExercisesToSession,
   getOrCreateSession,
@@ -103,22 +103,30 @@ export async function applyTemplate(
   targetDate: string,
   mode: 'overwrite' | 'append',
 ): Promise<{ added: number; skippedMissing: number; notice?: string }> {
-  const template = await db.templates.get(templateId)
-  if (!template) throw new Error('模板不存在')
   const session = await getOrCreateSession(db, targetDate)
-  if (mode === 'overwrite') await clearSessionItems(db, session.id!)
+  // One transaction: overwriting clears the day first, so a failure halfway
+  // must not leave the user with neither the old plan nor the new one.
+  return db.transaction(
+    'rw',
+    [db.templates, db.exercises, db.categories, db.sessions, db.sessionItems],
+    async () => {
+      const template = await db.templates.get(templateId)
+      if (!template) throw new Error('模板不存在')
+      const exercises = await db.exercises.bulkGet(
+        template.items.map((item) => item.exerciseId),
+      )
+      const liveIds = exercises.flatMap((exercise) =>
+        exercise?.id != null ? [exercise.id] : [],
+      )
+      const skippedMissing = template.items.length - liveIds.length
 
-  const liveIds: number[] = []
-  let skippedMissing = 0
-  for (const item of template.items) {
-    const ex = await db.exercises.get(item.exerciseId)
-    if (!ex) skippedMissing++
-    else liveIds.push(item.exerciseId)
-  }
-  const { added } = await addExercisesToSession(db, session.id!, liveIds)
-  const notice =
-    skippedMissing > 0 ? `已跳过 ${skippedMissing} 个已删除动作` : undefined
-  return { added, skippedMissing, notice }
+      if (mode === 'overwrite') await clearSessionItems(db, session.id!)
+      const { added } = await addExercisesToSession(db, session.id!, liveIds)
+      const notice =
+        skippedMissing > 0 ? `已跳过 ${skippedMissing} 个已删除动作` : undefined
+      return { added, skippedMissing, notice }
+    },
+  )
 }
 
 export async function copySessionToDate(
@@ -130,36 +138,53 @@ export async function copySessionToDate(
   if (sourceDate === targetDate) return { added: 0 }
   const source = await db.sessions.where('date').equals(sourceDate).first()
   if (!source) return { added: 0 }
-  const sourceItems = await listSessionItems(db, source.id!)
   const target = await getOrCreateSession(db, targetDate)
-  if (mode === 'overwrite') await clearSessionItems(db, target.id!)
 
-  const exerciseIds = sourceItems
-    .map((i) => i.exerciseId)
-    .filter((id): id is number => id != null)
+  return db.transaction(
+    'rw',
+    [db.exercises, db.categories, db.sessions, db.sessionItems],
+    async () => {
+      const sourceItems = await listSessionItems(db, source.id!)
+      const linkedIds = sourceItems.flatMap((item) =>
+        item.exerciseId != null ? [item.exerciseId] : [],
+      )
+      const liveIds = new Set(
+        (await db.exercises.bulkGet(linkedIds)).flatMap((exercise) =>
+          exercise?.id != null ? [exercise.id] : [],
+        ),
+      )
+      const isLive = (item: SessionItem) =>
+        item.exerciseId != null && liveIds.has(item.exerciseId)
 
-  // Prefer live resolve via exerciseIds; for items whose exercise was deleted,
-  // re-insert snapshot-only rows when overwrite/append would otherwise lose them.
-  const { added } = await addExercisesToSession(db, target.id!, exerciseIds)
+      if (mode === 'overwrite') await clearSessionItems(db, target.id!)
+      const { added } = await addExercisesToSession(
+        db,
+        target.id!,
+        sourceItems.filter(isLive).map((item) => item.exerciseId!),
+      )
 
-  const existing = await listSessionItems(db, target.id!)
-  const existingKeys = new Set(existing.map((i) => i.exerciseId ?? `name:${i.name}`))
-  let sortOrder = existing.reduce((m, i) => Math.max(m, i.sortOrder), -1) + 1
-  let snapshotAdded = 0
-  for (const item of sourceItems) {
-    if (item.exerciseId != null) continue
-    const key = `name:${item.name}`
-    if (existingKeys.has(key)) continue
-    await db.sessionItems.add({
-      sessionId: target.id!,
-      exerciseId: null,
-      name: item.name,
-      categoryName: item.categoryName,
-      groupLabel: item.groupLabel,
-      completed: false,
-      sortOrder: sortOrder++,
-    })
-    snapshotAdded++
-  }
-  return { added: added + snapshotAdded }
+      // An exercise deleted from the library survives in history only as a
+      // name snapshot, so carry it over by name rather than dropping it.
+      const existing = await listSessionItems(db, target.id!)
+      const names = new Set(existing.map((item) => item.name))
+      let sortOrder =
+        existing.reduce((max, item) => Math.max(max, item.sortOrder), -1) + 1
+      const snapshots: Omit<SessionItem, 'id'>[] = []
+      for (const item of sourceItems) {
+        if (isLive(item) || names.has(item.name)) continue
+        names.add(item.name)
+        snapshots.push({
+          sessionId: target.id!,
+          exerciseId: null,
+          name: item.name,
+          categoryName: item.categoryName,
+          groupLabel: item.groupLabel,
+          completed: false,
+          sortOrder: sortOrder++,
+        })
+      }
+      if (snapshots.length > 0) await db.sessionItems.bulkAdd(snapshots)
+      return { added: added + snapshots.length }
+    },
+  )
 }

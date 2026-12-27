@@ -2,6 +2,7 @@ import { ANON_DB_NAME } from '../db/scopedDb'
 import { createDb, type TrainingDB } from '../db/database'
 import { exportSnapshot, importSnapshot } from './snapshot'
 import { SEED_CATALOG } from '../db/seed-catalog'
+import { todayYmd } from '../lib/dates'
 import type { TrainingSnapshotData } from './types'
 
 const SNAPSHOT_KEYS = [
@@ -42,7 +43,12 @@ export async function readAnonymousSnapshot(): Promise<TrainingSnapshotData> {
 }
 
 export function parseSnapshot(raw: string): TrainingSnapshotData {
-  const value: unknown = JSON.parse(raw)
+  let value: unknown
+  try {
+    value = JSON.parse(raw)
+  } catch {
+    throw new Error('备份格式无效')
+  }
   if (!value || typeof value !== 'object') throw new Error('备份格式无效')
   const record = value as Record<string, unknown>
   for (const key of SNAPSHOT_KEYS) {
@@ -66,7 +72,10 @@ export function downloadSnapshot(data: TrainingSnapshotData): void {
   const url = URL.createObjectURL(blob)
   const anchor = document.createElement('a')
   anchor.href = url
-  anchor.download = `daily-training-backup-${new Date().toISOString().slice(0, 10)}.json`
+  anchor.download = `daily-training-backup-${todayYmd()}.json`
+  document.body.appendChild(anchor)
   anchor.click()
-  URL.revokeObjectURL(url)
+  anchor.remove()
+  // Safari reads the blob after click() returns.
+  setTimeout(() => URL.revokeObjectURL(url), 10_000)
 }

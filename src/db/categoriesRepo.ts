@@ -78,7 +78,9 @@ export async function normalizeCategories(db: TrainingDB): Promise<void> {
     const remaining = await db.categories.orderBy('sortOrder').toArray()
     await Promise.all(
       remaining.map((category, index) =>
-        db.categories.update(category.id!, { sortOrder: index }),
+        category.sortOrder === index
+          ? undefined
+          : db.categories.update(category.id!, { sortOrder: index }),
       ),
     )
 

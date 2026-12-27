@@ -10,6 +10,7 @@ import { seedIfEmpty } from './seed'
 import { normalizeCategories } from './categoriesRepo'
 import { activeDbName } from './scopedDb'
 import { notifyLocalDataChanged } from './changeNotifier'
+import { isSilentWrite, runSilently } from './silentWrites'
 
 type Meta = { key: string; value: string }
 
@@ -47,26 +48,47 @@ export function createDb(name?: string): TrainingDB {
 
 let singleton: TrainingDB | null = null
 const syncBumpDbs = new WeakSet<TrainingDB>()
-let suppressSyncBump = false
 const syncBumpTimers = new WeakMap<TrainingDB, ReturnType<typeof setTimeout>>()
+const localEditCounts = new WeakMap<TrainingDB, number>()
 
-/** Suppress sync clock bumps (e.g. while importing a remote snapshot). */
-export function withSyncBumpSuppressed<T>(fn: () => Promise<T>): Promise<T> {
-  suppressSyncBump = true
-  return fn().finally(() => {
-    suppressSyncBump = false
+export const META_SYNC_UPDATED_AT = 'syncUpdatedAt'
+
+/**
+ * Number of user edits this tab has made to `db`. The persisted clock is
+ * written on a short debounce, so a sync that needs to know "did anything
+ * change since I started?" compares this instead.
+ */
+export function localEditCount(db: TrainingDB): number {
+  return localEditCounts.get(db) ?? 0
+}
+
+/**
+ * Advances the sync clock to now, and always past its previous value: with a
+ * device clock running behind the cloud's, a plain `Date.now()` would make a
+ * fresh edit look older than the snapshot it was made on top of.
+ */
+export async function advanceSyncClock(db: TrainingDB): Promise<number> {
+  return db.transaction('rw', db.meta, async () => {
+    const row = await db.meta.get(META_SYNC_UPDATED_AT)
+    const previous = Number(row?.value ?? 0) || 0
+    const next = Math.max(Date.now(), previous + 1)
+    await db.meta.put({ key: META_SYNC_UPDATED_AT, value: String(next) })
+    return next
   })
 }
 
 function scheduleSyncBump(db: TrainingDB): void {
-  if (suppressSyncBump) return
+  localEditCounts.set(db, localEditCount(db) + 1)
   const existing = syncBumpTimers.get(db)
   if (existing) clearTimeout(existing)
   syncBumpTimers.set(
     db,
     setTimeout(() => {
       syncBumpTimers.delete(db)
-      void db.meta.put({ key: 'syncUpdatedAt', value: String(Date.now()) })
+      // The handle may have been closed by an account switch in the meantime.
+      advanceSyncClock(db).catch((err: unknown) => {
+        console.warn('记录同步时间失败', err)
+      })
     }, 50),
   )
   // Let auto-sync react to the edit directly instead of polling for it.
@@ -79,7 +101,7 @@ export async function flushPendingSyncBump(db: TrainingDB): Promise<void> {
   if (!existing) return
   clearTimeout(existing)
   syncBumpTimers.delete(db)
-  await db.meta.put({ key: 'syncUpdatedAt', value: String(Date.now()) })
+  await advanceSyncClock(db)
 }
 
 function installSyncBumpHooks(db: TrainingDB): void {
@@ -93,14 +115,14 @@ function installSyncBumpHooks(db: TrainingDB): void {
     db.templates,
   ] as const
   for (const table of tables) {
-    table.hook('creating', () => {
-      scheduleSyncBump(db)
+    table.hook('creating', (_key, _obj, tx) => {
+      if (!isSilentWrite(tx)) scheduleSyncBump(db)
     })
-    table.hook('updating', () => {
-      scheduleSyncBump(db)
+    table.hook('updating', (_mods, _key, _obj, tx) => {
+      if (!isSilentWrite(tx)) scheduleSyncBump(db)
     })
-    table.hook('deleting', () => {
-      scheduleSyncBump(db)
+    table.hook('deleting', (_key, _obj, tx) => {
+      if (!isSilentWrite(tx)) scheduleSyncBump(db)
     })
   }
 }
@@ -131,14 +153,37 @@ export function resetDb(): void {
   singletonName = null
 }
 
-export async function ensureDbReady(db: TrainingDB = getDb()): Promise<void> {
+const readyDbs = new WeakMap<TrainingDB, Promise<void>>()
+
+/** Forget that `db` was prepared, e.g. after its contents were replaced. */
+export function invalidateDbReady(db: TrainingDB): void {
+  readyDbs.delete(db)
+}
+
+/**
+ * Opens the database and prepares it once per handle. Every sync calls this,
+ * so repeating the full-table seed check and normalisation each time would
+ * cost a complete library scan per edit.
+ */
+export function ensureDbReady(db: TrainingDB = getDb()): Promise<void> {
+  const inFlight = readyDbs.get(db)
+  if (inFlight) return inFlight
+  const ready = prepareDb(db)
+  readyDbs.set(db, ready)
+  ready.catch(() => {
+    if (readyDbs.get(db) === ready) readyDbs.delete(db)
+  })
+  return ready
+}
+
+async function prepareDb(db: TrainingDB): Promise<void> {
   await db.open()
   installSyncBumpHooks(db)
   // Seeding and normalisation are setup, not user edits. Bumping the sync
   // clock for them makes a brand-new account database look newer than the
   // cloud, so its first sync would push the bare seed catalog over the
   // user's real data instead of pulling it down.
-  await withSyncBumpSuppressed(async () => {
+  await runSilently(db, db.tables, async () => {
     await seedIfEmpty(db)
     await normalizeCategories(db)
   })

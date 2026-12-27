@@ -1,5 +1,5 @@
 import type { TrainingDB } from './database'
-import { withSyncBumpSuppressed } from './database'
+import { runSilently } from './silentWrites'
 import type { Session, SessionItem } from './types'
 
 export async function getOrCreateSession(
@@ -12,14 +12,13 @@ export async function getOrCreateSession(
   // Opening Today creates an empty row so the UI has a session id. That is
   // not a user edit — bumping the sync clock here makes a second device
   // look newer than the cloud and push a seed catalog over real data.
-  const id = await withSyncBumpSuppressed(() =>
-    db.transaction('rw', db.sessions, async () => {
-      const raced = await db.sessions.where('date').equals(date).first()
-      if (raced) return raced.id!
-      return db.sessions.add({ date, createdAt: now, updatedAt: now })
-    }),
-  )
-  return (await db.sessions.get(id))!
+  return runSilently(db, [db.sessions], async () => {
+    const raced = await db.sessions.where('date').equals(date).first()
+    if (raced) return raced
+    const row = { date, createdAt: now, updatedAt: now }
+    const id = (await db.sessions.add(row)) as number
+    return { ...row, id }
+  })
 }
 
 export async function listSessionItems(
@@ -147,6 +146,11 @@ export async function restoreItem(
 ): Promise<void> {
   if (item.id == null) return
   await db.transaction('rw', db.sessionItems, db.sessions, async () => {
+    // The day itself may be gone by now (cleared, or replaced by a pull); an
+    // item without a session would be invisible and could never be removed.
+    if (!(await db.sessions.get(item.sessionId))) {
+      throw new Error('这一天的训练已不存在，无法撤销')
+    }
     await db.sessionItems.put({
       id: item.id,
       sessionId: item.sessionId,
@@ -233,36 +237,33 @@ export async function getLatestNotesByExercise(
   const uniqueIds = [...new Set(exerciseIds)]
   if (uniqueIds.length === 0) return {}
 
-  const priorSessions = await db.sessions
-    .where('date')
-    .below(beforeDate)
-    .toArray()
-  if (priorSessions.length === 0) return {}
+  const noted = (
+    await db.sessionItems.where('exerciseId').anyOf(uniqueIds).toArray()
+  ).filter((item) => item.exerciseId != null && item.note?.trim())
+  if (noted.length === 0) return {}
 
+  // Only the sessions that hold a note matter, not the whole history.
+  const sessions = await db.sessions.bulkGet([
+    ...new Set(noted.map((item) => item.sessionId)),
+  ])
   const dateBySessionId = new Map<number, string>()
-  for (const s of priorSessions) {
-    if (s.id != null) dateBySessionId.set(s.id, s.date)
-  }
-
-  const items = await db.sessionItems
-    .where('exerciseId')
-    .anyOf(uniqueIds)
-    .toArray()
-
-  const latest = new Map<number, { date: string; note: string }>()
-  for (const item of items) {
-    if (item.exerciseId == null || !item.note?.trim()) continue
-    const date = dateBySessionId.get(item.sessionId)
-    if (!date) continue
-    const prev = latest.get(item.exerciseId)
-    if (!prev || date > prev.date) {
-      latest.set(item.exerciseId, { date, note: item.note.trim() })
+  for (const session of sessions) {
+    if (session?.id != null && session.date < beforeDate) {
+      dateBySessionId.set(session.id, session.date)
     }
   }
 
-  const result: Record<number, string> = {}
-  for (const [exId, entry] of latest) {
-    result[exId] = entry.note
+  const latest = new Map<number, { date: string; note: string }>()
+  for (const item of noted) {
+    const date = dateBySessionId.get(item.sessionId)
+    if (!date) continue
+    const prev = latest.get(item.exerciseId!)
+    if (!prev || date > prev.date) {
+      latest.set(item.exerciseId!, { date, note: item.note!.trim() })
+    }
   }
-  return result
+
+  return Object.fromEntries(
+    [...latest].map(([exerciseId, entry]) => [exerciseId, entry.note]),
+  )
 }

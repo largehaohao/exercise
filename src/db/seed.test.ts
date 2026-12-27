@@ -1,6 +1,6 @@
 import { describe, it, expect, beforeEach } from 'vitest'
 import { createDb } from './database'
-import { seedIfEmpty } from './seed'
+import { SEED_VERIFIED, seedIfEmpty } from './seed'
 import { SEED_CATALOG } from './seed-catalog'
 
 describe('seedIfEmpty', () => {
@@ -59,6 +59,9 @@ describe('seedIfEmpty', () => {
     await db.categories.where('id').noneOf(keepIds).delete()
     await db.exercises.where('categoryId').noneOf(keepIds).delete()
 
+    // A store written by an older build never had its seed verified.
+    await db.meta.delete(SEED_VERIFIED)
+
     const beforeCats = await db.categories.count()
     expect(beforeCats).toBe(2)
 
@@ -92,6 +95,7 @@ describe('seedIfEmpty', () => {
     await db.exercises.where('categoryId').equals(target!.id!).delete()
     expect(await db.exercises.where('categoryId').equals(target!.id!).count())
       .toBe(0)
+    await db.meta.delete(SEED_VERIFIED)
 
     const repaired = await seedIfEmpty(db)
     expect(repaired.seeded).toBe(true)
@@ -119,6 +123,29 @@ describe('seedIfEmpty', () => {
     expect(again.seeded).toBe(false)
     expect(await db.categories.count()).toBe(0)
     expect(await db.exercises.count()).toBe(0)
+    db.close()
+  })
+
+  it('keeps the presets the user deleted, renamed or emptied that way', async () => {
+    const db = createDb(dbName)
+    await db.open()
+    await seedIfEmpty(db)
+
+    const byName = async (name: string) =>
+      (await db.categories.where('name').equals(name).first())!.id!
+    const ankle = await byName('脚踝')
+    await db.exercises.where('categoryId').equals(ankle).delete()
+    await db.categories.delete(ankle)
+    await db.categories.update(await byName('背部'), { name: '我的背部' })
+    const core = await byName('核心')
+    await db.exercises.where('categoryId').equals(core).delete()
+
+    expect((await seedIfEmpty(db)).seeded).toBe(false)
+    const names = (await db.categories.toArray()).map((c) => c.name)
+    expect(names).not.toContain('脚踝')
+    expect(names).not.toContain('背部')
+    expect(names).toContain('我的背部')
+    expect(await db.exercises.where('categoryId').equals(core).count()).toBe(0)
     db.close()
   })
 })
