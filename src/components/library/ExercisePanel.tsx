@@ -4,11 +4,15 @@ import type { Exercise } from '../../db/types'
 import * as exercisesRepo from '../../db/exercisesRepo'
 import * as sessionsRepo from '../../db/sessionsRepo'
 import { todayYmd } from '../../lib/dates'
+import { isComposing } from '../../lib/keyboard'
 import { ConfirmDialog } from '../ConfirmDialog'
 import { Icon } from '../Icon'
 import { ExerciseHistoryModal } from '../today/ExerciseHistoryModal'
 import { SearchField } from '../SearchField'
 import { useMutation } from '../../lib/errors'
+
+/** Enter on a button must press that button, not submit the form around it. */
+const isTextField = (target: EventTarget) => target instanceof HTMLInputElement
 
 export function ExercisePanel(props: {
   db: TrainingDB
@@ -16,6 +20,7 @@ export function ExercisePanel(props: {
   categoryName: string | null
   exercises: Exercise[]
   mutatingDisabled: boolean
+  dataEpoch?: number
   onChanged: () => void
 }) {
   const [adding, setAdding] = useState(false)
@@ -26,9 +31,9 @@ export function ExercisePanel(props: {
   const [editName, setEditName] = useState('')
   const [editGroup, setEditGroup] = useState('')
   const [editNote, setEditNote] = useState('')
-  const [pendingDeleteId, setPendingDeleteId] = useState<number | null>(null)
+  const [pendingDelete, setPendingDelete] = useState<Exercise | null>(null)
   const [search, setSearch] = useState('')
-  const [activeGroup, setActiveGroup] = useState<string>('ALL')
+  const [selectedGroup, setSelectedGroup] = useState<string>('ALL')
   const [addedTodayIds, setAddedTodayIds] = useState<Set<number>>(new Set())
   const [historyTarget, setHistoryTarget] = useState<{ id: number; name: string } | null>(null)
   const run = useMutation()
@@ -37,14 +42,39 @@ export function ExercisePanel(props: {
   // the new one for no visible reason.
   useEffect(() => {
     setSearch('')
-    setActiveGroup('ALL')
+    setSelectedGroup('ALL')
+    setEditingId(null)
   }, [props.categoryId])
+
+  // What is already on today's list comes from the day itself, so the buttons
+  // stay right after a reload, a sync, or removing an item over there.
+  useEffect(() => {
+    let cancelled = false
+    ;(async () => {
+      const session = await props.db.sessions
+        .where('date')
+        .equals(todayYmd())
+        .first()
+      const items = session
+        ? await sessionsRepo.listSessionItems(props.db, session.id!)
+        : []
+      if (cancelled) return
+      setAddedTodayIds(new Set(items.flatMap((item) => item.exerciseId ?? [])))
+    })().catch(() => {})
+    return () => {
+      cancelled = true
+    }
+  }, [props.db, props.dataEpoch])
 
   const existingGroups = useMemo(
     () =>
       [...new Set(props.exercises.map((ex) => ex.groupLabel).filter(Boolean))],
     [props.exercises],
   )
+
+  // Renaming or deleting the last exercise of a group removes its pill; the
+  // filter must not keep pointing at it.
+  const activeGroup = existingGroups.includes(selectedGroup) ? selectedGroup : 'ALL'
 
   const query = search.trim().toLocaleLowerCase('zh-CN')
   const visible = useMemo(() => {
@@ -148,20 +178,21 @@ export function ExercisePanel(props: {
   }
 
   async function confirmDelete() {
-    if (pendingDeleteId == null || props.mutatingDisabled) return
+    const id = pendingDelete?.id
+    if (id == null || props.mutatingDisabled) return
     const res = await run(
-      () => exercisesRepo.deleteExercise(props.db, pendingDeleteId),
+      () => exercisesRepo.deleteExercise(props.db, id),
       '删除动作',
     )
     if (!res.ok) return
-    setPendingDeleteId(null)
+    setPendingDelete(null)
     props.onChanged()
   }
 
   if (props.categoryId == null) {
     return (
       <section className="library-exercises">
-        <p className="library-hint">选择左侧分类以查看动作</p>
+        <p className="library-hint">选择一个分类查看动作，或先添加分类</p>
       </section>
     )
   }
@@ -209,7 +240,7 @@ export function ExercisePanel(props: {
             type="button"
             className={activeGroup === 'ALL' ? 'filter-pill is-active' : 'filter-pill'}
             aria-pressed={activeGroup === 'ALL'}
-            onClick={() => setActiveGroup('ALL')}
+            onClick={() => setSelectedGroup('ALL')}
           >
             全部
           </button>
@@ -219,7 +250,7 @@ export function ExercisePanel(props: {
               type="button"
               className={activeGroup === g ? 'filter-pill is-active' : 'filter-pill'}
               aria-pressed={activeGroup === g}
-              onClick={() => setActiveGroup(g)}
+              onClick={() => setSelectedGroup(g)}
             >
               {g}
             </button>
@@ -231,10 +262,11 @@ export function ExercisePanel(props: {
         <div
           className="library-inline-form"
           onKeyDown={(e) => {
+            if (isComposing(e)) return
             if (e.key === 'Escape') {
               e.preventDefault()
               resetAddForm()
-            } else if (e.key === 'Enter' && name.trim() && groupLabel.trim()) {
+            } else if (e.key === 'Enter' && isTextField(e.target) && name.trim() && groupLabel.trim()) {
               e.preventDefault()
               void handleSaveNew()
             }
@@ -278,6 +310,7 @@ export function ExercisePanel(props: {
               disabled={
                 props.mutatingDisabled || !name.trim() || !groupLabel.trim()
               }
+              className="button-primary"
               onClick={handleSaveNew}
             >
               保存
@@ -329,10 +362,11 @@ export function ExercisePanel(props: {
                         <div
                           className="library-inline-form"
                           onKeyDown={(e) => {
+                            if (isComposing(e)) return
                             if (e.key === 'Escape') {
                               e.preventDefault()
                               setEditingId(null)
-                            } else if (e.key === 'Enter' && editName.trim() && editGroup.trim()) {
+                            } else if (e.key === 'Enter' && isTextField(e.target) && editName.trim() && editGroup.trim()) {
                               e.preventDefault()
                               void handleSaveEdit()
                             }
@@ -381,6 +415,7 @@ export function ExercisePanel(props: {
                                 !editName.trim() ||
                                 !editGroup.trim()
                               }
+                              className="button-primary"
                               onClick={handleSaveEdit}
                             >
                               保存
@@ -433,7 +468,7 @@ export function ExercisePanel(props: {
                               type="button"
                               className="icon-button icon-button-danger"
                               disabled={props.mutatingDisabled}
-                              onClick={() => setPendingDeleteId(ex.id!)}
+                              onClick={() => setPendingDelete(ex)}
                               aria-label={`删除 ${ex.name}`}
                               title="删除"
                             >
@@ -452,12 +487,12 @@ export function ExercisePanel(props: {
       )}
 
       <ConfirmDialog
-        open={pendingDeleteId != null}
+        open={pendingDelete != null}
         title="删除动作"
-        message="删除该动作？"
+        message={`从动作库删除「${pendingDelete?.name ?? ''}」？已有的训练记录会保留。`}
         confirmLabel="删除"
         onConfirm={confirmDelete}
-        onCancel={() => setPendingDeleteId(null)}
+        onCancel={() => setPendingDelete(null)}
       />
       <ExerciseHistoryModal
         db={props.db}

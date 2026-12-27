@@ -3,6 +3,7 @@ import { createDb, type TrainingDB } from '../db/database'
 import { exportSnapshot, importSnapshot } from './snapshot'
 import { SEED_CATALOG } from '../db/seed-catalog'
 import { todayYmd } from '../lib/dates'
+import { downloadBlob } from '../lib/download'
 import type { TrainingSnapshotData } from './types'
 
 const SNAPSHOT_KEYS = [
@@ -69,13 +70,5 @@ export function downloadSnapshot(data: TrainingSnapshotData): void {
   const blob = new Blob([JSON.stringify(data, null, 2)], {
     type: 'application/json',
   })
-  const url = URL.createObjectURL(blob)
-  const anchor = document.createElement('a')
-  anchor.href = url
-  anchor.download = `daily-training-backup-${todayYmd()}.json`
-  document.body.appendChild(anchor)
-  anchor.click()
-  anchor.remove()
-  // Safari reads the blob after click() returns.
-  setTimeout(() => URL.revokeObjectURL(url), 10_000)
+  downloadBlob(blob, `daily-training-backup-${todayYmd()}.json`)
 }

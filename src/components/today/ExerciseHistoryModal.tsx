@@ -20,7 +20,7 @@ export function ExerciseHistoryModal(props: {
   const open = props.exerciseId != null
   const modalRef = useModal(open, props.onClose)
   const [entries, setEntries] = useState<HistoryEntry[]>([])
-  const [loading, setLoading] = useState(false)
+  const [loading, setLoading] = useState(true)
 
   useEffect(() => {
     if (props.exerciseId == null) return
@@ -87,7 +87,9 @@ export function ExerciseHistoryModal(props: {
               <p className="modal-subtitle">
                 {entries.length > 0
                   ? `最近 ${entries.length} 次记录 · 完成率 ${completionPct}%（${completedCount}/${entries.length}）`
-                  : '暂无历史记录'}
+                  : loading
+                    ? '读取中…'
+                    : '暂无历史记录'}
               </p>
             </div>
             <button

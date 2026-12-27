@@ -7,6 +7,7 @@ import {
   useState,
   type ReactNode,
 } from 'react'
+import { createPortal } from 'react-dom'
 
 type ToastKind = 'error' | 'success'
 type ToastAction = {
@@ -63,36 +64,41 @@ export function ErrorProvider(props: { children: ReactNode }) {
 
   return (
     <ReportContext.Provider value={report}>
-      {toast ? (
-        <div
-          key={toast.id}
-          className={`error-banner error-banner-toast toast-${toast.kind}${exiting ? ' is-exiting' : ''}`}
-          role={toast.kind === 'error' ? 'alert' : 'status'}
-        >
-          <span className="toast-message">{toast.message}</span>
-          {toast.action ? (
-            <button
-              type="button"
-              className="toast-undo"
-              onClick={() => {
-                const action = toast.action!
-                setToast(null)
-                setExiting(false)
-                action.onAction()
-              }}
+      {/* Beside the app root, which is inert while a dialog is open: a toast
+          inside it could be neither announced nor undone. */}
+      {toast
+        ? createPortal(
+            <div
+              key={toast.id}
+              className={`error-banner error-banner-toast toast-${toast.kind}${exiting ? ' is-exiting' : ''}`}
+              role={toast.kind === 'error' ? 'alert' : 'status'}
             >
-              {toast.action.label}
-            </button>
-          ) : null}
-          {toast.action ? (
-            <span
-              className="toast-countdown"
-              aria-hidden="true"
-              style={{ animationDuration: `${duration}ms` }}
-            />
-          ) : null}
-        </div>
-      ) : null}
+              <span className="toast-message">{toast.message}</span>
+              {toast.action ? (
+                <button
+                  type="button"
+                  className="toast-undo"
+                  onClick={() => {
+                    const action = toast.action!
+                    setToast(null)
+                    setExiting(false)
+                    action.onAction()
+                  }}
+                >
+                  {toast.action.label}
+                </button>
+              ) : null}
+              {toast.action ? (
+                <span
+                  className="toast-countdown"
+                  aria-hidden="true"
+                  style={{ animationDuration: `${duration}ms` }}
+                />
+              ) : null}
+            </div>,
+            document.body,
+          )
+        : null}
       {props.children}
     </ReportContext.Provider>
   )

@@ -1,9 +1,12 @@
 import { useEffect, useRef } from 'react'
+import { isComposing } from './keyboard'
 
 const FOCUSABLE =
-  'button:not([disabled]), input:not([disabled]), [href], [tabindex]:not([tabindex="-1"])'
+  'button:not([disabled]), input:not([disabled]), textarea:not([disabled]), select:not([disabled]), summary, [href], [tabindex]:not([tabindex="-1"])'
 
-const modalStack: Array<() => void> = []
+/** One token per open modal. Two modals may share an onClose, so the callback
+ *  itself cannot say which of them is on top. */
+const modalStack: symbol[] = []
 
 /** Number of open modals, so nested dialogs release the background only once
  *  the last one closes rather than when the first of them unmounts. */
@@ -54,17 +57,18 @@ export function useModal(open: boolean, onClose: () => void) {
         : null
     const el = ref.current
     if (el) {
-      const first = el.querySelector<HTMLElement>(FOCUSABLE)
+      const first =
+        el.querySelector<HTMLElement>('[data-autofocus]') ??
+        el.querySelector<HTMLElement>(FOCUSABLE)
       ;(first ?? el).focus()
     }
 
-    let myClose: (() => void) | undefined
-    const isTop = () =>
-      myClose != null && modalStack[modalStack.length - 1] === myClose
+    const token = Symbol('modal')
+    const isTop = () => modalStack[modalStack.length - 1] === token
 
     function onKeyDown(e: KeyboardEvent) {
       if (!isTop()) return
-      if (e.key === 'Escape') {
+      if (e.key === 'Escape' && !isComposing(e)) {
         e.stopPropagation()
         onCloseRef.current()
         return
@@ -77,6 +81,12 @@ export function useModal(open: boolean, onClose: () => void) {
       const first = focusables[0]
       const last = focusables[focusables.length - 1]
       const active = document.activeElement
+      if (!el.contains(active)) {
+        // Focus was lost (e.g. the focused control was removed).
+        e.preventDefault()
+        ;(e.shiftKey ? last : first).focus()
+        return
+      }
       if (e.shiftKey && active === first) {
         e.preventDefault()
         last.focus()
@@ -86,12 +96,11 @@ export function useModal(open: boolean, onClose: () => void) {
       }
     }
 
-    myClose = onCloseRef.current
-    modalStack.push(myClose)
+    modalStack.push(token)
     lockBackground()
     document.addEventListener('keydown', onKeyDown)
     return () => {
-      const i = modalStack.indexOf(myClose!)
+      const i = modalStack.indexOf(token)
       if (i >= 0) modalStack.splice(i, 1)
       unlockBackground()
       document.removeEventListener('keydown', onKeyDown)

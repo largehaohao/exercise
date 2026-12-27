@@ -2,7 +2,6 @@ import { useEffect, useMemo, useState } from 'react'
 import type { TrainingDB } from '../../db/database'
 import type { Category, Exercise } from '../../db/types'
 import * as categoriesRepo from '../../db/categoriesRepo'
-import * as exercisesRepo from '../../db/exercisesRepo'
 import * as sessionsRepo from '../../db/sessionsRepo'
 import { useMutation } from '../../lib/errors'
 import { useModal } from '../../lib/useModal'
@@ -19,44 +18,41 @@ export function AddFromLibraryModal(props: {
   mutatingDisabled: boolean
 }) {
   const [categories, setCategories] = useState<Category[]>([])
-  const [counts, setCounts] = useState<Map<number, number>>(new Map())
   const [selectedCategoryId, setSelectedCategoryId] = useState<number | null>(null)
   const [exercises, setExercises] = useState<Exercise[]>([])
   const [selected, setSelected] = useState<Set<number>>(new Set())
   const [search, setSearch] = useState('')
   const [allExercises, setAllExercises] = useState<Exercise[]>([])
   const [globalSearch, setGlobalSearch] = useState('')
+  const [loadState, setLoadState] = useState<'loading' | 'ready' | 'failed'>('loading')
   const run = useMutation()
   const modalRef = useModal(props.open, props.onClose)
 
   useEffect(() => {
     if (!props.open) return
+    // Reset before loading, not after: the search box is focused at once, and
+    // clearing it when the data arrives would drop what was already typed.
+    setSelectedCategoryId(null)
+    setExercises([])
+    setSelected(new Set())
+    setSearch('')
+    setGlobalSearch('')
     let cancelled = false
-    ;(async () => {
-      const cats = await categoriesRepo.listCategories(props.db)
-      const entries = await Promise.all(
-        cats.map(
-          async (c) =>
-            [
-              c.id!,
-              await props.db.exercises.where('categoryId').equals(c.id!).count(),
-            ] as const,
-        ),
-      )
-      // Held so the category step can search across every category without
-      // needing a round-trip per keystroke.
-      const all = await props.db.exercises.toArray()
-      if (!cancelled) {
+    // All exercises are held so the category step can search across every
+    // category without a round-trip per keystroke.
+    Promise.all([
+      categoriesRepo.listCategories(props.db),
+      props.db.exercises.toArray(),
+    ])
+      .then(([cats, all]) => {
+        if (cancelled) return
         setCategories(cats)
-        setCounts(new Map(entries))
         setAllExercises(all)
-        setSelectedCategoryId(null)
-        setExercises([])
-        setSelected(new Set())
-        setSearch('')
-        setGlobalSearch('')
-      }
-    })()
+        setLoadState('ready')
+      })
+      .catch(() => {
+        if (!cancelled) setLoadState('failed')
+      })
     return () => {
       cancelled = true
     }
@@ -64,29 +60,29 @@ export function AddFromLibraryModal(props: {
 
   useEffect(() => {
     if (selectedCategoryId == null) return
-    let cancelled = false
-    ;(async () => {
-      const list = await exercisesRepo.listExercisesByCategory(
-        props.db,
-        selectedCategoryId,
-      )
-      if (!cancelled) {
-        setExercises(list)
-        // Selections deliberately survive navigating between the category and
-        // search steps — clearing them here would silently drop picks made
-        // from cross-category search results.
-        setSearch('')
-      }
-    })()
-    return () => {
-      cancelled = true
-    }
-  }, [selectedCategoryId, props.db])
+    // Selections deliberately survive navigating between the category and
+    // search steps — clearing them here would silently drop picks made
+    // from cross-category search results.
+    setSearch('')
+    setExercises(
+      allExercises
+        .filter((exercise) => exercise.categoryId === selectedCategoryId)
+        .sort((a, b) => a.sortOrder - b.sortOrder),
+    )
+  }, [selectedCategoryId, allExercises])
 
   const existing = useMemo(
     () => new Set(props.existingExerciseIds),
     [props.existingExerciseIds],
   )
+
+  const counts = useMemo(() => {
+    const map = new Map<number, number>()
+    for (const exercise of allExercises) {
+      map.set(exercise.categoryId, (map.get(exercise.categoryId) ?? 0) + 1)
+    }
+    return map
+  }, [allExercises])
 
   const query = search.trim().toLocaleLowerCase('zh-CN')
   const visible = useMemo(
@@ -156,14 +152,14 @@ export function AddFromLibraryModal(props: {
 
   async function handleConfirm() {
     if (props.mutatingDisabled || selected.size === 0) return
-    const count = selected.size
     const res = await run(
       () =>
         sessionsRepo.addExercisesToSession(props.db, props.sessionId, [
           ...selected,
         ]),
       '添加动作',
-      `已添加 ${count} 个动作`,
+      ({ added }) =>
+        added > 0 ? `已添加 ${added} 个动作` : '所选动作都已在清单中',
     )
     if (!res.ok) return
     props.onAdded()
@@ -242,7 +238,9 @@ export function AddFromLibraryModal(props: {
                 .join(' ')}
             </p>
           ) : (
-            <p className="modal-subtitle">选择一个分类</p>
+            <p id="add-modal-description" className="modal-subtitle">
+              选择一个分类，或直接搜索动作
+            </p>
           )}
         </div>
 
@@ -289,6 +287,14 @@ export function AddFromLibraryModal(props: {
                     })}
                   </ul>
                 )
+              ) : loadState === 'failed' ? (
+                <p className="pick-empty" role="alert">
+                  动作库读取失败，请关闭后重试
+                </p>
+              ) : loadState === 'ready' && categories.length === 0 ? (
+                <p className="pick-empty">
+                  动作库还是空的，先到「动作库」添加分类和动作
+                </p>
               ) : (
                 <ul className="category-pick-list">
                   {categories.map((c) => {
@@ -352,7 +358,9 @@ export function AddFromLibraryModal(props: {
                 <span>全选</span>
               </label>
               {visible.length === 0 ? (
-                <p className="pick-empty">没有匹配的动作</p>
+                <p className="pick-empty">
+                  {query ? '没有匹配的动作' : '这个分类还没有动作'}
+                </p>
               ) : (
                 [...groups.entries()].map(([groupLabel, groupExercises]) => {
                   const groupSelectable = groupExercises.filter((ex) => !existing.has(ex.id!))

@@ -10,7 +10,7 @@ const SHORTCUTS: { keys: string[]; label: string }[] = [
   { keys: ['R'], label: '开启或关闭组间休息计时器（今日）' },
   { keys: ['F'], label: '开启或退出专注训练模式（今日）' },
   { keys: ['1', '2', '3'], label: '切换 今日 / 动作库 / 历史' },
-  { keys: ['D'], label: '切换 暗色高奢 / 浅色运动 主题' },
+  { keys: ['D'], label: '切换深色 / 浅色主题' },
   { keys: ['?'], label: '打开或关闭快捷键说明' },
   { keys: ['Esc'], label: '关闭弹窗或退出专注模式' },
 ]

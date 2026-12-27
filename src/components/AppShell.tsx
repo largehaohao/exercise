@@ -16,6 +16,8 @@ function syncText(state: SyncState): string | null {
     // by itself. A bare "同步失败" reads like the edit was lost.
     case 'error':
       return '待同步 · 本地已保存'
+    case 'expired':
+      return '登录已过期'
     case 'idle':
       return state.lastSyncedAt
         ? `已同步 ${new Date(state.lastSyncedAt).toLocaleTimeString('zh-CN', {
@@ -39,7 +41,9 @@ function SyncStatus(props: {
   const text = syncText(props.state)
   if (!text) return null
   const tone =
-    props.state.status === 'error' || props.state.status === 'conflict'
+    props.state.status === 'error' ||
+    props.state.status === 'conflict' ||
+    props.state.status === 'expired'
       ? 'warn'
       : 'ok'
   const interactive = Boolean(props.onOpenAccount)
@@ -58,7 +62,9 @@ function SyncStatus(props: {
           ? `${props.state.message}（更改已保存在本机，联网后会自动上传）`
           : props.state.status === 'conflict'
             ? '打开账号面板以选择保留云端或本机'
-            : '打开账号与同步'
+            : props.state.status === 'expired'
+              ? '重新登录后继续同步，更改已保存在本机'
+              : '打开账号与同步'
       }
     >
       {interactive ? (
@@ -168,12 +174,12 @@ export function AppShell(props: {
                 type="button"
                 className="theme-toggle"
                 onClick={props.onToggleTheme}
-                aria-label={props.theme === 'dark' ? '切换浅色运动风' : '切换暗色高奢风'}
-                title={props.theme === 'dark' ? '切换浅色运动风（粉笔白/炭黑）' : '切换暗色高奢风（纯炭黑/电光黄）'}
+                aria-label={props.theme === 'dark' ? '切换到浅色主题' : '切换到深色主题'}
+                title={props.theme === 'dark' ? '切换到浅色主题 (D)' : '切换到深色主题 (D)'}
               >
                 <Icon name={props.theme === 'dark' ? 'sun' : 'moon'} size={15} />
                 <span className="theme-toggle-label">
-                  {props.theme === 'dark' ? '浅色' : '暗色'}
+                  {props.theme === 'dark' ? '浅色' : '深色'}
                 </span>
               </button>
             ) : null}

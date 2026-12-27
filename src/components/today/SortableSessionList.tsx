@@ -67,6 +67,23 @@ function SortableRow(props: {
   )
 }
 
+function groupBy(items: SessionItem[], key: (item: SessionItem) => string) {
+  const groups = new Map<string, SessionItem[]>()
+  for (const item of items) {
+    const list = groups.get(key(item))
+    if (list) list.push(item)
+    else groups.set(key(item), [item])
+  }
+  return groups
+}
+
+/** Keeps each category, and each group inside it, together in display order. */
+function clusterItems(items: SessionItem[]): SessionItem[] {
+  return [...groupBy(items, (item) => item.categoryName).values()].flatMap(
+    (category) => [...groupBy(category, (item) => item.groupLabel).values()].flat(),
+  )
+}
+
 export function SortableSessionList(props: {
   items: SessionItem[]
   lastNotes?: Record<number, string>
@@ -90,30 +107,16 @@ export function SortableSessionList(props: {
     }),
   )
 
-  const byCategory = new Map<string, SessionItem[]>()
-  for (const item of props.items) {
-    const list = byCategory.get(item.categoryName)
-    if (list) list.push(item)
-    else byCategory.set(item.categoryName, [item])
-  }
-  function clusterByGroup(items: SessionItem[]): SessionItem[] {
-    const byGroup = new Map<string, SessionItem[]>()
-    for (const item of items) {
-      const list = byGroup.get(item.groupLabel)
-      if (list) list.push(item)
-      else byGroup.set(item.groupLabel, [item])
-    }
-    return Array.from(byGroup.values()).flat()
-  }
-  const clustered = Array.from(byCategory.values())
-    .map(clusterByGroup)
-    .flat()
   const [optimistic, setOptimistic] = useState<SessionItem[] | null>(null)
   const [activeId, setActiveId] = useState<number | null>(null)
   useEffect(() => {
     setOptimistic(null)
   }, [props.items])
-  const displayItems = optimistic ?? clustered
+  // The dropped order is clustered as well: an item released among another
+  // category's rows returns to its own, instead of splitting that category
+  // into two identical headings until the next refresh.
+  const byCategory = groupBy(optimistic ?? props.items, (i) => i.categoryName)
+  const displayItems = clusterItems(optimistic ?? props.items)
   const ids = displayItems.map((i) => i.id!)
   const activeItem =
     activeId != null
@@ -133,10 +136,10 @@ export function SortableSessionList(props: {
     const oldIndex = ids.indexOf(Number(active.id))
     const newIndex = ids.indexOf(Number(over.id))
     if (oldIndex < 0 || newIndex < 0) return
-    const nextIds = arrayMove(ids, oldIndex, newIndex)
-    const byId = new Map(displayItems.map((item) => [item.id!, item]))
-    setOptimistic(nextIds.map((id) => byId.get(id)!).filter(Boolean))
-    props.onReorder(nextIds)
+    const next = clusterItems(arrayMove(displayItems, oldIndex, newIndex))
+    if (next.every((item, index) => item.id === ids[index])) return
+    setOptimistic(next)
+    props.onReorder(next.map((item) => item.id!))
   }
 
   const rows: ReactNode[] = []
@@ -232,6 +235,8 @@ export function SortableSessionList(props: {
     >
       <SortableContext items={ids} strategy={verticalListSortingStrategy}>
         <div
+          role="list"
+          aria-label="训练动作"
           className={
             props.selecting
               ? 'session-list sortable selecting'
