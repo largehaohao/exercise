@@ -155,6 +155,7 @@ export function LibraryView(props: {
             <button
               type="button"
               className="mobile-category-manager-toggle"
+              aria-expanded={mobileCategoryManagerOpen}
               onClick={() => setMobileCategoryManagerOpen((open) => !open)}
             >
               {mobileCategoryManagerOpen ? '收起分类' : '管理分类'}
@@ -188,6 +189,7 @@ export function LibraryView(props: {
               categoryName={selected?.name ?? null}
               exercises={exercises}
               mutatingDisabled={props.mutatingDisabled}
+              dataEpoch={props.dataEpoch}
               onChanged={refresh}
             />
           </div>
@@ -200,7 +202,9 @@ export function LibraryView(props: {
         >
           <TemplatePanel
             db={db}
+            dataEpoch={props.dataEpoch}
             mutatingDisabled={props.mutatingDisabled}
+            onChanged={refresh}
             onOpenToday={props.onOpenToday}
           />
         </div>

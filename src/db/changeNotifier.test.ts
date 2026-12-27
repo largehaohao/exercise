@@ -1,5 +1,6 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest'
 import { createDb, ensureDbReady } from './database'
+import { runSilently } from './silentWrites'
 import { onLocalDataChange } from './changeNotifier'
 
 describe('local data change notifications', () => {
@@ -69,15 +70,14 @@ describe('local data change notifications', () => {
 
   // Importing a remote snapshot must not look like a local edit, or pulling
   // would immediately schedule a push of what we just pulled.
-  it('stays silent while sync bumps are suppressed', async () => {
+  it('stays silent for writes made in a silent transaction', async () => {
     const db = createDb(dbName)
     await ensureDbReady(db)
 
     const seen = vi.fn()
     const off = onLocalDataChange(seen)
 
-    const { withSyncBumpSuppressed } = await import('./database')
-    await withSyncBumpSuppressed(async () => {
+    await runSilently(db, [db.sessions], async () => {
       await db.sessions.add({
         date: '2026-08-07',
         updatedAt: Date.now(),
@@ -86,6 +86,33 @@ describe('local data change notifications', () => {
     await new Promise((r) => setTimeout(r, 250))
 
     expect(seen).not.toHaveBeenCalled()
+    off()
+    db.close()
+  })
+
+  // Two silent operations overlap at startup (App and auto-sync both prepare
+  // the database), and the user may edit while one is still running.
+  it('scopes silence to the transaction, not to everything in flight', async () => {
+    const db = createDb(dbName)
+    await ensureDbReady(db)
+
+    const seen = vi.fn()
+    const off = onLocalDataChange(seen)
+
+    const silent = (date: string) =>
+      runSilently(db, [db.sessions], async () => {
+        await db.sessions.add({ date, createdAt: 0, updatedAt: 0 })
+      })
+    await Promise.all([silent('2026-08-08'), silent('2026-08-09')])
+    await new Promise((r) => setTimeout(r, 150))
+    expect(seen).not.toHaveBeenCalled()
+
+    await Promise.all([
+      silent('2026-08-10'),
+      db.categories.add({ name: '新分类', sortOrder: 99 }),
+    ])
+    await new Promise((r) => setTimeout(r, 150))
+    expect(seen).toHaveBeenCalledTimes(1)
     off()
     db.close()
   })

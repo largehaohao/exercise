@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"net/url"
 	"strings"
+	"unicode/utf8"
 )
 
 type User struct {
@@ -118,8 +119,8 @@ func normalizeNickname(raw *string) (*string, error) {
 		empty := ""
 		return &empty, nil
 	}
-	if len(trimmed) < 2 || len(trimmed) > 32 {
-		return nil, fmt.Errorf("%w: nickname must be 2-32 characters", ErrValidation)
+	if n := utf8.RuneCountInString(trimmed); n < 2 || n > 32 {
+		return nil, validationError("昵称需为 2-32 个字符")
 	}
 	return &trimmed, nil
 }
@@ -137,11 +138,11 @@ func normalizeAvatarURL(raw *string) (*string, error) {
 		return &trimmed, nil
 	}
 	if len(trimmed) > 2048 {
-		return nil, fmt.Errorf("%w: avatar URL too long", ErrValidation)
+		return nil, validationError("头像地址过长")
 	}
 	parsed, err := url.Parse(trimmed)
 	if err != nil || (parsed.Scheme != "https" && parsed.Scheme != "http") || parsed.Host == "" {
-		return nil, fmt.Errorf("%w: avatar URL must be http(s)", ErrValidation)
+		return nil, validationError("头像地址必须以 http(s) 开头")
 	}
 	return &trimmed, nil
 }

@@ -1,31 +1,48 @@
 package auth
 
 import (
+	"crypto/rand"
 	"database/sql"
 	"errors"
 	"fmt"
+	"math/big"
 	"time"
 
-	"github.com/zhanghao/daily-training/backend/internal/sms"
 	"golang.org/x/crypto/bcrypt"
 )
 
 const (
-	smsCodeTTL         = 5 * time.Minute
-	smsCooldown        = 60 * time.Second
-	smsDailyLimit      = 10
-	smsMaxVerifyTries  = 5
+	smsCodeTTL        = 5 * time.Minute
+	smsCooldown       = 60 * time.Second
+	smsDailyLimit     = 10
+	smsMaxVerifyTries = 5
 )
 
 var (
-	ErrSmsCooldown       = errors.New("please wait before requesting another code")
-	ErrSmsDailyLimit     = errors.New("daily sms limit reached")
-	ErrSmsInvalidCode    = errors.New("invalid or expired verification code")
-	ErrSmsTooManyTries   = errors.New("too many verification attempts")
+	ErrSmsCooldown     = errors.New("please wait before requesting another code")
+	ErrSmsDailyLimit   = errors.New("daily sms limit reached")
+	ErrSmsInvalidCode  = errors.New("invalid or expired verification code")
+	ErrSmsTooManyTries = errors.New("too many verification attempts")
 )
 
 type SmsCodeStore struct {
-	db *sql.DB
+	db        *sql.DB
+	fixedCode string
+}
+
+// UseFixedCode makes every issued code the same known value. Only for local
+// development and tests: anyone who knows it can sign in as any phone number.
+func (s *SmsCodeStore) UseFixedCode(code string) { s.fixedCode = code }
+
+func (s *SmsCodeStore) newCode() (string, error) {
+	if s.fixedCode != "" {
+		return s.fixedCode, nil
+	}
+	n, err := rand.Int(rand.Reader, big.NewInt(1_000_000))
+	if err != nil {
+		return "", fmt.Errorf("generate sms code: %w", err)
+	}
+	return fmt.Sprintf("%06d", n.Int64()), nil
 }
 
 func NewSmsCodeStore(db *sql.DB) *SmsCodeStore {
@@ -62,7 +79,10 @@ func (s *SmsCodeStore) Issue(phone string) (code string, cooldownSeconds int, er
 	}
 	dailyCount++
 
-	code = sms.MockVerificationCode
+	code, err = s.newCode()
+	if err != nil {
+		return "", 0, err
+	}
 	hash, hashErr := bcrypt.GenerateFromPassword([]byte(code), bcrypt.DefaultCost)
 	if hashErr != nil {
 		return "", 0, fmt.Errorf("hash sms code: %w", hashErr)
@@ -87,31 +107,52 @@ ON CONFLICT(phone) DO UPDATE SET
 	return code, int(smsCooldown.Seconds()), nil
 }
 
+// Verify checks a code and uses it up. The attempt is counted before the
+// comparison and in the same statement as the limit check, so parallel
+// guesses cannot slip past the limit.
 func (s *SmsCodeStore) Verify(phone, code string) error {
 	var hash string
-	var expiresAt int64
-	var attempts int
-	err := s.db.QueryRow(
-		`SELECT code_hash, expires_at, attempts FROM sms_codes WHERE phone = ?`,
-		phone,
-	).Scan(&hash, &expiresAt, &attempts)
+	err := s.db.QueryRow(`
+UPDATE sms_codes SET attempts = attempts + 1
+WHERE phone = ? AND code_hash IS NOT NULL AND attempts < ? AND expires_at >= ?
+RETURNING code_hash`,
+		phone, smsMaxVerifyTries, time.Now().UnixMilli(),
+	).Scan(&hash)
 	if errors.Is(err, sql.ErrNoRows) {
+		var exhausted bool
+		err = s.db.QueryRow(
+			`SELECT attempts >= ? FROM sms_codes WHERE phone = ? AND code_hash IS NOT NULL`,
+			smsMaxVerifyTries, phone,
+		).Scan(&exhausted)
+		if err != nil && !errors.Is(err, sql.ErrNoRows) {
+			return fmt.Errorf("query sms code: %w", err)
+		}
+		if exhausted {
+			return ErrSmsTooManyTries
+		}
 		return ErrSmsInvalidCode
 	}
 	if err != nil {
 		return fmt.Errorf("query sms code: %w", err)
 	}
-	if attempts >= smsMaxVerifyTries {
-		return ErrSmsTooManyTries
-	}
-	if time.Now().UnixMilli() > expiresAt {
-		return ErrSmsInvalidCode
-	}
 	if bcrypt.CompareHashAndPassword([]byte(hash), []byte(code)) != nil {
-		_, _ = s.db.Exec(`UPDATE sms_codes SET attempts = attempts + 1 WHERE phone = ?`, phone)
 		return ErrSmsInvalidCode
 	}
-	_, _ = s.db.Exec(`DELETE FROM sms_codes WHERE phone = ?`, phone)
+	// Clear the code but keep the row: deleting it would also reset the resend
+	// cooldown and the daily limit. Matching on the hash makes it single-use
+	// even if the same code is submitted twice at once.
+	res, err := s.db.Exec(
+		`UPDATE sms_codes SET code_hash = NULL WHERE phone = ? AND code_hash = ?`,
+		phone, hash,
+	)
+	if err != nil {
+		return fmt.Errorf("consume sms code: %w", err)
+	}
+	if n, err := res.RowsAffected(); err != nil {
+		return fmt.Errorf("consume sms code: %w", err)
+	} else if n == 0 {
+		return ErrSmsInvalidCode
+	}
 	return nil
 }
 

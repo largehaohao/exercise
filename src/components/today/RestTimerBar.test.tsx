@@ -1,5 +1,5 @@
 import { describe, it, expect, vi } from 'vitest'
-import { render, screen } from '@testing-library/react'
+import { act, render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { RestTimerBar } from './RestTimerBar'
 
@@ -37,5 +37,25 @@ describe('RestTimerBar', () => {
 
     await user.click(screen.getByRole('button', { name: '关闭休息计时器' }))
     expect(onClose).toHaveBeenCalledTimes(1)
+  })
+
+  it('shows the right time after the browser paused its timers', () => {
+    vi.useFakeTimers()
+    try {
+      render(<RestTimerBar open triggerKey={1} onClose={() => {}} />)
+      const total = 60 * Number(screen.getByText(/^\d\d:\d\d$/).textContent!.slice(0, 2)) +
+        Number(screen.getByText(/^\d\d:\d\d$/).textContent!.slice(3))
+      // A locked phone: 20 seconds pass, but only one tick is delivered.
+      vi.setSystemTime(Date.now() + 20_000)
+      act(() => vi.advanceTimersByTime(1000))
+      const left = total - 21
+      expect(
+        screen.getByText(
+          `${String(Math.floor(left / 60)).padStart(2, '0')}:${String(left % 60).padStart(2, '0')}`,
+        ),
+      ).toBeInTheDocument()
+    } finally {
+      vi.useRealTimers()
+    }
   })
 })

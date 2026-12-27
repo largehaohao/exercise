@@ -65,6 +65,8 @@ function playFinishTone() {
     gain.connect(ctx.destination)
     osc.start()
     osc.stop(ctx.currentTime + 0.35)
+    // Browsers allow only a handful of open contexts per page.
+    osc.onended = () => void ctx.close()
   } catch {
     // ignore audio autoplay restrictions
   }
@@ -77,52 +79,61 @@ export function RestTimerBar(props: {
 }) {
   const [duration, setDuration] = useState<number>(readSavedDuration)
   const [remaining, setRemaining] = useState<number>(duration)
-  const [running, setRunning] = useState<boolean>(false)
+  /** When the rest ends, or null while paused or finished. Counting towards a
+   *  moment rather than counting ticks keeps the clock right when the browser
+   *  slows timers down with the phone locked or the tab in the background. */
+  const [endsAt, setEndsAt] = useState<number | null>(null)
   const [muted, setMuted] = useState<boolean>(readSavedMuted)
-  const doneRef = useRef(false)
   const mutedRef = useRef(muted)
   mutedRef.current = muted
+  const running = endsAt != null
+
+  function start(seconds: number) {
+    setRemaining(seconds)
+    setEndsAt(Date.now() + seconds * 1000)
+  }
+
+  const durationRef = useRef(duration)
+  durationRef.current = duration
+  useEffect(() => {
+    if (props.open) start(durationRef.current)
+    else setEndsAt(null)
+  }, [props.open, props.triggerKey])
 
   useEffect(() => {
-    if (!props.open) return
-    setRemaining(duration)
-    setRunning(true)
-    doneRef.current = false
-  }, [props.open, props.triggerKey, duration])
-
-  useEffect(() => {
-    if (!props.open || !running) return
-    const id = window.setInterval(() => {
-      setRemaining((prev) => {
-        if (prev <= 1) {
-          setRunning(false)
-          if (!doneRef.current) {
-            doneRef.current = true
-            if (!mutedRef.current) playFinishTone()
-            if (typeof navigator !== 'undefined' && 'vibrate' in navigator) {
-              try {
-                navigator.vibrate([120, 60, 120])
-              } catch {
-                // ignore
-              }
-            }
-          }
-          return 0
-        }
-        return prev - 1
-      })
-    }, 1000)
-    return () => window.clearInterval(id)
-  }, [props.open, running])
-
-  useEffect(() => {
-    if (!props.open || !running || typeof document === 'undefined') return
-    const prevTitle = document.title
-    document.title = `⏱ ${formatClock(remaining)} REST — 每日训练`
-    return () => {
-      document.title = prevTitle
+    if (endsAt == null) return
+    function tick() {
+      const left = Math.max(0, Math.ceil((endsAt! - Date.now()) / 1000))
+      setRemaining(left)
+      if (left > 0) return
+      window.clearInterval(id)
+      setEndsAt(null)
+      if (!mutedRef.current) playFinishTone()
+      try {
+        navigator.vibrate?.([120, 60, 120])
+      } catch {
+        // ignore
+      }
     }
-  }, [props.open, running, remaining])
+    const id = window.setInterval(tick, 250)
+    document.addEventListener('visibilitychange', tick)
+    return () => {
+      window.clearInterval(id)
+      document.removeEventListener('visibilitychange', tick)
+    }
+  }, [endsAt])
+
+  // Taken once per rest, so the page's own title is what comes back after it.
+  useEffect(() => {
+    if (!running) return
+    const previous = document.title
+    return () => {
+      document.title = previous
+    }
+  }, [running])
+  useEffect(() => {
+    if (running) document.title = `休息 ${formatClock(remaining)} — 每日训练`
+  }, [running, remaining])
 
   if (!props.open) return null
 
@@ -135,6 +146,9 @@ export function RestTimerBar(props: {
       role="region"
       aria-label="组间休息计时器"
     >
+      <span className="sr-only" role="status">
+        {finished ? '休息结束，可以开始下一组' : ''}
+      </span>
       <div className="rest-timer-progress" aria-hidden="true">
         <span style={{ width: `${pct}%` }} />
       </div>
@@ -142,7 +156,7 @@ export function RestTimerBar(props: {
         <div className="rest-timer-readout">
           <span className="rest-timer-tag">
             <Icon name="timer" size={14} />
-            {finished ? 'REST DONE' : 'REST'}
+            {finished ? '休息结束' : '休息'}
           </span>
           <strong className="rest-timer-clock">{formatClock(remaining)}</strong>
         </div>
@@ -156,9 +170,7 @@ export function RestTimerBar(props: {
               onClick={() => {
                 saveDuration(sec)
                 setDuration(sec)
-                setRemaining(sec)
-                setRunning(true)
-                doneRef.current = false
+                start(sec)
               }}
             >
               {sec}s
@@ -171,8 +183,9 @@ export function RestTimerBar(props: {
             type="button"
             disabled={remaining <= 5}
             onClick={() => {
-              setRemaining((r) => Math.max(5, r - 15))
-              doneRef.current = false
+              const next = Math.max(5, remaining - 15)
+              if (running) start(next)
+              else setRemaining(next)
             }}
           >
             -15s
@@ -180,10 +193,8 @@ export function RestTimerBar(props: {
           <button
             type="button"
             onClick={() => {
-              setRemaining((r) => r + 15)
               setDuration((d) => Math.max(d, remaining + 15))
-              setRunning(true)
-              doneRef.current = false
+              start(remaining + 15)
             }}
           >
             +15s
@@ -192,13 +203,9 @@ export function RestTimerBar(props: {
             type="button"
             className="rest-timer-toggle"
             onClick={() => {
-              if (finished) {
-                setRemaining(duration)
-                setRunning(true)
-                doneRef.current = false
-              } else {
-                setRunning((v) => !v)
-              }
+              if (finished) start(duration)
+              else if (running) setEndsAt(null)
+              else start(remaining)
             }}
           >
             {finished ? '重计' : running ? '暂停' : '继续'}
@@ -210,14 +217,11 @@ export function RestTimerBar(props: {
             aria-label={muted ? '开启提示音' : '静音提示音'}
             title={muted ? '已静音（点击开启提示音）' : '点击静音'}
             onClick={() => {
-              setMuted((prev) => {
-                const next = !prev
-                saveMuted(next)
-                return next
-              })
+              saveMuted(!muted)
+              setMuted(!muted)
             }}
           >
-            {muted ? '静音' : '有声'}
+            {muted ? '已静音' : '有声'}
           </button>
           <button
             type="button"

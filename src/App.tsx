@@ -1,8 +1,9 @@
-import { lazy, Suspense, useCallback, useEffect, useState } from 'react'
+import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react'
 import { flushSync } from 'react-dom'
 import { displayName, fetchMe, resolveAvatarUrl, type CloudUser } from './api/auth'
-import { getStoredToken } from './api/client'
+import { ApiError, getStoredToken } from './api/client'
 import { AppShell, type ViewId } from './components/AppShell'
+import { ErrorBoundary } from './components/ErrorBoundary'
 import { CommandPalette } from './components/CommandPalette'
 import { ShortcutSheet } from './components/ShortcutSheet'
 import { ensureDbReady, getDb } from './db/database'
@@ -10,6 +11,7 @@ import { activeDbName } from './db/scopedDb'
 import { ErrorProvider } from './lib/errors'
 import { dbUnavailableMessage } from './lib/dbStatus'
 import { todayYmd } from './lib/dates'
+import { isComposing } from './lib/keyboard'
 import { applyTheme, getStoredTheme, type ThemeMode } from './lib/theme'
 import { useAutoSync } from './sync/useAutoSync'
 import { HistoryView } from './views/HistoryView'
@@ -42,7 +44,47 @@ function commitView(update: () => void, direction: 'forward' | 'back') {
   const transition = document.startViewTransition(() => {
     flushSync(update)
   })
+  // Rejects when the transition is skipped (hidden tab, rapid navigation).
+  transition.ready.catch(() => {})
   transition.finished.then(focusPageHeading, focusPageHeading)
+}
+
+/** How long the app must sit unused before a new day moves it off yesterday. */
+const DAY_ROLLOVER_IDLE_MS = 30 * 60_000
+
+/**
+ * Calls back with the new date once the calendar day has changed. A workout
+ * that runs past midnight is left alone; only an app that was sitting idle
+ * (the tab or installed app reopened next morning) is moved on.
+ */
+function useDayRollover(onNewDay: (previous: string, today: string) => void) {
+  const callback = useRef(onNewDay)
+  callback.current = onNewDay
+  useEffect(() => {
+    let day = todayYmd()
+    let lastUsed = Date.now()
+    const touch = () => {
+      lastUsed = Date.now()
+    }
+    const check = () => {
+      if (document.visibilityState === 'hidden') return
+      const today = todayYmd()
+      if (today === day || Date.now() - lastUsed < DAY_ROLLOVER_IDLE_MS) return
+      const previous = day
+      day = today
+      callback.current(previous, today)
+    }
+    const timer = window.setInterval(check, 60_000)
+    document.addEventListener('visibilitychange', check)
+    window.addEventListener('pointerdown', touch, { passive: true })
+    window.addEventListener('keydown', touch)
+    return () => {
+      window.clearInterval(timer)
+      document.removeEventListener('visibilitychange', check)
+      window.removeEventListener('pointerdown', touch)
+      window.removeEventListener('keydown', touch)
+    }
+  }, [])
 }
 
 export default function App() {
@@ -64,6 +106,10 @@ export default function App() {
     setDataEpoch((n) => n + 1),
   )
 
+  useDayRollover((previous, today) => {
+    setSelectedDate((date) => (date === previous ? today : date))
+  })
+
   const navigate = useCallback(
     (next: ViewId) => {
       const direction =
@@ -83,8 +129,11 @@ export default function App() {
     }
     try {
       setCloudUser(await fetchMe())
-    } catch {
-      setCloudUser(null)
+    } catch (err) {
+      // Being offline is not being signed out.
+      if (err instanceof ApiError && (err.status === 401 || err.status === 403)) {
+        setCloudUser(null)
+      }
     }
   }, [])
 
@@ -140,7 +189,10 @@ export default function App() {
     function onKeyDown(e: KeyboardEvent) {
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
         e.preventDefault()
-        setCommandOpen((v) => !v)
+        // Opening it on top of another dialog would act on the page behind.
+        setCommandOpen((v) =>
+          v ? false : !document.querySelector('[role="dialog"]'),
+        )
         return
       }
       if (e.metaKey || e.ctrlKey || e.altKey) return
@@ -152,6 +204,7 @@ export default function App() {
         return
       }
       if (document.querySelector('[role="dialog"]')) return
+      if (isComposing(e)) return
 
       if (e.key === '1') {
         e.preventDefault()
@@ -269,6 +322,7 @@ export default function App() {
         <CommandPalette
           open={commandOpen}
           theme={theme}
+          mutatingDisabled={mutatingDisabled}
           onClose={() => setCommandOpen(false)}
           onNavigate={navigate}
           onSelectDate={setSelectedDate}
@@ -285,6 +339,7 @@ export default function App() {
         />
       ) : null}
       {accountOpen ? (
+        <ErrorBoundary part="账号面板">
         <Suspense fallback={null}>
           <AccountPanel
             open={accountOpen}
@@ -296,6 +351,9 @@ export default function App() {
               setWechatTicket(null)
               setDbName(activeDbName())
               void refreshCloudUser()
+              // Signing back in to the same account changes neither the
+              // database nor its data, so nothing else would restart sync.
+              void autoSync.sync({ ignoreHold: true })
             }}
             onUserUpdated={(user) => {
               setCloudUser(user)
@@ -304,6 +362,7 @@ export default function App() {
             onDataChanged={() => setDataEpoch((n) => n + 1)}
           />
         </Suspense>
+        </ErrorBoundary>
       ) : null}
     </ErrorProvider>
   )

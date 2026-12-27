@@ -1,4 +1,5 @@
-import { useEffect, useState, type FormEvent } from 'react'
+import { useEffect, useState, type FormEvent, type KeyboardEvent } from 'react'
+import { flushSync } from 'react-dom'
 import type { CloudUser } from '../api/auth'
 import * as cloudAuth from '../api/auth'
 import { ApiError, getStoredToken } from '../api/client'
@@ -32,17 +33,32 @@ function migrationDoneKey(userId: number): string {
   return `daily-training-migration-done-${userId}`
 }
 
-function markMigrationDone(userId: number): void {
+/** Changes whenever the signed-out data does, so the question comes back for
+ *  new local training but never twice for the same data. */
+function snapshotFingerprint(data: TrainingSnapshotData): string {
+  const latest = data.sessions.reduce((max, s) => Math.max(max, s.updatedAt), 0)
+  return [
+    data.categories.length,
+    data.exercises.length,
+    data.sessionItems.length,
+    data.templates.length,
+    latest,
+  ].join(':')
+}
+
+function markMigrationDone(userId: number, data: TrainingSnapshotData): void {
   try {
-    localStorage.setItem(migrationDoneKey(userId), '1')
+    localStorage.setItem(migrationDoneKey(userId), snapshotFingerprint(data))
   } catch {
     // ignore quota / private mode
   }
 }
 
-function isMigrationDone(userId: number): boolean {
+function isMigrationDone(userId: number, data: TrainingSnapshotData): boolean {
   try {
-    return localStorage.getItem(migrationDoneKey(userId)) === '1'
+    const done = localStorage.getItem(migrationDoneKey(userId))
+    // '1' was stored before fingerprints existed.
+    return done === '1' || done === snapshotFingerprint(data)
   } catch {
     return false
   }
@@ -87,6 +103,7 @@ export function AccountPanel(props: {
   const [anonymousSnapshot, setAnonymousSnapshot] =
     useState<TrainingSnapshotData | null>(null)
   const [migrationPending, setMigrationPending] = useState(false)
+  const [migrationConfirm, setMigrationConfirm] = useState(false)
   const [profileNickname, setProfileNickname] = useState('')
   const [profileEditing, setProfileEditing] = useState(false)
   const [avatarVersion, setAvatarVersion] = useState(0)
@@ -120,7 +137,7 @@ export function AccountPanel(props: {
         if (
           snapshot &&
           hasMeaningfulData(snapshot) &&
-          !isMigrationDone(me.id)
+          !isMigrationDone(me.id, snapshot)
         ) {
           setAnonymousSnapshot(snapshot)
           setMigrationPending(true)
@@ -128,7 +145,10 @@ export function AccountPanel(props: {
       } catch (err) {
         if (err instanceof ApiError && (err.status === 401 || err.status === 403)) {
           cloudAuth.logout()
-          if (!cancelled) setUser(null)
+          if (!cancelled) {
+            setUser(null)
+            setMessage('登录已过期，请重新登录。本机数据仍保留。')
+          }
           return
         }
         if (!cancelled) {
@@ -185,7 +205,11 @@ export function AccountPanel(props: {
     setPassword('')
     setConfirmation('')
     setSmsCode('')
-    if (localSnapshot && hasMeaningfulData(localSnapshot)) {
+    if (
+      localSnapshot &&
+      hasMeaningfulData(localSnapshot) &&
+      !isMigrationDone(res.user.id, localSnapshot)
+    ) {
       setAnonymousSnapshot(localSnapshot)
       setMigrationPending(true)
       setMessage('登录成功。请选择如何处理当前本地训练数据。')
@@ -196,11 +220,30 @@ export function AccountPanel(props: {
     if (outcome !== 'conflict') props.onClose()
   }
 
+  function switchAuthMethod(method: 'password' | 'sms') {
+    setAuthMethod(method)
+    setError(undefined)
+    setMessage(undefined)
+  }
+
+  function handleAuthTabKeyDown(event: KeyboardEvent<HTMLElement>) {
+    if (!['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(event.key)) return
+    event.preventDefault()
+    const next = authMethod === 'sms' ? 'password' : 'sms'
+    // The two methods are separate forms, so the tab has to exist first.
+    flushSync(() => switchAuthMethod(next))
+    document.getElementById(`account-tab-${next}`)?.focus()
+  }
+
   async function handleAuth(event: FormEvent) {
     event.preventDefault()
     if (busy) return
     setError(undefined)
     setMessage(undefined)
+    if (username.trim().length < 2) {
+      setError('请输入用户名（至少 2 个字符）')
+      return
+    }
     if (password.length < 6) {
       setError('密码至少需要 6 位')
       return
@@ -282,7 +325,7 @@ export function AccountPanel(props: {
       const result = await runSync(db)
       if (result.status === 'conflict') {
         setConflict(true)
-        setMessage('云端数据较新，请选择保留哪一侧')
+        setMessage(undefined)
         return 'conflict'
       }
       if (result.status === 'pushed') {
@@ -320,20 +363,23 @@ export function AccountPanel(props: {
 
   async function keepAccountData() {
     const id = user?.id ?? activeUserId()
-    if (id != null && id > 0) markMigrationDone(id)
+    if (id != null && id > 0 && anonymousSnapshot) {
+      markMigrationDone(id, anonymousSnapshot)
+    }
     setMigrationPending(false)
     setMessage('保留账号数据，正在同步…')
     await doSync()
   }
 
   async function migrateAnonymousData() {
+    setMigrationConfirm(false)
     if (!anonymousSnapshot) return
     setBusy(true)
     setError(undefined)
     try {
       await restoreSnapshot(getDb(), anonymousSnapshot)
       const id = user?.id ?? activeUserId()
-      if (id != null && id > 0) markMigrationDone(id)
+      if (id != null && id > 0) markMigrationDone(id, anonymousSnapshot)
       setMigrationPending(false)
       await resolveConflictOverwriteCloud(getDb())
       props.onDataChanged?.()
@@ -522,7 +568,7 @@ export function AccountPanel(props: {
                       type="button"
                       className="secondary-btn"
                       disabled={busy}
-                      onClick={migrateAnonymousData}
+                      onClick={() => setMigrationConfirm(true)}
                     >
                       迁移本机数据
                     </button>
@@ -588,12 +634,15 @@ export function AccountPanel(props: {
                     ) : (
                       <p className="muted account-profile-meta">
                         {user.phone ? `手机 ${user.phone}` : user.username}
-                        {' · '}离线可用 · 同步按更新时间整库覆盖
+                        {' · '}离线可用 · 修改后自动同步
                       </p>
                     )}
                   </div>
                   {conflict ? (
                     <div className="account-conflict-wrap">
+                      <p className="account-conflict-reason" role="status">
+                        本机和云端都有新的改动，无法自动合并，请选择保留哪一份。
+                      </p>
                       {conflictDiff ? (
                         <div className="conflict-diff-grid" aria-label="本机与云端数据对比">
                           <div className="conflict-diff-col">
@@ -662,6 +711,7 @@ export function AccountPanel(props: {
                 className="account-mode-tabs"
                 role="tablist"
                 aria-label="登录方式"
+                onKeyDown={handleAuthTabKeyDown}
               >
                 <button
                   type="button"
@@ -670,7 +720,7 @@ export function AccountPanel(props: {
                   aria-controls="account-panel-form"
                   aria-selected={false}
                   tabIndex={-1}
-                  onClick={() => setAuthMethod('password')}
+                  onClick={() => switchAuthMethod('password')}
                 >
                   密码登录
                 </button>
@@ -682,7 +732,7 @@ export function AccountPanel(props: {
                   aria-selected
                   tabIndex={0}
                   className="active"
-                  onClick={() => setAuthMethod('sms')}
+                  onClick={() => switchAuthMethod('sms')}
                 >
                   短信登录
                 </button>
@@ -705,13 +755,14 @@ export function AccountPanel(props: {
                   <input
                     id="account-sms-code"
                     value={smsCode}
-                    onChange={(e) => setSmsCode(e.target.value)}
+                    onChange={(e) =>
+                      setSmsCode(e.target.value.replace(/\D/g, '').slice(0, 6))
+                    }
                     placeholder="6 位验证码"
                     autoComplete="one-time-code"
                     inputMode="numeric"
                     pattern="\d{6}"
                     required
-                    maxLength={6}
                   />
                   <button
                     type="button"
@@ -755,9 +806,11 @@ export function AccountPanel(props: {
                 <button
                   type="button"
                   className="account-mode-switch"
-                  onClick={() =>
+                  onClick={() => {
                     setMode(mode === 'login' ? 'register' : 'login')
-                  }
+                    setError(undefined)
+                    setMessage(undefined)
+                  }}
                 >
                   {mode === 'login' ? '创建账号' : '返回登录'}
                 </button>
@@ -766,6 +819,7 @@ export function AccountPanel(props: {
                 className="account-mode-tabs"
                 role="tablist"
                 aria-label="登录方式"
+                onKeyDown={handleAuthTabKeyDown}
               >
                 <button
                   type="button"
@@ -775,7 +829,7 @@ export function AccountPanel(props: {
                   aria-selected
                   tabIndex={0}
                   className="active"
-                  onClick={() => setAuthMethod('password')}
+                  onClick={() => switchAuthMethod('password')}
                 >
                   密码登录
                 </button>
@@ -786,7 +840,7 @@ export function AccountPanel(props: {
                   aria-controls="account-panel-form"
                   aria-selected={false}
                   tabIndex={-1}
-                  onClick={() => setAuthMethod('sms')}
+                  onClick={() => switchAuthMethod('sms')}
                 >
                   短信登录
                 </button>
@@ -939,6 +993,14 @@ export function AccountPanel(props: {
         confirmLabel={pendingConflictAction === 'use-cloud' ? '替换本机' : '覆盖云端'}
         onConfirm={confirmConflictAction}
         onCancel={() => setPendingConflictAction(null)}
+      />
+      <ConfirmDialog
+        open={migrationConfirm}
+        title="迁移本机数据"
+        message={`将用本机的 ${anonymousSnapshot?.sessionItems.length ?? 0} 项训练记录替换这个账号的全部数据。如果账号在云端已有记录，会被覆盖且不可恢复。`}
+        confirmLabel="迁移并覆盖"
+        onConfirm={() => void migrateAnonymousData()}
+        onCancel={() => setMigrationConfirm(false)}
       />
       <ConfirmDialog
         open={pendingImportFile != null}

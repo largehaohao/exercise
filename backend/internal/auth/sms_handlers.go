@@ -4,6 +4,7 @@ import (
 	"errors"
 	"net/http"
 	"strings"
+	"time"
 
 	"github.com/gin-gonic/gin"
 	"github.com/zhanghao/daily-training/backend/internal/sms"
@@ -14,7 +15,13 @@ type SmsHandlers struct {
 	codes    *SmsCodeStore
 	tokens   *TokenManager
 	provider sms.Provider
+	allow    RateLimiter
 }
+
+// LimitAttempts turns on throttling of code guesses per phone number. The
+// code store counts its own tries, but a remote provider does the checking
+// itself and has no such guard on our side.
+func (h *SmsHandlers) LimitAttempts(allow RateLimiter) { h.allow = allow }
 
 func NewSmsHandlers(users *Store, codes *SmsCodeStore, tokens *TokenManager, provider sms.Provider) *SmsHandlers {
 	return &SmsHandlers{
@@ -41,7 +48,7 @@ type smsVerifyRequest struct {
 func (h *SmsHandlers) Send(c *gin.Context) {
 	var req smsSendRequest
 	if err := c.ShouldBindJSON(&req); err != nil {
-		c.JSON(http.StatusBadRequest, gin.H{"error": "invalid request body"})
+		c.JSON(http.StatusBadRequest, gin.H{"error": "请求格式不正确"})
 		return
 	}
 	phone, err := NormalizePhone(req.Phone)
@@ -60,7 +67,7 @@ func (h *SmsHandlers) Send(c *gin.Context) {
 			return
 		}
 		if err := h.provider.Send(ctx, phone, code); err != nil {
-			c.JSON(http.StatusInternalServerError, gin.H{"error": "failed to send verification code"})
+			c.JSON(http.StatusInternalServerError, gin.H{"error": "验证码发送失败，请稍后重试"})
 			return
 		}
 	} else {
@@ -70,7 +77,7 @@ func (h *SmsHandlers) Send(c *gin.Context) {
 			return
 		}
 		if err := h.provider.Send(ctx, phone, ""); err != nil {
-			c.JSON(http.StatusInternalServerError, gin.H{"error": "failed to send verification code"})
+			c.JSON(http.StatusInternalServerError, gin.H{"error": "验证码发送失败，请稍后重试"})
 			return
 		}
 	}
@@ -81,7 +88,7 @@ func (h *SmsHandlers) Send(c *gin.Context) {
 func (h *SmsHandlers) Verify(c *gin.Context) {
 	var req smsVerifyRequest
 	if err := c.ShouldBindJSON(&req); err != nil {
-		c.JSON(http.StatusBadRequest, gin.H{"error": "invalid request body"})
+		c.JSON(http.StatusBadRequest, gin.H{"error": "请求格式不正确"})
 		return
 	}
 	phone, err := NormalizePhone(req.Phone)
@@ -91,10 +98,13 @@ func (h *SmsHandlers) Verify(c *gin.Context) {
 	}
 	code := trimCode(req.Code)
 	if len(code) != 6 {
-		c.JSON(http.StatusBadRequest, gin.H{"error": "verification code must be 6 digits"})
+		c.JSON(http.StatusBadRequest, gin.H{"error": "请输入 6 位验证码"})
 		return
 	}
 
+	if throttled(c, h.allow, "sms-verify", phone, smsVerifyPer10Minutes, 10*time.Minute) {
+		return
+	}
 	ctx := c.Request.Context()
 	if h.provider.UsesLocalVerification() {
 		if err := h.codes.Verify(phone, code); err != nil {
@@ -113,7 +123,7 @@ func (h *SmsHandlers) Verify(c *gin.Context) {
 	}
 	token, err := h.tokens.Issue(user)
 	if err != nil {
-		c.JSON(http.StatusInternalServerError, gin.H{"error": "failed to issue token"})
+		c.JSON(http.StatusInternalServerError, gin.H{"error": "登录失败，请稍后重试"})
 		return
 	}
 	c.JSON(http.StatusOK, authResponse{Token: token, User: user})
@@ -132,22 +142,22 @@ func trimCode(code string) string {
 func writeSmsError(c *gin.Context, err error) {
 	switch {
 	case errors.Is(err, ErrSmsCooldown):
-		c.JSON(http.StatusTooManyRequests, gin.H{"error": "please wait before requesting another code"})
+		c.JSON(http.StatusTooManyRequests, gin.H{"error": "获取太频繁，请稍后再试"})
 	case errors.Is(err, ErrSmsDailyLimit):
-		c.JSON(http.StatusTooManyRequests, gin.H{"error": "daily sms limit reached"})
+		c.JSON(http.StatusTooManyRequests, gin.H{"error": "今日验证码次数已用完，请明天再试"})
 	case errors.Is(err, ErrSmsInvalidCode):
-		c.JSON(http.StatusUnauthorized, gin.H{"error": "invalid or expired verification code"})
+		c.JSON(http.StatusUnauthorized, gin.H{"error": "验证码错误或已过期"})
 	case errors.Is(err, ErrSmsTooManyTries):
-		c.JSON(http.StatusUnauthorized, gin.H{"error": "too many verification attempts"})
+		c.JSON(http.StatusUnauthorized, gin.H{"error": "验证码错误次数过多，请重新获取"})
 	default:
 		if errors.Is(err, ErrValidation) {
 			c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
 			return
 		}
 		if err != nil && (err.Error() == "invalid verification code" || strings.Contains(err.Error(), "invalid or expired")) {
-			c.JSON(http.StatusUnauthorized, gin.H{"error": "invalid or expired verification code"})
+			c.JSON(http.StatusUnauthorized, gin.H{"error": "验证码错误或已过期"})
 			return
 		}
-		c.JSON(http.StatusInternalServerError, gin.H{"error": "internal error"})
+		c.JSON(http.StatusInternalServerError, gin.H{"error": "服务器开小差了，请稍后重试"})
 	}
 }

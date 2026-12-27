@@ -18,7 +18,7 @@ function planState(progress?: WeekDayProgress) {
  *
  * The dot is a training readout, not a decoration: solid means every scheduled
  * item is done, a ring shows the completion share, an outlined dot means the day
- * was recorded with nothing completed, and no dot means nothing was scheduled.
+ * has a plan with nothing completed yet, and no dot means nothing was scheduled.
  */
 export function WeekDateStrip(props: {
   date: string
@@ -106,7 +106,7 @@ export function WeekDateStrip(props: {
         <ul className="week-legend" aria-label="每日状态图例">
           <li><span className="week-legend-dot is-done" aria-hidden="true" />全部完成</li>
           <li><span className="week-legend-dot is-partial" aria-hidden="true" />部分完成</li>
-          <li><span className="week-legend-dot is-zero" aria-hidden="true" />已记录</li>
+          <li><span className="week-legend-dot is-zero" aria-hidden="true" />未开始</li>
           <li><span className="week-legend-dot is-none" aria-hidden="true" />未安排</li>
         </ul>
       </div>

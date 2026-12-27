@@ -117,9 +117,9 @@ export function TrainingHeatmap(props: {
             <span key={idx}>{label}</span>
           ))}
         </div>
-        <div className="heatmap-grid" role="grid" aria-label="近 12 周每日训练密度">
+        <div className="heatmap-grid" role="group" aria-label="近 12 周每日训练密度">
           {columns.map((col, wIdx) => (
-            <div key={wIdx} className="heatmap-col" role="row">
+            <div key={wIdx} className="heatmap-col">
               {col.map((cell) => {
                 const lv = cell.future ? 'future' : levelOf(cell.row)
                 const label = cell.row

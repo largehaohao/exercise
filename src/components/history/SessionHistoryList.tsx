@@ -16,7 +16,7 @@ function monthKeyOf(ymd: string): string {
 
 function formatMonthHeading(monthKey: string): string {
   const [y, m] = monthKey.split('-')
-  return `${y} · ${m}`
+  return `${y}年${Number(m)}月`
 }
 
 export function SessionHistoryList(props: {
@@ -85,7 +85,7 @@ export function SessionHistoryList(props: {
                           {formatYmdRelative(date)}
                           {isFull ? (
                             <em className="history-full-badge" aria-hidden="true">
-                              FULL
+                              满勤
                             </em>
                           ) : null}
                         </strong>

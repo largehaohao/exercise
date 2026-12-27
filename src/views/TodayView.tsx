@@ -96,6 +96,8 @@ export function TodayView(props: {
   const db = props.db ?? getDb()
   const [session, setSession] = useState<Session | null>(null)
   const [items, setItems] = useState<SessionItem[]>([])
+  /** Until the day has been read, "no items" would be a guess, not a fact. */
+  const [loadState, setLoadState] = useState<'loading' | 'ready' | 'failed'>('loading')
   const [addOpen, setAddOpen] = useState(false)
   const [copyOpen, setCopyOpen] = useState(false)
   const [copyInitialTab, setCopyInitialTab] = useState<'copy' | 'apply' | 'save'>('copy')
@@ -114,6 +116,7 @@ export function TodayView(props: {
   const [historyTarget, setHistoryTarget] = useState<{ exerciseId: number; name: string } | null>(null)
   const celebrateTimerRef = useRef(0)
 
+  const isToday = props.date === todayYmd()
   const refresh = useCallback(() => setTick((t) => t + 1), [])
   const run = useMutation()
   const reportUndo = useReportUndo()
@@ -127,11 +130,13 @@ export function TodayView(props: {
         if (!cancelled) {
           setSession(s)
           setItems(list)
+          setLoadState('ready')
         }
       } catch {
         if (!cancelled) {
           setSession(null)
           setItems([])
+          setLoadState('failed')
         }
       }
     })()
@@ -162,7 +167,7 @@ export function TodayView(props: {
     const done = items.filter((i) => i.completed).length
     document.title =
       done >= items.length ? `✓ ${base}` : `[${done}/${items.length}] ${base}`
-  }, [items, props.date, timerOpen])
+  }, [items, isToday, props.date, timerOpen])
 
   useEffect(() => {
     if (typeof document === 'undefined') return
@@ -265,7 +270,6 @@ export function TodayView(props: {
   }, [props.date, props.mutatingDisabled, items.length])
 
   const progress = sessionsRepo.getSessionProgress(items)
-  const isToday = props.date === todayYmd()
   const pct = progress.total
     ? Math.round((progress.completed / progress.total) * 100)
     : 0
@@ -289,12 +293,12 @@ export function TodayView(props: {
     }
     return [...map.entries()]
   }, [items])
+  // Keyed by content: checking an item off replaces `items`, but must not
+  // re-run the note lookup or reset an open dialog.
+  const exerciseIdKey = items.flatMap((i) => i.exerciseId ?? []).join(',')
   const existingExerciseIds = useMemo(
-    () =>
-      items
-        .map((i) => i.exerciseId)
-        .filter((id): id is number => id != null),
-    [items],
+    () => (exerciseIdKey ? exerciseIdKey.split(',').map(Number) : []),
+    [exerciseIdKey],
   )
 
   useEffect(() => {
@@ -359,6 +363,7 @@ export function TodayView(props: {
     const res = await run(
       () => templatesRepo.copySessionToDate(db, lastSessionDate, props.date, 'append'),
       '复用上次训练',
+      ({ added }) => `已从 ${formatYmdShort(lastSessionDate)} 复制 ${added} 个动作`,
     )
     if (res.ok) refresh()
   }
@@ -370,13 +375,16 @@ export function TodayView(props: {
         item.note ? `✓ ${item.name} · ${item.note}` : `✓ ${item.name}`,
       ),
     ]
-    try {
-      await navigator.clipboard.writeText(lines.join('\n'))
-      setCopiedSummary(true)
-      window.setTimeout(() => setCopiedSummary(false), 1800)
-    } catch {
-      // ignore clipboard permission errors
-    }
+    const res = await run(async () => {
+      try {
+        await navigator.clipboard.writeText(lines.join('\n'))
+      } catch {
+        throw new Error('浏览器未允许访问剪贴板')
+      }
+    }, '复制')
+    if (!res.ok) return
+    setCopiedSummary(true)
+    window.setTimeout(() => setCopiedSummary(false), 1800)
   }
 
   async function handleToggle(item: SessionItem, completed: boolean) {
@@ -497,15 +505,13 @@ export function TodayView(props: {
   async function handleDelete(item: SessionItem) {
     const id = item.id
     if (id == null || props.mutatingDisabled) return
-    await sessionsRepo.deleteItem(db, id)
+    const res = await run(() => sessionsRepo.deleteItem(db, id), '删除动作')
+    if (!res.ok) return
     refresh()
     reportUndo(`已删除「${item.name}」`, {
       label: '撤销',
       onAction: () => {
-        void sessionsRepo
-          .restoreItem(db, item)
-          .then(() => refresh())
-          .catch(() => refresh())
+        void run(() => sessionsRepo.restoreItem(db, item), '撤销删除').then(refresh)
       },
     })
   }
@@ -564,7 +570,7 @@ export function TodayView(props: {
             <span aria-hidden="true">·</span>
             <span>
               {progress.total === 0
-                ? '待安排训练'
+                ? loadState === 'ready' ? '待安排训练' : ''
                 : allDone
                   ? `${progress.total} 项已全部完成`
                   : `计划 ${progress.total} 项 · 剩余 ${pendingCount} 项`}
@@ -648,7 +654,7 @@ export function TodayView(props: {
             <div className="today-progress-footer">
               <span className="today-progress-hint">
                 {progress.total === 0
-                  ? '从动作库开始创建训练'
+                  ? '还没有安排动作'
                   : allDone
                     ? `${isToday ? '今天' : '这一天'}的计划已完成`
                     : `还剩 ${progress.total - progress.completed} 项`}
@@ -677,11 +683,15 @@ export function TodayView(props: {
                     type="button"
                     className="poster-share-btn"
                     onClick={() =>
-                      exportWorkoutPoster({
-                        date: props.date,
-                        items,
-                        theme: props.theme ?? 'dark',
-                      })
+                      void run(
+                        () =>
+                          exportWorkoutPoster({
+                            date: props.date,
+                            items,
+                            theme: props.theme ?? 'dark',
+                          }),
+                        '导出战报',
+                      )
                     }
                   >
                     <Icon name="share" size={14} />
@@ -802,7 +812,16 @@ export function TodayView(props: {
         plan={plan}
       />
 
-      {items.length === 0 ? (
+      {loadState === 'failed' ? (
+        <div className="today-empty today-empty-compact" role="alert">
+          <h2>这一天的训练没能读取</h2>
+          <p>本机数据库暂时不可用，请重试。</p>
+          <button type="button" className="secondary-btn" onClick={refresh}>
+            重试
+          </button>
+        </div>
+      ) : items.length === 0 ? (
+        loadState === 'loading' ? null : (
         <div className="today-empty">
           <span className="empty-icon" aria-hidden>
             <Icon name="dumbbell" size={28} />
@@ -836,6 +855,7 @@ export function TodayView(props: {
           </ol>
           <p className="empty-footnote">也可以切换日期，为其他日子提前安排。</p>
         </div>
+        )
       ) : (
         <>
           <div className="session-filter-bar" role="group" aria-label="筛选训练条目">
@@ -859,7 +879,9 @@ export function TodayView(props: {
           {visibleItems.length === 0 ? (
             <div className="today-empty today-empty-compact">
               <h2>未完成项已清零</h2>
-              <p>今天安排的 {progress.total} 项训练已全部完成。</p>
+              <p>
+                {isToday ? '今天' : formatYmdShort(props.date)}安排的 {progress.total} 项训练已全部完成。
+              </p>
               <button
                 type="button"
                 className="secondary-btn"

@@ -8,7 +8,8 @@ import { useMutation } from '../../lib/errors'
 import { useModal } from '../../lib/useModal'
 import { ModalPortal } from '../ModalPortal'
 import { formatPercent } from '../../lib/format'
-import { formatYmdRelative, formatYmdShort } from '../../lib/dates'
+import { formatYmdRelative, formatYmdShort, todayYmd } from '../../lib/dates'
+import { isComposing } from '../../lib/keyboard'
 
 type Tab = 'copy' | 'apply' | 'save'
 type Mode = 'overwrite' | 'append'
@@ -43,6 +44,9 @@ export function CopyTemplateModal(props: {
     { date: string; completed: number; total: number }[]
   >([])
   const [sourceItems, setSourceItems] = useState<SessionItem[]>([])
+  /** Exercises still in the library; null until loaded. */
+  const [liveIds, setLiveIds] = useState<Set<number> | null>(null)
+  const [targetNames, setTargetNames] = useState<Set<string>>(new Set())
   const run = useMutation()
   const modalRef = useModal(props.open, props.onClose)
 
@@ -77,11 +81,28 @@ export function CopyTemplateModal(props: {
 
   useEffect(() => {
     if (!props.open) return
+    // Reset before loading, not after, or a template name typed while the
+    // data is on its way would be wiped.
+    setTab(props.initialTab ?? 'copy')
+    setMode('append')
+    setSourceDate('')
+    setTemplateId(null)
+    setTemplateName('')
+    setNotice(undefined)
+    setConfirmOverwrite(false)
+    setConfirmNameOverwrite(false)
+    setPendingAction(null)
+    setPendingDeleteId(null)
     let cancelled = false
     ;(async () => {
-      const [list, sessions] = await Promise.all([
+      const [list, sessions, exerciseIds, targetItems] = await Promise.all([
         templatesRepo.listTemplates(props.db),
         props.db.sessions.orderBy('date').reverse().toArray(),
+        props.db.exercises.toCollection().primaryKeys() as Promise<number[]>,
+        props.db.sessionItems
+          .where('sessionId')
+          .equals(props.sessionId)
+          .toArray(),
       ])
       const recent = [] as { date: string; completed: number; total: number }[]
       for (const session of sessions) {
@@ -101,18 +122,12 @@ export function CopyTemplateModal(props: {
       if (!cancelled) {
         setTemplates(list)
         setRecentSessions(recent)
-        setTab(props.initialTab ?? 'copy')
-        setMode('append')
-        setSourceDate('')
-        setTemplateId(null)
-        setTemplateName('')
-        setNotice(undefined)
-        setConfirmOverwrite(false)
-        setConfirmNameOverwrite(false)
-        setPendingAction(null)
-        setPendingDeleteId(null)
+        setLiveIds(new Set(exerciseIds))
+        setTargetNames(new Set(targetItems.map((item) => item.name)))
       }
-    })()
+    })().catch(() => {
+      if (!cancelled) setNotice('读取训练记录失败，请关闭后重试')
+    })
     return () => {
       cancelled = true
     }
@@ -126,7 +141,7 @@ export function CopyTemplateModal(props: {
    *  onto a day that already has six of them adds two, not eight. */
   const preview = useMemo(() => {
     const existing = new Set(props.existingExerciseIds ?? [])
-    const entries =
+    const sources =
       tab === 'copy'
         ? sourceItems.map((item) => ({
             key: item.id ?? item.name,
@@ -140,25 +155,37 @@ export function CopyTemplateModal(props: {
               exerciseId: item.exerciseId,
             }))
           : []
-    if (entries.length === 0) return null
-    const duplicate =
-      mode === 'overwrite'
-        ? 0
-        : entries.filter(
-            (entry) => entry.exerciseId != null && existing.has(entry.exerciseId),
-          ).length
+    if (sources.length === 0) return null
+    // Mirrors what the repository will do with each item. One whose library
+    // exercise was deleted is copied by name from a day, but a template only
+    // refers to it, so there it can no longer be added.
+    const entries = sources.map((entry) => {
+      const live =
+        entry.exerciseId != null && (!liveIds || liveIds.has(entry.exerciseId))
+      if (!live && tab === 'apply') return { ...entry, state: 'missing' as const }
+      const present =
+        mode === 'append' &&
+        (live ? existing.has(entry.exerciseId!) : targetNames.has(entry.name))
+      return { ...entry, state: present ? ('exists' as const) : ('new' as const) }
+    })
+    const count = (state: (typeof entries)[number]['state']) =>
+      entries.filter((entry) => entry.state === state).length
     return {
       source:
         tab === 'copy'
           ? `来自 ${formatYmdShort(sourceDate)}`
           : `模板「${activeTemplate?.name ?? ''}」`,
       total: entries.length,
-      duplicate,
-      added: entries.length - duplicate,
+      duplicate: count('exists'),
+      missing: count('missing'),
+      added: count('new'),
       entries,
     }
-  }, [tab, sourceItems, activeTemplate, mode, sourceDate, props.existingExerciseIds])
+  }, [tab, sourceItems, activeTemplate, mode, sourceDate, props.existingExerciseIds, liveIds, targetNames])
   if (!props.open) return null
+
+  const dayLabel =
+    props.date === todayYmd() ? '今天' : ` ${formatYmdShort(props.date)}`
 
   async function handleCopyOrApply(action: 'copy' | 'apply') {
     setConfirmOverwrite(false)
@@ -272,7 +299,9 @@ export function CopyTemplateModal(props: {
         <div className="modal-header">
           <h2 id="copy-modal-title">复制/模板</h2>
           <p id="copy-modal-description" className="modal-subtitle">
-            选择如何把训练安排带到今天。
+            {tab === 'save'
+              ? `把${dayLabel}的清单存成模板，方便以后复用。`
+              : `选择如何把训练安排带到${dayLabel}。`}
           </p>
 
           <div
@@ -285,7 +314,9 @@ export function CopyTemplateModal(props: {
               const order: Tab[] = ['copy', 'apply', 'save']
               const index = order.indexOf(tab)
               const next = event.key === 'ArrowRight' ? index + 1 : index - 1
-              setTab(order[(next + order.length) % order.length])
+              const target = order[(next + order.length) % order.length]
+              setTab(target)
+              document.getElementById(`copy-tab-${target}`)?.focus()
             }}
           >
             {(
@@ -399,7 +430,9 @@ export function CopyTemplateModal(props: {
                 </li>
               ))}
             </ul>
-            {templates.length === 0 && <p>暂无模板</p>}
+            {templates.length === 0 && (
+              <p>还没有模板。安排好一天的动作后，可在「保存为模板」里存下来。</p>
+            )}
           </div>
         )}
 
@@ -414,7 +447,7 @@ export function CopyTemplateModal(props: {
                 disabled={props.mutatingDisabled}
                 onChange={(e) => setTemplateName(e.target.value)}
                 onKeyDown={(e) => {
-                  if (e.key === 'Enter' && templateName.trim() && props.hasItems) {
+                  if (e.key === 'Enter' && !isComposing(e) && templateName.trim() && props.hasItems) {
                     e.preventDefault()
                     void handleSave()
                   }
@@ -422,6 +455,9 @@ export function CopyTemplateModal(props: {
                 aria-label="模板名称"
               />
             </label>
+            {!props.hasItems ? (
+              <p className="notice">这一天还没有动作，添加后才能保存为模板。</p>
+            ) : null}
           </div>
         )}
 
@@ -432,6 +468,9 @@ export function CopyTemplateModal(props: {
               {preview.duplicate > 0
                 ? ` · 已存在 ${preview.duplicate} 项将自动跳过`
                 : ''}
+              {preview.missing > 0
+                ? ` · ${preview.missing} 项已从动作库删除`
+                : ''}
               {` · 将新增 `}
               <strong>{preview.added}</strong> 项
             </p>
@@ -440,11 +479,9 @@ export function CopyTemplateModal(props: {
                 <li
                   key={entry.key}
                   className={
-                    mode !== 'overwrite' &&
-                    entry.exerciseId != null &&
-                    (props.existingExerciseIds ?? []).includes(entry.exerciseId)
-                      ? 'copy-preview-chip exists'
-                      : 'copy-preview-chip'
+                    entry.state === 'new'
+                      ? 'copy-preview-chip'
+                      : 'copy-preview-chip exists'
                   }
                 >
                   {entry.name}
@@ -485,7 +522,9 @@ export function CopyTemplateModal(props: {
               }
               title={
                 preview?.added === 0
-                  ? '这一天的清单已经包含这些动作'
+                  ? preview.missing === preview.total
+                    ? '模板里的动作都已从动作库删除'
+                    : '这一天的清单已经包含这些动作'
                   : undefined
               }
               onClick={() => requestApply(tab === 'copy' ? 'copy' : 'apply')}

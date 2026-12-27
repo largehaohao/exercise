@@ -1,8 +1,11 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useId, useMemo, useRef, useState } from 'react'
 import { getDb } from '../db/database'
 import * as sessionsRepo from '../db/sessionsRepo'
 import type { Exercise } from '../db/types'
 import { shiftYmd, todayYmd } from '../lib/dates'
+import { useMutation } from '../lib/errors'
+import { isComposing } from '../lib/keyboard'
+import { useModal } from '../lib/useModal'
 import type { ThemeMode } from '../lib/theme'
 import type { ViewId } from './AppShell'
 import { Icon } from './Icon'
@@ -19,6 +22,7 @@ type CommandItem = {
 export function CommandPalette(props: {
   open: boolean
   theme: ThemeMode
+  mutatingDisabled?: boolean
   onClose: () => void
   onNavigate: (view: ViewId) => void
   onSelectDate: (date: string) => void
@@ -30,24 +34,16 @@ export function CommandPalette(props: {
   const [query, setQuery] = useState('')
   const [exercises, setExercises] = useState<Exercise[]>([])
   const [activeIndex, setActiveIndex] = useState(0)
-  const inputRef = useRef<HTMLInputElement>(null)
-  const onCloseRef = useRef(props.onClose)
-  onCloseRef.current = props.onClose
+  const activeRef = useRef<HTMLButtonElement>(null)
+  const modalRef = useModal(props.open, props.onClose)
+  const run = useMutation()
+  const listId = useId()
 
   useEffect(() => {
     if (!props.open) return
     setQuery('')
     setActiveIndex(0)
-    const raf = window.requestAnimationFrame(() => inputRef.current?.focus())
     let cancelled = false
-    const onGlobalKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') {
-        e.preventDefault()
-        e.stopPropagation()
-        onCloseRef.current()
-      }
-    }
-    window.addEventListener('keydown', onGlobalKeyDown, true)
     void getDb()
       .exercises.toArray()
       .then((list) => {
@@ -56,8 +52,6 @@ export function CommandPalette(props: {
       .catch(() => {})
     return () => {
       cancelled = true
-      window.cancelAnimationFrame(raf)
-      window.removeEventListener('keydown', onGlobalKeyDown, true)
     }
   }, [props.open])
 
@@ -112,7 +106,7 @@ export function CommandPalette(props: {
       {
         id: 'toggle-theme',
         group: '导航与操作',
-        label: props.theme === 'dark' ? '切换浅色运动风（粉笔白/赛道橙）' : '切换暗色高奢风（纯炭黑/电光黄）',
+        label: props.theme === 'dark' ? '切换到浅色主题' : '切换到深色主题',
         hint: 'D',
         run: () => props.onToggleTheme(),
       },
@@ -139,7 +133,7 @@ export function CommandPalette(props: {
       ? baseActions.filter((a) => a.label.toLocaleLowerCase('zh-CN').includes(q))
       : baseActions
 
-    const exerciseHits: CommandItem[] = exercises
+    const exerciseHits: CommandItem[] = (props.mutatingDisabled ? [] : exercises)
       .filter((ex) =>
         q
           ? ex.name.toLocaleLowerCase('zh-CN').includes(q) ||
@@ -153,9 +147,17 @@ export function CommandPalette(props: {
         label: `加入今日：${ex.name}`,
         hint: ex.groupLabel,
         run: async () => {
-          const db = getDb()
-          const session = await sessionsRepo.getOrCreateSession(db, todayYmd())
-          await sessionsRepo.addExercisesToSession(db, session.id!, [ex.id!])
+          const result = await run(
+            async () => {
+              const db = getDb()
+              const session = await sessionsRepo.getOrCreateSession(db, todayYmd())
+              return sessionsRepo.addExercisesToSession(db, session.id!, [ex.id!])
+            },
+            '添加动作',
+            ({ added }) =>
+              added ? `已将「${ex.name}」加入今日` : `「${ex.name}」已在今日训练中`,
+          )
+          if (!result.ok) return
           props.onSelectDate(todayYmd())
           props.onNavigate('today')
           props.onDataChanged()
@@ -163,11 +165,15 @@ export function CommandPalette(props: {
       }))
 
     return [...exerciseHits, ...filteredActions]
-  }, [query, exercises, props])
+  }, [query, exercises, props, run])
 
   useEffect(() => {
     setActiveIndex(0)
   }, [query])
+
+  useEffect(() => {
+    activeRef.current?.scrollIntoView?.({ block: 'nearest' })
+  }, [activeIndex])
 
   if (!props.open) return null
 
@@ -186,7 +192,9 @@ export function CommandPalette(props: {
         }}
       >
         <div
+          ref={modalRef}
           className="command-palette"
+          tabIndex={-1}
           role="dialog"
           aria-modal="true"
           aria-label="快捷命令面板"
@@ -194,16 +202,21 @@ export function CommandPalette(props: {
           <div className="command-input-row">
             <Icon name="search" size={16} />
             <input
-              ref={inputRef}
+              data-autofocus
               type="text"
+              aria-label="搜索动作或指令"
+              aria-controls={listId}
+              aria-activedescendant={
+                items[activeIndex] ? `${listId}-${activeIndex}` : undefined
+              }
+              autoComplete="off"
+              enterKeyHint="go"
               value={query}
               placeholder="搜索动作加入今日，或输入指令…"
               onChange={(e) => setQuery(e.target.value)}
               onKeyDown={(e) => {
-                if (e.key === 'Escape') {
-                  e.preventDefault()
-                  props.onClose()
-                } else if (e.key === 'ArrowDown') {
+                if (isComposing(e)) return
+                if (e.key === 'ArrowDown') {
                   e.preventDefault()
                   setActiveIndex((i) => (items.length ? (i + 1) % items.length : 0))
                 } else if (e.key === 'ArrowUp') {
@@ -226,22 +239,25 @@ export function CommandPalette(props: {
               <kbd>ESC</kbd>
             </button>
           </div>
-          <ul className="command-list" role="listbox">
+          <ul className="command-list" role="listbox" id={listId} aria-label="搜索结果">
             {items.length === 0 ? (
-              <li className="command-empty">没有匹配的动作或命令</li>
+              <li className="command-empty" role="presentation">没有匹配的动作或命令</li>
             ) : (
               items.map((item, idx) => {
                 const showGroup = idx === 0 || items[idx - 1].group !== item.group
                 return (
-                  <li key={item.id}>
+                  <li key={item.id} role="presentation">
                     {showGroup ? (
                       <div className="command-group-label" aria-hidden="true">
                         {item.group}
                       </div>
                     ) : null}
                     <button
+                      ref={idx === activeIndex ? activeRef : undefined}
+                      id={`${listId}-${idx}`}
                       type="button"
                       role="option"
+                      tabIndex={-1}
                       aria-selected={idx === activeIndex}
                       className={idx === activeIndex ? 'command-item is-active' : 'command-item'}
                       onMouseEnter={() => setActiveIndex(idx)}

@@ -54,4 +54,9 @@ describe('stats', () => {
     expect(points.at(-2)).toMatchObject({ date: '2026-07-28', rate: 1 })
     expect(points[0]).toMatchObject({ date: '2026-07-23', rate: null })
   })
+
+  it('does not count a future plan as a training day', async () => {
+    const stats = await aggregateStats(db, '2026-07-28')
+    expect(stats.trainingDays).toBe(1)
+  })
 })

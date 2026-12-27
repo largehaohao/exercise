@@ -38,15 +38,18 @@ enum SyncClock {
     static func touch(context: ModelContext) {
         guard suppressCount == 0 else { return }
         let key = Self.key
-        let now = String(Int64(Date().timeIntervalSince1970 * 1000))
+        let now = Int64(Date().timeIntervalSince1970 * 1000)
         do {
             let descriptor = FetchDescriptor<AppMeta>(
                 predicate: #Predicate { $0.key == key }
             )
             if let row = try context.fetch(descriptor).first {
-                row.value = now
+                // Never step back: if this device's clock runs behind the
+                // server's, a real edit would otherwise look older than the
+                // cloud copy and be replaced by it.
+                row.value = String(max(now, (Int64(row.value) ?? 0) + 1))
             } else {
-                context.insert(AppMeta(key: key, value: now))
+                context.insert(AppMeta(key: key, value: String(now)))
             }
             NotificationCenter.default.post(name: didChange, object: nil)
         } catch {

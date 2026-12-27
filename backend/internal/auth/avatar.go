@@ -28,7 +28,7 @@ func AvatarURLFor(userID int64) string {
 
 func (s *Store) SaveAvatar(userID int64, file *multipart.FileHeader) (User, error) {
 	if file.Size > maxAvatarBytes {
-		return User{}, fmt.Errorf("%w: avatar must be at most 2 MiB", ErrValidation)
+		return User{}, validationError("头像不能超过 2 MB")
 	}
 	src, err := file.Open()
 	if err != nil {
@@ -43,7 +43,7 @@ func (s *Store) SaveAvatar(userID int64, file *multipart.FileHeader) (User, erro
 	}
 	contentType := http.DetectContentType(sniff[:n])
 	if _, ok := allowedAvatarTypes[contentType]; !ok {
-		return User{}, fmt.Errorf("%w: avatar must be JPEG, PNG, or WebP", ErrValidation)
+		return User{}, validationError("头像仅支持 JPEG、PNG 或 WebP")
 	}
 
 	var buf bytes.Buffer
@@ -59,7 +59,7 @@ func (s *Store) SaveAvatar(userID int64, file *multipart.FileHeader) (User, erro
 	}
 	data := buf.Bytes()
 	if len(data) > maxAvatarBytes {
-		return User{}, fmt.Errorf("%w: avatar must be at most 2 MiB", ErrValidation)
+		return User{}, validationError("头像不能超过 2 MB")
 	}
 
 	avatarURL := AvatarURLFor(userID)

@@ -1,22 +1,24 @@
 import type { SessionItem } from '../db/types'
+import { formatYmdShort, todayYmd } from './dates'
+import { downloadBlob } from './download'
 import type { ThemeMode } from './theme'
 
 /**
  * Renders a 1080x1920 editorial athletic summary poster on an offscreen canvas
  * and downloads it as a PNG. Zero external dependencies.
  */
-export function exportWorkoutPoster(opts: {
+export async function exportWorkoutPoster(opts: {
   date: string
   items: SessionItem[]
   theme: ThemeMode
-}): void {
+}): Promise<void> {
   const W = 1080
   const H = 1920
   const canvas = document.createElement('canvas')
   canvas.width = W
   canvas.height = H
   const ctx = canvas.getContext('2d')
-  if (!ctx) return
+  if (!ctx) throw new Error('浏览器无法生成图片')
 
   const isLight = opts.theme === 'light'
   const bg = isLight ? '#F5F4F0' : '#0A0A0A'
@@ -47,17 +49,28 @@ export function exportWorkoutPoster(opts: {
   ctx.fillText(mastheadRight, W - pad, 148)
   ctx.textAlign = 'left'
 
-  // Hero 100% editorial scoreboard
+  const total = opts.items.length
+  const completed = opts.items.filter((i) => i.completed).length
+
+  // Hero editorial scoreboard
   ctx.font = '700 220px "DIN Condensed", "Barlow Condensed", "Arial Narrow", sans-serif'
   ctx.fillStyle = accent
-  ctx.fillText('100%', pad, 390)
+  ctx.fillText(
+    `${total ? Math.round((completed / total) * 100) : 0}%`,
+    pad,
+    390,
+  )
 
   ctx.font = '700 54px "Plus Jakarta Sans", "Noto Sans SC", sans-serif'
   ctx.fillStyle = ink
-  ctx.fillText('今日训练完成', pad, 468)
+  ctx.fillText(
+    opts.date === todayYmd()
+      ? '今日训练完成'
+      : `${formatYmdShort(opts.date)} 训练完成`,
+    pad,
+    468,
+  )
 
-  const total = opts.items.length
-  const completed = opts.items.filter((i) => i.completed).length
   ctx.font = '500 30px "SFMono-Regular", Menlo, monospace'
   ctx.fillStyle = muted
   ctx.fillText(`COMPLETED ${completed} / ${total} EXERCISES`, pad, 524)
@@ -83,19 +96,22 @@ export function exportWorkoutPoster(opts: {
     ctx.fillStyle = accent
     ctx.fillText(idx, pad + 44, y)
 
-    ctx.font = '600 34px "Plus Jakarta Sans", "Noto Sans SC", sans-serif'
-    ctx.fillStyle = ink
-    const name = item.name.length > 18 ? `${item.name.slice(0, 18)}…` : item.name
-    ctx.fillText(name, pad + 112, y)
-
+    // The note takes at most 40% of the row and the name whatever is left.
+    const rowWidth = W - pad * 2 - 112 - 44
+    let noteWidth = 0
     if (item.note) {
       ctx.font = '500 26px "SFMono-Regular", Menlo, monospace'
       ctx.fillStyle = muted
       ctx.textAlign = 'right'
-      const note = item.note.length > 16 ? `${item.note.slice(0, 16)}…` : item.note
+      const note = fitText(ctx, item.note, rowWidth * 0.4)
+      noteWidth = ctx.measureText(note).width + 32
       ctx.fillText(note, W - pad - 44, y)
       ctx.textAlign = 'left'
     }
+
+    ctx.font = '600 34px "Plus Jakarta Sans", "Noto Sans SC", sans-serif'
+    ctx.fillStyle = ink
+    ctx.fillText(fitText(ctx, item.name, rowWidth - noteWidth), pad + 112, y)
 
     if (i < shown.length - 1) {
       ctx.fillStyle = rule
@@ -120,8 +136,22 @@ export function exportWorkoutPoster(opts: {
   ctx.fillStyle = ink
   ctx.fillText('LOCAL-FIRST ATHLETIC LOG', W - pad, H - 72)
 
-  const link = document.createElement('a')
-  link.download = `training-${opts.date}.png`
-  link.href = canvas.toDataURL('image/png')
-  link.click()
+  const blob = await new Promise<Blob | null>((resolve) =>
+    canvas.toBlob(resolve, 'image/png'),
+  )
+  if (!blob) throw new Error('浏览器无法生成图片')
+  downloadBlob(blob, `training-${opts.date}.png`)
+}
+
+function fitText(
+  ctx: CanvasRenderingContext2D,
+  text: string,
+  maxWidth: number,
+): string {
+  if (ctx.measureText(text).width <= maxWidth) return text
+  const chars = [...text]
+  while (chars.length > 1 && ctx.measureText(`${chars.join('')}…`).width > maxWidth) {
+    chars.pop()
+  }
+  return `${chars.join('')}…`
 }

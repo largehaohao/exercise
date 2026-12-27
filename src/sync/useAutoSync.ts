@@ -1,8 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { getStoredToken } from '../api/client'
+import { ApiError, getStoredToken } from '../api/client'
 import { ensureDbReady, getDb } from '../db/database'
 import { onLocalDataChange } from '../db/changeNotifier'
-import { getLocalUpdatedAt } from './snapshot'
 import { runSync } from './runSync'
 
 export type SyncState =
@@ -10,6 +9,7 @@ export type SyncState =
   | { status: 'idle'; lastSyncedAt: number | null }
   | { status: 'syncing' }
   | { status: 'conflict' }
+  | { status: 'expired' }
   | { status: 'error'; message: string }
 
 /** Settle window after a local edit so a burst of changes pushes once. */
@@ -40,15 +40,19 @@ export function useAutoSync(
   const running = useRef(false)
   const dirty = useRef(false)
   const holdConflict = useRef(false)
+  /** The token the server turned down; retrying with it cannot succeed. */
+  const rejectedToken = useRef<string | null>(null)
   const onPulledRef = useRef(onPulled)
   onPulledRef.current = onPulled
 
   const sync = useCallback(async (opts?: { ignoreHold?: boolean }) => {
-    if (!getStoredToken()) {
+    const token = getStoredToken()
+    if (!token) {
       holdConflict.current = false
       setState({ status: 'offline' })
       return
     }
+    if (rejectedToken.current === token) return
     if (holdConflict.current && !opts?.ignoreHold) return
     if (running.current) {
       dirty.current = true
@@ -69,14 +73,16 @@ export function useAutoSync(
       } else {
         holdConflict.current = false
         if (result.status === 'pulled') onPulledRef.current?.()
-        setState({
-          status: 'idle',
-          lastSyncedAt: await getLocalUpdatedAt(db),
-        })
+        setState({ status: 'idle', lastSyncedAt: Date.now() })
       }
     } catch (err) {
-      dirty.current = true
       outcome = 'error'
+      if (err instanceof ApiError && (err.status === 401 || err.status === 403)) {
+        rejectedToken.current = token
+        setState({ status: 'expired' })
+        return
+      }
+      dirty.current = true
       setState({
         status: 'error',
         message: err instanceof Error ? err.message : '同步失败',

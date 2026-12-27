@@ -14,6 +14,7 @@ import {
 import * as sessionsRepo from '../db/sessionsRepo'
 import * as templatesRepo from '../db/templatesRepo'
 import { shiftYmd, todayYmd } from '../lib/dates'
+import { downloadBlob } from '../lib/download'
 import { useMutation } from '../lib/errors'
 
 export function HistoryView(props: {
@@ -33,6 +34,8 @@ export function HistoryView(props: {
   const [rows, setRows] = useState<
     Awaited<ReturnType<typeof listSessionsWithProgress>>
   >([])
+  /** Until the history has been read, "no records" would be a guess. */
+  const [loadState, setLoadState] = useState<'loading' | 'ready' | 'failed'>('loading')
   const [chartDays, setChartDays] = useState<7 | 30>(7)
   const [statusFilter, setStatusFilter] = useState<'all' | 'full' | 'partial'>('all')
   const [pendingDelete, setPendingDelete] = useState<{
@@ -52,6 +55,7 @@ export function HistoryView(props: {
         if (cancelled) return
         setStats(aggregateStatsFromRows(nextRows, props.asOfDate))
         setRows(nextRows)
+        setLoadState('ready')
       } catch {
         if (!cancelled) {
           setStats({
@@ -61,6 +65,7 @@ export function HistoryView(props: {
             totalCompleted: 0,
           })
           setRows([])
+          setLoadState('failed')
         }
       }
     })()
@@ -68,6 +73,11 @@ export function HistoryView(props: {
       cancelled = true
     }
   }, [db, props.asOfDate, tick, props.dataEpoch])
+
+  const points = useMemo(
+    () => recentProgress(rows, props.asOfDate, chartDays),
+    [rows, props.asOfDate, chartDays],
+  )
 
   const { streakDays, bestStreak } = useMemo(() => {
     const activeDates = new Set(
@@ -114,12 +124,7 @@ export function HistoryView(props: {
     )
     const csv = `\uFEFF${[header, ...lines].join('\n')}`
     const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' })
-    const url = URL.createObjectURL(blob)
-    const link = document.createElement('a')
-    link.href = url
-    link.download = `training-history-${props.asOfDate}.csv`
-    link.click()
-    URL.revokeObjectURL(url)
+    downloadBlob(blob, `training-history-${props.asOfDate}.csv`)
   }
 
   async function handleCopyToToday(sourceDate: string) {
@@ -156,16 +161,18 @@ export function HistoryView(props: {
             <span>
               {stats.trainingDays > 0
                 ? `共 ${stats.trainingDays} 次训练 · 累计完成 ${stats.totalCompleted} 项`
-                : '尚无已完成的训练记录'}
+                : loadState === 'loading'
+                  ? '正在读取训练记录…'
+                  : '尚无训练记录'}
             </span>
             {streakDays > 0 ? (
               <span className="history-streak-badge">
-                STREAK {streakDays}D
+                连续 {streakDays} 天
               </span>
             ) : null}
             {bestStreak > streakDays && bestStreak >= 2 ? (
               <span className="history-best-badge">
-                BEST {bestStreak}D
+                最长 {bestStreak} 天
               </span>
             ) : null}
           </p>
@@ -182,7 +189,15 @@ export function HistoryView(props: {
         ) : null}
       </header>
       <StatsCards stats={stats} />
-      {rows.length === 0 ? (
+      {loadState === 'loading' ? null : loadState === 'failed' ? (
+        <div className="history-empty-card" role="alert">
+          <h2>训练记录没能读取</h2>
+          <p>本机数据库暂时不可用，请重试。</p>
+          <button type="button" className="button-primary" onClick={refresh}>
+            重试
+          </button>
+        </div>
+      ) : rows.length === 0 ? (
         <div className="history-empty-card">
           <span className="empty-icon" aria-hidden>
             <Icon name="spark" size={18} />
@@ -200,7 +215,7 @@ export function HistoryView(props: {
       ) : (
         <>
           <RecentProgressChart
-            points={recentProgress(rows, props.asOfDate, chartDays)}
+            points={points}
             days={chartDays}
             onDaysChange={setChartDays}
             onSelectDate={props.onOpenDate}

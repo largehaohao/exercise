@@ -6,7 +6,7 @@ import { formatPercent } from '../../lib/format'
 const LEGEND = [
   { key: 'done', label: '已完成' },
   { key: 'plan', label: '已安排 · 未完成' },
-  { key: 'zero', label: '已记录 · 0%' },
+  { key: 'zero', label: '未开始 · 0%' },
   { key: 'none', label: '未安排训练' },
 ] as const
 

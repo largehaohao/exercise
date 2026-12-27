@@ -7,7 +7,10 @@ import (
 	"fmt"
 )
 
-var ErrConflict = errors.New("snapshot conflict")
+var (
+	ErrConflict   = errors.New("snapshot conflict")
+	ErrValidation = errors.New("validation failed")
+)
 
 type TrainingData struct {
 	Categories   json.RawMessage `json:"categories"`
@@ -72,6 +75,19 @@ func (s *Store) GetRaw(userID int64) (RawSnapshot, error) {
 	return RawSnapshot{UpdatedAt: updatedAt, Data: json.RawMessage(payload)}, nil
 }
 
+// UpdatedAt returns only the revision, so an unchanged snapshot can be answered
+// without loading it. Zero means there is none.
+func (s *Store) UpdatedAt(userID int64) (int64, error) {
+	var updatedAt int64
+	err := s.db.QueryRow(
+		`SELECT updated_at FROM training_snapshots WHERE user_id = ?`, userID,
+	).Scan(&updatedAt)
+	if err != nil && !errors.Is(err, sql.ErrNoRows) {
+		return 0, fmt.Errorf("get snapshot revision: %w", err)
+	}
+	return updatedAt, nil
+}
+
 // Put writes the snapshot when clientUpdatedAt >= server updated_at.
 // force=true skips the conflict check (client chose to overwrite cloud).
 func (s *Store) Put(userID int64, clientUpdatedAt int64, data TrainingData, force bool) (Snapshot, error) {
@@ -83,51 +99,32 @@ func (s *Store) Put(userID int64, clientUpdatedAt int64, data TrainingData, forc
 		return Snapshot{}, fmt.Errorf("encode snapshot: %w", err)
 	}
 
-	tx, err := s.db.Begin()
-	if err != nil {
-		return Snapshot{}, err
-	}
-	defer func() { _ = tx.Rollback() }()
-
-	var serverUpdatedAt int64
-	var serverPayload string
-	err = tx.QueryRow(
-		`SELECT updated_at, payload FROM training_snapshots WHERE user_id = ?`,
-		userID,
-	).Scan(&serverUpdatedAt, &serverPayload)
-	if err != nil && !errors.Is(err, sql.ErrNoRows) {
-		return Snapshot{}, fmt.Errorf("read server snapshot: %w", err)
-	}
-	hasRow := err == nil
-
-	if hasRow && !force && clientUpdatedAt < serverUpdatedAt {
-		var existingData TrainingData
-		if unmarshalErr := json.Unmarshal([]byte(serverPayload), &existingData); unmarshalErr != nil {
-			return Snapshot{}, fmt.Errorf("decode server snapshot: %w", unmarshalErr)
-		}
-		return Snapshot{UpdatedAt: serverUpdatedAt, Data: &existingData}, ErrConflict
-	}
-
 	if clientUpdatedAt < 1 {
 		clientUpdatedAt = 1
 	}
 
-	if hasRow {
-		_, err = tx.Exec(
-			`UPDATE training_snapshots SET payload = ?, updated_at = ? WHERE user_id = ?`,
-			string(payload), clientUpdatedAt, userID,
-		)
-	} else {
-		_, err = tx.Exec(
-			`INSERT INTO training_snapshots (user_id, payload, updated_at) VALUES (?, ?, ?)`,
-			userID, string(payload), clientUpdatedAt,
-		)
-	}
+	// Checking and writing in one statement means two devices pushing at the
+	// same moment cannot both pass the check, and the stored payload is not
+	// read back unless there is a conflict to report.
+	res, err := s.db.Exec(`
+INSERT INTO training_snapshots (user_id, payload, updated_at) VALUES (?, ?, ?)
+ON CONFLICT(user_id) DO UPDATE SET payload = excluded.payload, updated_at = excluded.updated_at
+WHERE ? OR excluded.updated_at >= training_snapshots.updated_at`,
+		userID, string(payload), clientUpdatedAt, force,
+	)
 	if err != nil {
 		return Snapshot{}, fmt.Errorf("write snapshot: %w", err)
 	}
-	if err := tx.Commit(); err != nil {
-		return Snapshot{}, err
+	written, err := res.RowsAffected()
+	if err != nil {
+		return Snapshot{}, fmt.Errorf("write snapshot: %w", err)
+	}
+	if written == 0 {
+		current, err := s.Get(userID)
+		if err != nil {
+			return Snapshot{}, err
+		}
+		return current, ErrConflict
 	}
 	return Snapshot{UpdatedAt: clientUpdatedAt, Data: &data}, nil
 }
@@ -135,16 +132,16 @@ func (s *Store) Put(userID int64, clientUpdatedAt int64, data TrainingData, forc
 func validateData(data TrainingData) error {
 	if data.Categories == nil || data.Exercises == nil || data.Sessions == nil ||
 		data.SessionItems == nil || data.Templates == nil {
-		return fmt.Errorf("validation failed: all snapshot arrays are required")
+		return fmt.Errorf("%w: all snapshot arrays are required", ErrValidation)
 	}
 	for _, raw := range []json.RawMessage{
 		data.Categories, data.Exercises, data.Sessions, data.SessionItems, data.Templates,
 	} {
 		if !json.Valid(raw) {
-			return fmt.Errorf("validation failed: invalid json array")
+			return fmt.Errorf("%w: invalid json array", ErrValidation)
 		}
 		if len(raw) == 0 || raw[0] != '[' {
-			return fmt.Errorf("validation failed: snapshot fields must be json arrays")
+			return fmt.Errorf("%w: snapshot fields must be json arrays", ErrValidation)
 		}
 	}
 	return nil

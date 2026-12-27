@@ -25,6 +25,7 @@ export function DatePickerPopover(props: {
   const wrapRef = useRef<HTMLDivElement>(null)
   const triggerRef = useRef<HTMLButtonElement>(null)
   const popoverRef = useRef<HTMLDivElement>(null)
+  const pendingFocus = useRef<string | null>(null)
   const today = todayYmd()
 
   useEffect(() => {
@@ -123,9 +124,20 @@ export function DatePickerPopover(props: {
       target.focus()
       return
     }
-    if (delta < 0) shiftMonth(-1)
-    else shiftMonth(1)
+    // Off the edge of the month: turn the page and land on the date the arrow
+    // points at, so holding a key walks the calendar without losing focus.
+    pendingFocus.current = shiftYmd(toYmd(viewYear, viewMonth, Number(dayStr)), delta)
+    shiftMonth(delta < 0 ? -1 : 1)
   }
+
+  useEffect(() => {
+    const ymd = pendingFocus.current
+    if (!ymd) return
+    pendingFocus.current = null
+    popoverRef.current
+      ?.querySelector<HTMLButtonElement>(`[data-day="${Number(ymd.slice(-2))}"]`)
+      ?.focus()
+  }, [viewYear, viewMonth])
 
   function selectAndClose(ymd: string) {
     props.onDateChange(ymd)

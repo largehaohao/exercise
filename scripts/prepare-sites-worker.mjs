@@ -1,6 +1,8 @@
+import { createHash } from 'node:crypto'
 import { cp, mkdir, readdir, readFile, writeFile } from 'node:fs/promises'
 
 await mkdir('dist/server', { recursive: true })
+await prepareServiceWorker()
 
 // Sites' static binding is not available to every non-Vinext build. Embed the
 // small Vite output in the Worker so the deployed app remains self-contained.
@@ -35,7 +37,7 @@ const worker={
   const url=new URL(request.url)
   const asset=assets[url.pathname]
   if(asset){
-   return new Response(request.method==='HEAD'?null:asset.body,{headers:{'content-type':asset.type, 'cache-control':url.pathname==='/index.html'?'no-cache':'public, max-age=31536000'}})
+   return new Response(request.method==='HEAD'?null:asset.body,{headers:{'content-type':asset.type, 'cache-control':url.pathname.startsWith('/assets/')?'public, max-age=31536000, immutable':'no-cache'}})
   }
   if(request.method==='GET' && request.headers.get('accept')?.includes('text/html')){
    return new Response(index.body,{headers:{'content-type':index.type,'cache-control':'no-cache'}})
@@ -55,6 +57,32 @@ for (const file of assetPaths) {
   await cp(`dist/${file}`, `dist/static/${file}`)
 }
 await cp('dist/assets', 'dist/static/assets', { recursive: true })
+
+// Gives the service worker the exact files of this release, so it can cache
+// them all on install and drop them when the next release replaces it.
+async function prepareServiceWorker() {
+  const assets = (await readdir('dist/assets')).sort()
+  const files = [
+    '/',
+    '/manifest.webmanifest',
+    '/favicon.svg',
+    ...assets.map((file) => `/assets/${file}`),
+  ]
+  const hash = createHash('sha256').update(JSON.stringify(files))
+  for (const file of ['index.html', 'manifest.webmanifest', 'favicon.svg']) {
+    hash.update(await readFile(`dist/${file}`))
+  }
+  let source = await readFile('dist/sw.js', 'utf8')
+  for (const [name, value] of [
+    ['VERSION', hash.digest('hex').slice(0, 12)],
+    ['PRECACHE', files],
+  ]) {
+    const line = new RegExp(`^const ${name} = .*$`, 'm')
+    if (!line.test(source)) throw new Error(`public/sw.js: 找不到 ${name}`)
+    source = source.replace(line, () => `const ${name} = ${JSON.stringify(value)}`)
+  }
+  await writeFile('dist/sw.js', source)
+}
 
 function contentType(path) {
   if (path.endsWith('.html')) return 'text/html; charset=utf-8'

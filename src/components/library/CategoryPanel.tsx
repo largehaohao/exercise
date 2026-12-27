@@ -1,7 +1,8 @@
-import { useEffect, useState, type ReactNode } from 'react'
+import { useEffect, useState, type KeyboardEvent, type ReactNode } from 'react'
 import {
   DndContext,
   closestCenter,
+  KeyboardSensor,
   PointerSensor,
   useSensor,
   useSensors,
@@ -10,6 +11,7 @@ import {
 import {
   SortableContext,
   arrayMove,
+  sortableKeyboardCoordinates,
   useSortable,
   verticalListSortingStrategy,
 } from '@dnd-kit/sortable'
@@ -20,6 +22,7 @@ import * as categoriesRepo from '../../db/categoriesRepo'
 import { ConfirmDialog } from '../ConfirmDialog'
 import { Icon } from '../Icon'
 import { useMutation } from '../../lib/errors'
+import { isComposing } from '../../lib/keyboard'
 
 function SortableCategoryRow(props: {
   id: number
@@ -56,6 +59,21 @@ function SortableCategoryRow(props: {
   )
 }
 
+const MENU_ITEM = '[role="menuitem"]:not(:disabled)'
+
+function focusFirstItem(menu: HTMLElement | null) {
+  menu?.querySelector<HTMLElement>(MENU_ITEM)?.focus()
+}
+
+function moveWithinMenu(event: KeyboardEvent<HTMLElement>) {
+  const step = event.key === 'ArrowDown' ? 1 : event.key === 'ArrowUp' ? -1 : 0
+  if (!step) return
+  event.preventDefault()
+  const items = [...event.currentTarget.querySelectorAll<HTMLElement>(MENU_ITEM)]
+  const current = items.indexOf(document.activeElement as HTMLElement)
+  items[(current + step + items.length) % items.length]?.focus()
+}
+
 export function CategoryPanel(props: {
   db: TrainingDB
   categories: Category[]
@@ -69,7 +87,7 @@ export function CategoryPanel(props: {
   const [renamingId, setRenamingId] = useState<number | null>(null)
   const [renameValue, setRenameValue] = useState('')
   const [pendingDelete, setPendingDelete] = useState<Category | null>(null)
-  const [deleteHasChildren, setDeleteHasChildren] = useState(false)
+  const [deleteCount, setDeleteCount] = useState(0)
   const [exerciseCounts, setExerciseCounts] = useState<Map<number, number>>(
     new Map(),
   )
@@ -77,26 +95,39 @@ export function CategoryPanel(props: {
   const run = useMutation()
   const sensors = useSensors(
     useSensor(PointerSensor, { activationConstraint: { distance: 6 } }),
+    useSensor(KeyboardSensor, {
+      coordinateGetter: sortableKeyboardCoordinates,
+    }),
   )
+  /** The new order shown while it is being saved, so a dropped row does not
+   *  jump back for a moment. */
+  const [optimistic, setOptimistic] = useState<Category[] | null>(null)
+  useEffect(() => setOptimistic(null), [props.categories])
+  const categories = optimistic ?? props.categories
+
+  async function saveOrder(next: Category[]) {
+    setOptimistic(next)
+    const res = await run(
+      () =>
+        categoriesRepo.reorderCategories(
+          props.db,
+          next.map((category) => category.id!),
+        ),
+      '调整分类顺序',
+    )
+    if (res.ok) props.onChanged()
+    else setOptimistic(null)
+  }
 
   async function handleDragEnd(event: DragEndEvent) {
     if (props.mutatingDisabled) return
     const { active, over } = event
     if (!over || active.id === over.id) return
-    const ids = props.categories.map((c) => c.id!)
+    const ids = categories.map((c) => c.id!)
     const oldIndex = ids.indexOf(Number(active.id))
     const newIndex = ids.indexOf(Number(over.id))
     if (oldIndex < 0 || newIndex < 0) return
-    const res = await run(
-      () =>
-        categoriesRepo.reorderCategories(
-          props.db,
-          arrayMove(ids, oldIndex, newIndex),
-        ),
-      '调整分类顺序',
-    )
-    if (!res.ok) return
-    props.onChanged()
+    await saveOrder(arrayMove(categories, oldIndex, newIndex))
   }
 
   useEffect(() => {
@@ -110,8 +141,13 @@ export function CategoryPanel(props: {
       }
       setMenuId(null)
     }
-    function onKey(e: KeyboardEvent) {
-      if (e.key === 'Escape') setMenuId(null)
+    function onKey(e: globalThis.KeyboardEvent) {
+      if (e.key !== 'Escape') return
+      const trigger = document.querySelector<HTMLElement>(
+        '.category-more [aria-expanded="true"]',
+      )
+      setMenuId(null)
+      trigger?.focus()
     }
     document.addEventListener('pointerdown', dismiss)
     document.addEventListener('keydown', onKey)
@@ -124,14 +160,14 @@ export function CategoryPanel(props: {
   useEffect(() => {
     let cancelled = false
     ;(async () => {
-      const counts = await Promise.all(
-        props.categories.map(async (category) => [
-          category.id!,
-          await props.db.exercises.where('categoryId').equals(category.id!).count(),
-        ] as const),
-      )
-      if (!cancelled) setExerciseCounts(new Map(counts))
-    })()
+      // Index keys only: one query, without loading any exercise.
+      const keys = await props.db.exercises.orderBy('categoryId').keys()
+      const counts = new Map<number, number>()
+      for (const key of keys as number[]) {
+        counts.set(key, (counts.get(key) ?? 0) + 1)
+      }
+      if (!cancelled) setExerciseCounts(counts)
+    })().catch(() => {})
     return () => {
       cancelled = true
     }
@@ -165,11 +201,12 @@ export function CategoryPanel(props: {
   async function requestDelete(cat: Category) {
     const id = cat.id
     if (props.mutatingDisabled || id == null) return
-    const count = await props.db.exercises
-      .where('categoryId')
-      .equals(id)
-      .count()
-    if (count === 0) {
+    const counted = await run(
+      () => props.db.exercises.where('categoryId').equals(id).count(),
+      '删除分类',
+    )
+    if (!counted.ok) return
+    if (counted.value === 0) {
       const res = await run(
         () => categoriesRepo.deleteCategory(props.db, id),
         '删除分类',
@@ -178,7 +215,7 @@ export function CategoryPanel(props: {
       props.onChanged()
       return
     }
-    setDeleteHasChildren(true)
+    setDeleteCount(counted.value)
     setPendingDelete(cat)
   }
 
@@ -197,15 +234,8 @@ export function CategoryPanel(props: {
   async function move(index: number, dir: -1 | 1) {
     if (props.mutatingDisabled) return
     const next = index + dir
-    if (next < 0 || next >= props.categories.length) return
-    const ids = props.categories.map((c) => c.id!)
-    ;[ids[index], ids[next]] = [ids[next], ids[index]]
-    const res = await run(
-      () => categoriesRepo.reorderCategories(props.db, ids),
-      '调整分类顺序',
-    )
-    if (!res.ok) return
-    props.onChanged()
+    if (next < 0 || next >= categories.length) return
+    await saveOrder(arrayMove(categories, index, next))
   }
 
   return (
@@ -235,6 +265,7 @@ export function CategoryPanel(props: {
               disabled={props.mutatingDisabled}
               onChange={(e) => setNewName(e.target.value)}
               onKeyDown={(e) => {
+                if (isComposing(e)) return
                 if (e.key === 'Enter' && newName.trim()) {
                   e.preventDefault()
                   void handleAdd()
@@ -266,11 +297,11 @@ export function CategoryPanel(props: {
         onDragEnd={handleDragEnd}
       >
       <SortableContext
-        items={props.categories.map((c) => c.id!)}
+        items={categories.map((c) => c.id!)}
         strategy={verticalListSortingStrategy}
       >
       <ul className="library-category-list">
-        {props.categories.map((cat, index) => (
+        {categories.map((cat, index) => (
           <SortableCategoryRow
             key={cat.id}
             id={cat.id!}
@@ -288,6 +319,7 @@ export function CategoryPanel(props: {
                     disabled={props.mutatingDisabled}
                     onChange={(e) => setRenameValue(e.target.value)}
                     onKeyDown={(e) => {
+                      if (isComposing(e)) return
                       if (e.key === 'Enter' && renameValue.trim()) {
                         e.preventDefault()
                         void handleRename(cat.id!)
@@ -339,7 +371,12 @@ export function CategoryPanel(props: {
                     <Icon name="more" size={16} />
                   </button>
                   {menuId === cat.id ? (
-                    <div className="category-menu" role="menu">
+                    <div
+                      className="category-menu"
+                      role="menu"
+                      ref={focusFirstItem}
+                      onKeyDown={moveWithinMenu}
+                    >
                       <button
                         type="button"
                         role="menuitem"
@@ -357,7 +394,7 @@ export function CategoryPanel(props: {
                         role="menuitem"
                         disabled={
                           props.mutatingDisabled ||
-                          index === props.categories.length - 1
+                          index === categories.length - 1
                         }
                         onClick={() => {
                           setMenuId(null)
@@ -405,9 +442,9 @@ export function CategoryPanel(props: {
       </DndContext>
 
       <ConfirmDialog
-        open={pendingDelete != null && deleteHasChildren}
+        open={pendingDelete != null}
         title="删除分类"
-        message="分类下仍有动作，删除后不可恢复。是否继续？"
+        message={`「${pendingDelete?.name ?? ''}」下的 ${deleteCount} 个动作会一起删除，不可恢复。已有的训练记录会保留。`}
         confirmLabel="删除"
         onConfirm={confirmDelete}
         onCancel={() => setPendingDelete(null)}

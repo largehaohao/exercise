@@ -114,4 +114,31 @@ describe('templatesRepo', () => {
     expect(result.added).toBe(1)
     expect(result.notice).toContain('1')
   })
+
+  it('carries over items whose library exercise was deleted', async () => {
+    await exercisesRepo.deleteExercise(db, ex1)
+    const result = await templatesRepo.copySessionToDate(
+      db, '2026-07-28', '2026-07-30', 'append',
+    )
+    expect(result.added).toBe(2)
+    const target = await sessionsRepo.getOrCreateSession(db, '2026-07-30')
+    const items = await sessionsRepo.listSessionItems(db, target.id!)
+    expect(items.map((i) => [i.name, i.exerciseId]).sort()).toEqual(
+      [['战绳', ex2], ['投篮', null]].sort(),
+    )
+
+    // Copying the same day again must not duplicate them.
+    const again = await templatesRepo.copySessionToDate(
+      db, '2026-07-28', '2026-07-30', 'append',
+    )
+    expect(again.added).toBe(0)
+  })
+
+  it('leaves the day untouched when an overwrite fails', async () => {
+    await expect(
+      templatesRepo.applyTemplate(db, 9999, '2026-07-28', 'overwrite'),
+    ).rejects.toThrow('模板不存在')
+    const day = await sessionsRepo.getOrCreateSession(db, '2026-07-28')
+    expect(await sessionsRepo.listSessionItems(db, day.id!)).toHaveLength(2)
+  })
 })

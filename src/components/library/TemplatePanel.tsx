@@ -8,13 +8,17 @@ import { Icon } from '../Icon'
 import { SearchField } from '../SearchField'
 import { useMutation } from '../../lib/errors'
 import { todayYmd } from '../../lib/dates'
+import { isComposing } from '../../lib/keyboard'
 
 export function TemplatePanel(props: {
   db: TrainingDB
+  dataEpoch?: number
   mutatingDisabled: boolean
+  onChanged?: () => void
   onOpenToday?: () => void
 }) {
   const [templates, setTemplates] = useState<Template[]>([])
+  const [loaded, setLoaded] = useState(false)
   const [categories, setCategories] = useState<Category[]>([])
   const [categoryId, setCategoryId] = useState<number | null>(null)
   const [allExercises, setAllExercises] = useState<Exercise[]>([])
@@ -31,6 +35,7 @@ export function TemplatePanel(props: {
   async function refresh() {
     const list = await templatesRepo.listTemplates(props.db)
     setTemplates(list)
+    props.onChanged?.()
     return list
   }
 
@@ -46,19 +51,26 @@ export function TemplatePanel(props: {
       setTemplates(nextTemplates)
       setCategories(nextCategories)
       setAllExercises(nextExercises)
-      setCategoryId(nextCategories[0]?.id ?? null)
-    })()
+      setCategoryId((current) =>
+        nextCategories.some((category) => category.id === current)
+          ? current
+          : (nextCategories[0]?.id ?? null),
+      )
+      setLoaded(true)
+    })().catch(() => {
+      if (!cancelled) setLoaded(true)
+    })
     return () => {
       cancelled = true
     }
-  }, [props.db])
+  }, [props.db, props.dataEpoch])
 
   const isEditing = editing != null
+  // Something is always open, so the detail pane never starts out blank.
   const selectedTemplate =
-    selectedId != null
-      ? templates.find((template) => template.id === selectedId) ?? null
-      : null
-  const selectedCount = selectedIds.size
+    templates.find((template) => template.id === selectedId) ??
+    templates[0] ??
+    null
   const sortedExercises = useMemo(
     () =>
       allExercises
@@ -75,6 +87,9 @@ export function TemplatePanel(props: {
   const selectedExercises = allExercises.filter((exercise) =>
     selectedIds.has(exercise.id!),
   )
+  // Not selectedIds.size: a template may still list deleted exercises, which
+  // cannot be shown here and are dropped on save.
+  const selectedCount = selectedExercises.length
   const currentExerciseIds = sortedExercises.map((exercise) => exercise.id!)
   const allCurrentSelected =
     currentExerciseIds.length > 0 &&
@@ -167,7 +182,7 @@ export function TemplatePanel(props: {
   }
 
   async function save() {
-    if (props.mutatingDisabled || !name.trim() || selectedIds.size === 0) return
+    if (props.mutatingDisabled || !name.trim() || selectedCount === 0) return
     const res = await run(async () => {
       if (editing?.id != null) {
         await templatesRepo.updateTemplate(props.db, editing.id, {
@@ -214,7 +229,14 @@ export function TemplatePanel(props: {
     )
     if (!res.ok) return
     setNotice(
-      res.value.notice ?? `已添加 ${res.value.added} 个动作到今日训练`,
+      [
+        res.value.added > 0
+          ? `已添加 ${res.value.added} 个动作到今日训练`
+          : '今日训练已包含这些动作',
+        res.value.notice,
+      ]
+        .filter(Boolean)
+        .join('，'),
     )
   }
 
@@ -246,7 +268,7 @@ export function TemplatePanel(props: {
         ) : null}
 
         {templates.length === 0 ? (
-          <p className="library-hint">共 0 个模板</p>
+          <p className="library-hint">{loaded ? '还没有模板' : '读取中…'}</p>
         ) : (
           <ul className="library-category-list">
             {templates
@@ -259,7 +281,7 @@ export function TemplatePanel(props: {
               )
               .map((template) => {
               const selected =
-                (!isEditing && selectedId === template.id) ||
+                (!isEditing && selectedTemplate?.id === template.id) ||
                 (isEditing && editing?.id === template.id)
               return (
                 <li key={template.id} className={selected ? 'selected' : undefined}>
@@ -285,7 +307,7 @@ export function TemplatePanel(props: {
       <section
         className="library-exercises"
         onKeyDown={(e) => {
-          if (isEditing && (e.metaKey || e.ctrlKey) && e.key === 'Enter' && name.trim() && selectedIds.size > 0 && !props.mutatingDisabled) {
+          if (isEditing && (e.metaKey || e.ctrlKey) && e.key === 'Enter' && name.trim() && selectedCount > 0 && !props.mutatingDisabled) {
             e.preventDefault()
             void save()
           }
@@ -311,7 +333,7 @@ export function TemplatePanel(props: {
                   disabled={props.mutatingDisabled}
                   onChange={(event) => setName(event.target.value)}
                   onKeyDown={(event) => {
-                    if (event.key === 'Escape') {
+                    if (event.key === 'Escape' && !isComposing(event)) {
                       event.preventDefault()
                       cancelEditing()
                     }
@@ -454,7 +476,7 @@ export function TemplatePanel(props: {
                 type="button"
                 className="button-primary"
                 disabled={
-                  props.mutatingDisabled || !name.trim() || selectedIds.size === 0
+                  props.mutatingDisabled || !name.trim() || selectedCount === 0
                 }
                 onClick={() => void save()}
               >
@@ -535,7 +557,7 @@ export function TemplatePanel(props: {
               </section>
             ))}
           </>
-        ) : templates.length === 0 ? (
+        ) : !loaded ? null : (
           <div className="library-empty">
             <span className="empty-icon" aria-hidden>
               <Icon name="spark" size={18} />
@@ -543,20 +565,18 @@ export function TemplatePanel(props: {
             <h2>还没有训练模板</h2>
             <p>将常用动作组合保存为模板，减少每天重复设置。</p>
             <ol className="empty-steps" aria-label="创建模板的步骤">
-              <li><span aria-hidden="true">1</span>点击左侧「新建模板」</li>
+              <li><span aria-hidden="true">1</span>点击「新建模板」</li>
               <li><span aria-hidden="true">2</span>勾选动作组合并命名</li>
               <li><span aria-hidden="true">3</span>保存后即可一键应用到某天</li>
             </ol>
           </div>
-        ) : (
-          <p className="library-hint">选择左侧模板查看详情，或点击「新建模板」。</p>
         )}
       </section>
 
       <ConfirmDialog
         open={pendingDelete != null}
         title="删除模板"
-        message="删除该模板？此操作不可恢复。"
+        message={`删除模板「${pendingDelete?.name ?? ''}」？此操作不可恢复。`}
         confirmLabel="删除"
         onConfirm={() => void confirmDelete()}
         onCancel={() => setPendingDelete(null)}
