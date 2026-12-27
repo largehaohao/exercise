@@ -20,6 +20,7 @@ import (
 	"github.com/zhanghao/daily-training/backend/internal/config"
 	"github.com/zhanghao/daily-training/backend/internal/db"
 	"github.com/zhanghao/daily-training/backend/internal/features"
+	"github.com/zhanghao/daily-training/backend/internal/httpguard"
 	"github.com/zhanghao/daily-training/backend/internal/sms"
 	"github.com/zhanghao/daily-training/backend/internal/sync"
 )
@@ -37,6 +38,9 @@ func main() {
 
 	authStore := auth.NewStore(sqlDB)
 	smsCodeStore := auth.NewSmsCodeStore(sqlDB)
+	if !cfg.RequiresSecureJWT() {
+		smsCodeStore.UseFixedCode(sms.MockVerificationCode)
+	}
 	tokens := auth.NewTokenManager(cfg.JWTSecret)
 	authHandlers := auth.NewHandlers(authStore, tokens)
 	smsProvider, err := sms.NewProvider(cfg)
@@ -44,12 +48,22 @@ func main() {
 		log.Fatalf("sms provider: %v", err)
 	}
 	smsHandlers := auth.NewSmsHandlers(authStore, smsCodeStore, tokens, smsProvider)
+	limit := func(ctx context.Context, key string, max int, window time.Duration) (bool, error) {
+		return httpguard.Allow(ctx, sqlDB, key, max, window, time.Now())
+	}
+	authHandlers.LimitAttempts(limit)
+	smsHandlers.LimitAttempts(limit)
 	syncHandlers := sync.NewHandlers(sync.NewStore(sqlDB))
 
 	r := gin.New()
 	_ = r.SetTrustedProxies(nil)
+	if os.Getenv("VERCEL") != "" {
+		// Vercel's edge overwrites this header, so it is the real client. Without
+		// it every visitor shares the proxy's address and one rate limit.
+		r.TrustedPlatform = "X-Real-IP"
+	}
 	r.Use(features.SafeLogger(os.Stdout), gin.RecoveryWithWriter(io.Discard, func(c *gin.Context, _ any) {
-		c.AbortWithStatusJSON(500, gin.H{"error": "internal error"})
+		c.AbortWithStatusJSON(500, gin.H{"error": "服务器开小差了，请稍后重试"})
 	}))
 	r.Use(func(c *gin.Context) {
 		// Authenticated GETs must not be stored by CDNs or service workers.

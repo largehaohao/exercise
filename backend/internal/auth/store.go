@@ -8,17 +8,27 @@ import (
 	"fmt"
 	"strings"
 	"time"
+	"unicode/utf8"
 
 	"golang.org/x/crypto/bcrypt"
 )
 
 var (
-	ErrUserExists      = errors.New("username already taken")
-	ErrInvalidCreds    = errors.New("invalid username or password")
-	ErrUserNotFound    = errors.New("user not found")
-	ErrValidation      = errors.New("validation failed")
-	ErrPhoneExists     = errors.New("phone already registered")
+	ErrUserExists   = errors.New("username already taken")
+	ErrInvalidCreds = errors.New("invalid username or password")
+	ErrUserNotFound = errors.New("user not found")
+	ErrValidation   = errors.New("validation failed")
+	ErrPhoneExists  = errors.New("phone already registered")
 )
+
+// validationError carries a message that is safe and useful to show the user.
+// It matches ErrValidation through errors.Is.
+type validationError string
+
+func (e validationError) Error() string        { return string(e) }
+func (e validationError) Is(target error) bool { return target == ErrValidation }
+
+const maxPasswordBytes = 72
 
 type Store struct {
 	db *sql.DB
@@ -58,7 +68,7 @@ func (s *Store) Authenticate(username, password string) (User, error) {
 		return User{}, ErrInvalidCreds
 	}
 	var id int64
-	var hash string
+	var hash sql.NullString
 	err := s.db.QueryRow(
 		`SELECT id, password_hash FROM users WHERE username = ? COLLATE NOCASE`,
 		username,
@@ -69,10 +79,11 @@ func (s *Store) Authenticate(username, password string) (User, error) {
 	if err != nil {
 		return User{}, fmt.Errorf("query user: %w", err)
 	}
-	if hash == "" {
+	// Accounts created by phone or WeChat have no password.
+	if hash.String == "" {
 		return User{}, ErrInvalidCreds
 	}
-	if bcrypt.CompareHashAndPassword([]byte(hash), []byte(password)) != nil {
+	if bcrypt.CompareHashAndPassword([]byte(hash.String), []byte(password)) != nil {
 		return User{}, ErrInvalidCreds
 	}
 	return s.GetByID(id)
@@ -121,11 +132,15 @@ func (s *Store) FindOrCreateByPhone(phone string) (User, error) {
 }
 
 func validateCredentials(username, password string) error {
-	if len(username) < 2 || len(username) > 64 {
-		return fmt.Errorf("%w: username must be 2-64 characters", ErrValidation)
+	if n := utf8.RuneCountInString(username); n < 2 || n > 64 {
+		return validationError("用户名需为 2-64 个字符")
 	}
-	if len(password) < 6 || len(password) > 128 {
-		return fmt.Errorf("%w: password must be 6-128 characters", ErrValidation)
+	if utf8.RuneCountInString(password) < 6 {
+		return validationError("密码至少需要 6 位")
+	}
+	// bcrypt refuses anything longer, so this limit is in bytes.
+	if len(password) > maxPasswordBytes {
+		return validationError("密码过长，请控制在 72 个字符以内")
 	}
 	return nil
 }

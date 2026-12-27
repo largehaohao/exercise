@@ -5,9 +5,11 @@ import (
 	"log"
 )
 
+// MockVerificationCode is the code every phone accepts in local development.
+// Deployed environments get random codes instead, readable in the server log.
 const MockVerificationCode = "666666"
 
-// MockProvider logs codes to stdout for local development.
+// MockProvider logs codes to stdout instead of sending them.
 type MockProvider struct{}
 
 func NewMock() *MockProvider {

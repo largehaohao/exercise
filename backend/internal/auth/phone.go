@@ -1,7 +1,6 @@
 package auth
 
 import (
-	"fmt"
 	"regexp"
 	"strings"
 )
@@ -21,7 +20,7 @@ func NormalizePhone(raw string) (string, error) {
 		phone = phone[2:]
 	}
 	if !mainlandPhoneRE.MatchString(phone) {
-		return "", fmt.Errorf("%w: invalid phone number", ErrValidation)
+		return "", validationError("请输入有效的手机号")
 	}
 	return phone, nil
 }
